@@ -4,7 +4,12 @@ import org.springframework.http.HttpStatus;
 
 public enum ErrorCode {
     INVALID_REQUEST(HttpStatus.BAD_REQUEST, "요청 값이 올바르지 않습니다."),
-    SLOT_NOT_FOUND(HttpStatus.NOT_FOUND, "예약 슬롯을 찾을 수 없습니다.");
+    USER_NOT_FOUND(HttpStatus.NOT_FOUND, "사용자를 찾을 수 없습니다."),
+    SLOT_NOT_FOUND(HttpStatus.NOT_FOUND, "예약 슬롯을 찾을 수 없습니다."),
+    SLOT_FULL(HttpStatus.CONFLICT, "이미 예약이 완료된 시간입니다."),
+    ALREADY_RESERVED(HttpStatus.CONFLICT, "이미 예약한 시간입니다."),
+    RESERVATION_NOT_FOUND(HttpStatus.NOT_FOUND, "예약을 찾을 수 없습니다."),
+    ALREADY_CANCELED(HttpStatus.CONFLICT, "이미 취소된 예약입니다.");
 
     private final HttpStatus status;
     private final String message;

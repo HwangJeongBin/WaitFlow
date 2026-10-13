@@ -1,0 +1,187 @@
+package com.waitflow.reservation.controller;
+
+import static org.assertj.core.api.Assertions.assertThat;
+
+import com.waitflow.common.response.ErrorResponse;
+import com.waitflow.reservation.domain.Reservation;
+import com.waitflow.reservation.domain.ReservationStatus;
+import com.waitflow.reservation.dto.ReservationCreateRequest;
+import com.waitflow.reservation.dto.ReservationResponse;
+import com.waitflow.reservation.repository.ReservationRepository;
+import com.waitflow.slot.domain.Slot;
+import com.waitflow.slot.repository.SlotRepository;
+import org.junit.jupiter.api.Test;
+import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.boot.test.context.SpringBootTest;
+import org.springframework.boot.test.web.client.TestRestTemplate;
+import org.springframework.boot.testcontainers.service.connection.ServiceConnection;
+import org.springframework.http.HttpEntity;
+import org.springframework.http.HttpMethod;
+import org.springframework.http.HttpStatus;
+import org.springframework.http.ResponseEntity;
+import org.springframework.test.context.jdbc.Sql;
+import org.testcontainers.containers.PostgreSQLContainer;
+import org.testcontainers.junit.jupiter.Container;
+import org.testcontainers.junit.jupiter.Testcontainers;
+
+@Testcontainers
+@SpringBootTest(webEnvironment = SpringBootTest.WebEnvironment.RANDOM_PORT)
+@Sql(statements = {
+    "DELETE FROM waitlists",
+    "DELETE FROM reservations",
+    "UPDATE slots SET reserved_count = 0"
+})
+class ReservationControllerIntegrationTest {
+
+    @Container
+    @ServiceConnection
+    static final PostgreSQLContainer<?> POSTGRES =
+        new PostgreSQLContainer<>("postgres:17-alpine");
+
+    @Autowired
+    private TestRestTemplate restTemplate;
+
+    @Autowired
+    private ReservationRepository reservationRepository;
+
+    @Autowired
+    private SlotRepository slotRepository;
+
+    @Test
+    void createsReservationAndIncreasesSlotCount() {
+        ResponseEntity<ReservationResponse> response = createReservation(1L, 1L);
+
+        assertThat(response.getStatusCode()).isEqualTo(HttpStatus.CREATED);
+        assertThat(response.getBody()).isNotNull();
+        assertThat(response.getBody().slotId()).isEqualTo(1L);
+        assertThat(response.getBody().userId()).isEqualTo(1L);
+        assertThat(response.getBody().status()).isEqualTo(ReservationStatus.RESERVED);
+
+        Slot slot = slotRepository.findById(1L).orElseThrow();
+        assertThat(slot.getReservedCount()).isEqualTo(1);
+        assertThat(reservationRepository.countBySlotIdAndStatus(
+            1L,
+            ReservationStatus.RESERVED
+        )).isEqualTo(1);
+    }
+
+    @Test
+    void rejectsDuplicateActiveReservation() {
+        createReservation(2L, 1L);
+
+        ResponseEntity<ErrorResponse> response = restTemplate.postForEntity(
+            "/api/v1/slots/2/reservations",
+            new ReservationCreateRequest(1L),
+            ErrorResponse.class
+        );
+
+        assertError(response, HttpStatus.CONFLICT, "ALREADY_RESERVED");
+        assertThat(slotRepository.findById(2L).orElseThrow().getReservedCount()).isEqualTo(1);
+    }
+
+    @Test
+    void rejectsReservationWhenSlotIsFullWithoutCreatingExtraReservation() {
+        createReservation(1L, 1L);
+
+        ResponseEntity<ErrorResponse> response = restTemplate.postForEntity(
+            "/api/v1/slots/1/reservations",
+            new ReservationCreateRequest(2L),
+            ErrorResponse.class
+        );
+
+        assertError(response, HttpStatus.CONFLICT, "SLOT_FULL");
+        assertThat(slotRepository.findById(1L).orElseThrow().getReservedCount()).isEqualTo(1);
+        assertThat(reservationRepository.countBySlotIdAndStatus(
+            1L,
+            ReservationStatus.RESERVED
+        )).isEqualTo(1);
+    }
+
+    @Test
+    void cancelsReservationAndDecreasesSlotCountInOneTransaction() {
+        ReservationResponse created = createReservation(1L, 1L).getBody();
+        assertThat(created).isNotNull();
+
+        ResponseEntity<Void> response = restTemplate.exchange(
+            "/api/v1/reservations/{reservationId}",
+            HttpMethod.DELETE,
+            HttpEntity.EMPTY,
+            Void.class,
+            created.reservationId()
+        );
+
+        assertThat(response.getStatusCode()).isEqualTo(HttpStatus.NO_CONTENT);
+        Reservation reservation = reservationRepository.findById(created.reservationId())
+            .orElseThrow();
+        assertThat(reservation.getStatus()).isEqualTo(ReservationStatus.CANCELED);
+        assertThat(reservation.getCanceledAt()).isNotNull();
+        assertThat(slotRepository.findById(1L).orElseThrow().getReservedCount()).isZero();
+    }
+
+    @Test
+    void rejectsRepeatedCancellation() {
+        ReservationResponse created = createReservation(1L, 1L).getBody();
+        assertThat(created).isNotNull();
+        cancelReservation(created.reservationId(), Void.class);
+
+        ResponseEntity<ErrorResponse> response = cancelReservation(
+            created.reservationId(),
+            ErrorResponse.class
+        );
+
+        assertError(response, HttpStatus.CONFLICT, "ALREADY_CANCELED");
+        assertThat(slotRepository.findById(1L).orElseThrow().getReservedCount()).isZero();
+    }
+
+    @Test
+    void rejectsUnknownUser() {
+        ResponseEntity<ErrorResponse> response = restTemplate.postForEntity(
+            "/api/v1/slots/1/reservations",
+            new ReservationCreateRequest(999999L),
+            ErrorResponse.class
+        );
+
+        assertError(response, HttpStatus.NOT_FOUND, "USER_NOT_FOUND");
+        assertThat(slotRepository.findById(1L).orElseThrow().getReservedCount()).isZero();
+    }
+
+    @Test
+    void rejectsUnknownReservationCancellation() {
+        ResponseEntity<ErrorResponse> response = cancelReservation(
+            999999L,
+            ErrorResponse.class
+        );
+
+        assertError(response, HttpStatus.NOT_FOUND, "RESERVATION_NOT_FOUND");
+    }
+
+    private ResponseEntity<ReservationResponse> createReservation(long slotId, long userId) {
+        return restTemplate.postForEntity(
+            "/api/v1/slots/{slotId}/reservations",
+            new ReservationCreateRequest(userId),
+            ReservationResponse.class,
+            slotId
+        );
+    }
+
+    private <T> ResponseEntity<T> cancelReservation(long reservationId, Class<T> responseType) {
+        return restTemplate.exchange(
+            "/api/v1/reservations/{reservationId}",
+            HttpMethod.DELETE,
+            HttpEntity.EMPTY,
+            responseType,
+            reservationId
+        );
+    }
+
+    private static void assertError(
+        ResponseEntity<ErrorResponse> response,
+        HttpStatus status,
+        String code
+    ) {
+        assertThat(response.getStatusCode()).isEqualTo(status);
+        assertThat(response.getBody()).isNotNull();
+        assertThat(response.getBody().code()).isEqualTo(code);
+    }
+}
+

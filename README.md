@@ -15,6 +15,8 @@
 
 ```http
 GET /api/v1/slots/{slotId}
+POST /api/v1/slots/{slotId}/reservations
+DELETE /api/v1/reservations/{reservationId}
 ```
 
 Baseline에는 Redis, Lock, 원자적 조건부 UPDATE, 메시지 큐를 적용하지 않는다.
