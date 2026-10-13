@@ -1,0 +1,180 @@
+package com.waitflow.waitlist.controller;
+
+import static org.assertj.core.api.Assertions.assertThat;
+
+import com.waitflow.common.response.ErrorResponse;
+import com.waitflow.reservation.dto.ReservationCreateRequest;
+import com.waitflow.reservation.dto.ReservationResponse;
+import com.waitflow.waitlist.domain.Waitlist;
+import com.waitflow.waitlist.domain.WaitlistStatus;
+import com.waitflow.waitlist.dto.WaitlistCreateRequest;
+import com.waitflow.waitlist.dto.WaitlistResponse;
+import com.waitflow.waitlist.repository.WaitlistRepository;
+import org.junit.jupiter.api.Test;
+import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.boot.test.context.SpringBootTest;
+import org.springframework.boot.test.web.client.TestRestTemplate;
+import org.springframework.boot.testcontainers.service.connection.ServiceConnection;
+import org.springframework.http.HttpEntity;
+import org.springframework.http.HttpMethod;
+import org.springframework.http.HttpStatus;
+import org.springframework.http.ResponseEntity;
+import org.springframework.test.context.jdbc.Sql;
+import org.testcontainers.containers.PostgreSQLContainer;
+import org.testcontainers.junit.jupiter.Container;
+import org.testcontainers.junit.jupiter.Testcontainers;
+
+@Testcontainers
+@SpringBootTest(webEnvironment = SpringBootTest.WebEnvironment.RANDOM_PORT)
+@Sql(statements = {
+    "DELETE FROM waitlists",
+    "DELETE FROM reservations",
+    "UPDATE slots SET reserved_count = 0"
+})
+class WaitlistControllerIntegrationTest {
+
+    @Container
+    @ServiceConnection
+    static final PostgreSQLContainer<?> POSTGRES =
+        new PostgreSQLContainer<>("postgres:17-alpine");
+
+    @Autowired
+    private TestRestTemplate restTemplate;
+
+    @Autowired
+    private WaitlistRepository waitlistRepository;
+
+    @Test
+    void registersWaitlistForFullSlot() {
+        reserve(1L, 10L);
+
+        ResponseEntity<WaitlistResponse> response = register(1L, 1L);
+
+        assertThat(response.getStatusCode()).isEqualTo(HttpStatus.CREATED);
+        assertThat(response.getBody()).isNotNull();
+        assertThat(response.getBody().slotId()).isEqualTo(1L);
+        assertThat(response.getBody().userId()).isEqualTo(1L);
+        assertThat(response.getBody().status()).isEqualTo(WaitlistStatus.WAITING);
+    }
+
+    @Test
+    void rejectsWaitlistWhenSlotIsAvailable() {
+        ResponseEntity<ErrorResponse> response = restTemplate.postForEntity(
+            "/api/v1/slots/1/waitlists",
+            new WaitlistCreateRequest(1L),
+            ErrorResponse.class
+        );
+
+        assertError(response, HttpStatus.CONFLICT, "SLOT_AVAILABLE");
+        assertThat(waitlistRepository.count()).isZero();
+    }
+
+    @Test
+    void rejectsDuplicateActiveWaitlist() {
+        reserve(1L, 10L);
+        register(1L, 1L);
+
+        ResponseEntity<ErrorResponse> response = restTemplate.postForEntity(
+            "/api/v1/slots/1/waitlists",
+            new WaitlistCreateRequest(1L),
+            ErrorResponse.class
+        );
+
+        assertError(response, HttpStatus.CONFLICT, "ALREADY_WAITING");
+        assertThat(waitlistRepository.count()).isEqualTo(1);
+    }
+
+    @Test
+    void rejectsWaitlistForUserWithActiveReservation() {
+        reserve(1L, 1L);
+
+        ResponseEntity<ErrorResponse> response = restTemplate.postForEntity(
+            "/api/v1/slots/1/waitlists",
+            new WaitlistCreateRequest(1L),
+            ErrorResponse.class
+        );
+
+        assertError(response, HttpStatus.CONFLICT, "ALREADY_RESERVED");
+    }
+
+    @Test
+    void cancelsWaitlistIdempotently() {
+        reserve(1L, 10L);
+        WaitlistResponse registered = register(1L, 1L).getBody();
+        assertThat(registered).isNotNull();
+
+        ResponseEntity<Void> first = cancel(registered.waitlistId(), Void.class);
+        ResponseEntity<Void> second = cancel(registered.waitlistId(), Void.class);
+
+        assertThat(first.getStatusCode()).isEqualTo(HttpStatus.NO_CONTENT);
+        assertThat(second.getStatusCode()).isEqualTo(HttpStatus.NO_CONTENT);
+        Waitlist waitlist = waitlistRepository.findById(registered.waitlistId()).orElseThrow();
+        assertThat(waitlist.getStatus()).isEqualTo(WaitlistStatus.CANCELED);
+    }
+
+    @Test
+    void getsAllUserWaitlistsNewestFirst() {
+        reserve(1L, 10L);
+        register(1L, 1L);
+
+        reserve(2L, 9L);
+        reserve(2L, 8L);
+        register(2L, 1L);
+
+        ResponseEntity<WaitlistResponse[]> response = restTemplate.getForEntity(
+            "/api/v1/users/1/waitlists",
+            WaitlistResponse[].class
+        );
+
+        assertThat(response.getStatusCode()).isEqualTo(HttpStatus.OK);
+        assertThat(response.getBody()).isNotNull();
+        assertThat(response.getBody()).extracting(WaitlistResponse::slotId)
+            .containsExactly(2L, 1L);
+    }
+
+    @Test
+    void returnsNotFoundForUnknownWaitlist() {
+        ResponseEntity<ErrorResponse> response = cancel(999999L, ErrorResponse.class);
+
+        assertError(response, HttpStatus.NOT_FOUND, "WAITLIST_NOT_FOUND");
+    }
+
+    private ResponseEntity<ReservationResponse> reserve(long slotId, long userId) {
+        return restTemplate.postForEntity(
+            "/api/v1/slots/{slotId}/reservations",
+            new ReservationCreateRequest(userId),
+            ReservationResponse.class,
+            slotId
+        );
+    }
+
+    private ResponseEntity<WaitlistResponse> register(long slotId, long userId) {
+        return restTemplate.postForEntity(
+            "/api/v1/slots/{slotId}/waitlists",
+            new WaitlistCreateRequest(userId),
+            WaitlistResponse.class,
+            slotId
+        );
+    }
+
+    private <T> ResponseEntity<T> cancel(long waitlistId, Class<T> responseType) {
+        return restTemplate.exchange(
+            "/api/v1/waitlists/{waitlistId}",
+            HttpMethod.DELETE,
+            HttpEntity.EMPTY,
+            responseType,
+            waitlistId
+        );
+    }
+
+    private static void assertError(
+        ResponseEntity<ErrorResponse> response,
+        HttpStatus status,
+        String code
+    ) {
+        assertThat(response.getStatusCode()).isEqualTo(status);
+        assertThat(response.getBody()).isNotNull();
+        assertThat(response.getBody().code()).isEqualTo(code);
+    }
+}
+

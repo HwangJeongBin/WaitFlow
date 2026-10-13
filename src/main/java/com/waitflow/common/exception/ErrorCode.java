@@ -9,7 +9,10 @@ public enum ErrorCode {
     SLOT_FULL(HttpStatus.CONFLICT, "이미 예약이 완료된 시간입니다."),
     ALREADY_RESERVED(HttpStatus.CONFLICT, "이미 예약한 시간입니다."),
     RESERVATION_NOT_FOUND(HttpStatus.NOT_FOUND, "예약을 찾을 수 없습니다."),
-    ALREADY_CANCELED(HttpStatus.CONFLICT, "이미 취소된 예약입니다.");
+    ALREADY_CANCELED(HttpStatus.CONFLICT, "이미 취소된 예약입니다."),
+    WAITLIST_NOT_FOUND(HttpStatus.NOT_FOUND, "대기 등록을 찾을 수 없습니다."),
+    ALREADY_WAITING(HttpStatus.CONFLICT, "이미 대기 중인 시간입니다."),
+    SLOT_AVAILABLE(HttpStatus.CONFLICT, "현재 예약 가능한 시간입니다.");
 
     private final HttpStatus status;
     private final String message;
