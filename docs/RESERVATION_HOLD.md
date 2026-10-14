@@ -90,7 +90,12 @@ PostgreSQL에 확정된 Hold는 Redis 키가 없어도 `hold_id`로 같은 예�
 - TTL 만료 후 PostgreSQL 미변경 확인
 - Hold 생성 이후 직접 예약이 선점한 경우 PostgreSQL 확정 거부
 - 동일 Hold 10개 동시 확정이 예약 1건으로 수렴
+- Hold TTL 만료와 확정 요청이 경쟁해도 Slot count와 활성 예약 수가 일치
+- Redis 중단 시 Hold 생성은 `503`이며 PostgreSQL은 변경되지 않음
 
 이 구현은 결제 시간 동안 좌석을 보장하는 강한 Hold가 아니라 짧은 예약 시도권이다.
 강한 보장이 필요하면 모든 예약 경로를 Hold 기반으로 통합하거나 DB에 Hold 상태를
 함께 저장하고 만료 보상 작업을 추가해야 한다.
+
+Redis 장애와 TTL 경쟁의 실제 검증 결과는
+[`FAILURE_TESTS.md`](FAILURE_TESTS.md)에 기록한다.

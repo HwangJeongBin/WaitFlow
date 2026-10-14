@@ -17,6 +17,7 @@ import java.util.concurrent.CountDownLatch;
 import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Executors;
 import java.util.concurrent.Future;
+import java.util.concurrent.ScheduledExecutorService;
 import java.util.concurrent.TimeUnit;
 import java.util.stream.IntStream;
 import org.junit.jupiter.api.BeforeEach;
@@ -236,6 +237,38 @@ class ReservationHoldControllerIntegrationTest {
             ReservationStatus.RESERVED
         )).isEqualTo(1);
         assertThat(slotRepository.findById(1L).orElseThrow().getReservedCount()).isEqualTo(1);
+    }
+
+    @Test
+    void keepsPostgresqlConsistentWhenExpiryRacesWithConfirmation() throws Exception {
+        ReservationHoldResponse hold = createHold(1L, 1L).getBody();
+        assertThat(hold).isNotNull();
+        redisTemplate.expire(
+            HOLD_DATA_KEY_PREFIX + hold.holdId(),
+            Duration.ofMillis(100)
+        );
+        ScheduledExecutorService executor = Executors.newSingleThreadScheduledExecutor();
+
+        ResponseEntity<String> response;
+        try {
+            Future<ResponseEntity<String>> confirmation = executor.schedule(
+                () -> confirmHold(hold.holdId(), String.class),
+                100,
+                TimeUnit.MILLISECONDS
+            );
+            response = confirmation.get(5, TimeUnit.SECONDS);
+        } finally {
+            executor.shutdownNow();
+        }
+
+        assertThat(response.getStatusCode()).isIn(HttpStatus.CREATED, HttpStatus.GONE);
+        long activeReservations = reservationRepository.countBySlotIdAndStatus(
+            1L,
+            ReservationStatus.RESERVED
+        );
+        int reservedCount = slotRepository.findById(1L).orElseThrow().getReservedCount();
+        assertThat(activeReservations).isIn(0L, 1L);
+        assertThat(reservedCount).isEqualTo(Math.toIntExact(activeReservations));
     }
 
     private ResponseEntity<ReservationHoldResponse> createHold(long slotId, long userId) {

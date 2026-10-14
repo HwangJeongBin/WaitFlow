@@ -225,10 +225,28 @@ Baseline은 활성 예약 10건을 생성해 카운트와 불일치했고, 원�
 Waitlist 상태 전이를 함께 확인한다. 시나리오와 테스트 경계는
 [`docs/E2E_TEST.md`](docs/E2E_TEST.md)에 기록한다.
 
+## 장애 및 경계 테스트
+
+실행 중인 Redis와 RabbitMQ container를 의도적으로 중단해 기능별 실패 정책을 검증한다.
+Redis 장애 시 Slot 조회와 예약·취소는 PostgreSQL로 계속 동작하지만 Hold 생성은
+`503 HOLD_SERVICE_UNAVAILABLE`로 종료된다.
+
+RabbitMQ 장애 시 예약 취소와 Slot 복구는 커밋되지만 Waitlist 알림 이벤트는 유실된다.
+이 테스트로 현재 DB/MQ dual-write 한계를 재현했으며, 비동기 알림의 전달 보장을
+강화할 경우 Transactional Outbox가 다음 구현 후보임을 확인했다.
+
+```shell
+./mvnw.cmd -Dtest=RedisFailureIntegrationTest,RabbitMqFailureIntegrationTest test
+```
+
+중복 알림 처리와 Hold TTL/확정 경쟁을 포함한 결과는
+[`docs/FAILURE_TESTS.md`](docs/FAILURE_TESTS.md)에 기록한다.
+
 ## 문서
 
 - [데이터 분석](docs/DATA_ANALYSIS.md)
 - [핵심 예약 여정 E2E 테스트](docs/E2E_TEST.md)
+- [장애 및 경계 테스트](docs/FAILURE_TESTS.md)
 - [예약 생성 Idempotency](docs/IDEMPOTENCY.md)
 - [Redis TTL 예약 Hold](docs/RESERVATION_HOLD.md)
 - [RabbitMQ 비동기 빈자리 알림](docs/ASYNC_NOTIFICATION.md)

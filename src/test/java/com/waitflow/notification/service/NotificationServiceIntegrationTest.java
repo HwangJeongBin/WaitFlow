@@ -2,7 +2,11 @@ package com.waitflow.notification.service;
 
 import static org.assertj.core.api.Assertions.assertThat;
 
+import com.waitflow.waitlist.domain.Waitlist;
 import com.waitflow.waitlist.domain.WaitlistStatus;
+import com.waitflow.waitlist.repository.WaitlistRepository;
+import io.micrometer.core.instrument.MeterRegistry;
+import java.time.OffsetDateTime;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.context.SpringBootTest;
@@ -35,6 +39,12 @@ class NotificationServiceIntegrationTest {
     @Autowired
     private JdbcTemplate jdbcTemplate;
 
+    @Autowired
+    private WaitlistRepository waitlistRepository;
+
+    @Autowired
+    private MeterRegistry meterRegistry;
+
     @Test
     void notifiesAtMostOneHundredOldestCandidatesAcrossBothWaitlistTypes() {
         insertUsers(120);
@@ -57,6 +67,26 @@ class NotificationServiceIntegrationTest {
             WHERE waitlist_type = 'SLOT'
               AND status = 'NOTIFIED'
             """, Integer.class)).isEqualTo(40);
+    }
+
+    @Test
+    void ignoresDuplicateNotificationProcessingForAlreadyNotifiedWaitlist() {
+        Waitlist waitlist = waitlistRepository.saveAndFlush(Waitlist.create(1L, 1L));
+        double notificationsBefore = meterRegistry
+            .counter("waitflow.notification.users")
+            .count();
+
+        notificationService.notifyWaitingUsers(1L);
+        OffsetDateTime firstNotifiedAt = waitlistRepository.findById(waitlist.getId())
+            .orElseThrow()
+            .getNotifiedAt();
+        notificationService.notifyWaitingUsers(1L);
+
+        Waitlist processedTwice = waitlistRepository.findById(waitlist.getId()).orElseThrow();
+        assertThat(processedTwice.getStatus()).isEqualTo(WaitlistStatus.NOTIFIED);
+        assertThat(processedTwice.getNotifiedAt()).isEqualTo(firstNotifiedAt);
+        assertThat(meterRegistry.counter("waitflow.notification.users").count())
+            .isEqualTo(notificationsBefore + 1);
     }
 
     private void insertUsers(int count) {

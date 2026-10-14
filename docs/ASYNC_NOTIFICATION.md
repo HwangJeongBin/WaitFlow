@@ -45,6 +45,10 @@ RabbitMQ Management UI는 `http://localhost:15672`이며 로컬 기본 계정은
 복구되지 않는다. DB 변경과 메시지 발행 사이의 유실 구간을 제거하려면 다음 단계에서
 Transactional Outbox와 재발행 Worker를 도입해야 한다.
 
+`RabbitMqFailureIntegrationTest`에서 Broker를 실제로 중단한 뒤 이 동작을 재현했다.
+취소 API는 `204`를 반환하고 Reservation과 Slot 변경은 커밋됐지만 Waitlist는
+`WAITING`에 남아 이벤트 유실이 확인됐다.
+
 Consumer 측은 메시지를 성공적으로 처리한 뒤 ACK하고, 처리 Transaction 실패 시
 재시도/DLQ 정책을 적용한다.
 
@@ -56,3 +60,8 @@ Consumer 측은 메시지를 성공적으로 처리한 뒤 ACK하고, 처리 Tra
 - 예약 취소 API가 정상 커밋된다.
 - 취소 이벤트가 RabbitMQ를 통해 소비된다.
 - 대기 상태가 비동기로 `NOTIFIED`로 바뀌고 알림 시각이 기록된다.
+- Broker 중단 시 취소 DB Transaction은 유지되고 알림 이벤트는 유실된다.
+- 같은 Slot 알림을 두 번 처리해도 상태, 알림 시각, 사용자 Metric이 중복 변경되지 않는다.
+
+전체 장애 시나리오와 Outbox 판단 근거는
+[`FAILURE_TESTS.md`](FAILURE_TESTS.md)에 기록한다.
