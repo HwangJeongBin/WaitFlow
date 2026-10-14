@@ -77,6 +77,17 @@ Baseline과 같은 조건에서 실험 전용 `@Version` 매핑과 최대 3회�
 독립적으로 재현할 수 있다. 결과는
 [`docs/experiments/OPTIMISTIC_LOCK.md`](docs/experiments/OPTIMISTIC_LOCK.md)에 기록한다.
 
+### Atomic Conditional UPDATE 비교 실험
+
+PostgreSQL이 `reserved_count < capacity` 조건과 증가를 하나의 UPDATE로 처리한다.
+
+```shell
+./mvnw.cmd -Dtest=AtomicUpdateReservationConcurrencyExperiment test
+```
+
+영향받은 행이 1개인 요청만 예약을 생성하고, 0개인 요청은 `409 Conflict`로 종료한다.
+결과는 [`docs/experiments/ATOMIC_UPDATE.md`](docs/experiments/ATOMIC_UPDATE.md)에 기록한다.
+
 환경변수는 [.env.example](.env.example)을 참고한다.
 
 ## 문서

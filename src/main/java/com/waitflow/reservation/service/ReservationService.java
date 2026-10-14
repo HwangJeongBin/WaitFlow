@@ -22,8 +22,10 @@ public class ReservationService {
     private final ApplicationEventPublisher eventPublisher;
     private final ReservationCreationService reservationCreationService;
     private final OptimisticReservationService optimisticReservationService;
+    private final AtomicReservationService atomicReservationService;
     private final boolean pessimisticLockEnabled;
     private final boolean optimisticLockEnabled;
+    private final boolean atomicUpdateEnabled;
 
     public ReservationService(
         ReservationRepository reservationRepository,
@@ -31,21 +33,29 @@ public class ReservationService {
         ApplicationEventPublisher eventPublisher,
         ReservationCreationService reservationCreationService,
         OptimisticReservationService optimisticReservationService,
+        AtomicReservationService atomicReservationService,
         @Value("${waitflow.reservation.pessimistic-lock-enabled:false}")
         boolean pessimisticLockEnabled,
         @Value("${waitflow.reservation.optimistic-lock-enabled:false}")
-        boolean optimisticLockEnabled
+        boolean optimisticLockEnabled,
+        @Value("${waitflow.reservation.atomic-update-enabled:false}")
+        boolean atomicUpdateEnabled
     ) {
         this.reservationRepository = reservationRepository;
         this.slotRepository = slotRepository;
         this.eventPublisher = eventPublisher;
         this.reservationCreationService = reservationCreationService;
         this.optimisticReservationService = optimisticReservationService;
+        this.atomicReservationService = atomicReservationService;
         this.pessimisticLockEnabled = pessimisticLockEnabled;
         this.optimisticLockEnabled = optimisticLockEnabled;
+        this.atomicUpdateEnabled = atomicUpdateEnabled;
     }
 
     public ReservationResponse create(long slotId, ReservationCreateRequest request) {
+        if (atomicUpdateEnabled) {
+            return atomicReservationService.create(slotId, request);
+        }
         if (optimisticLockEnabled) {
             return optimisticReservationService.create(slotId, request);
         }
