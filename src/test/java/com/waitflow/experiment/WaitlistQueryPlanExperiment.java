@@ -51,7 +51,7 @@ class WaitlistQueryPlanExperiment {
     }
 
     @Test
-    void measuresWaitingListQueryWithoutCompositeIndex() throws Exception {
+    void measuresWaitingListQueryWithCompositeIndex() throws Exception {
         int insertedRows = 0;
         List<QueryPlanResult> results = new ArrayList<>();
 
@@ -65,11 +65,12 @@ class WaitlistQueryPlanExperiment {
             results.add(result);
 
             System.out.printf(
-                "WAITLIST_QUERY_RESULT rows=%d scan=%s planningMs=%.3f "
+                "WAITLIST_QUERY_RESULT rows=%d scan=%s index=%s planningMs=%.3f "
                     + "executionMs=%.3f totalCost=%.2f actualRows=%d "
                     + "rowsRemoved=%d sharedHit=%d sharedRead=%d%n",
                 targetRows,
                 result.scanType(),
+                result.indexName(),
                 result.planningTimeMs(),
                 result.executionTimeMs(),
                 result.totalCost(),
@@ -82,7 +83,9 @@ class WaitlistQueryPlanExperiment {
 
         assertThat(results).hasSize(DATA_SCALES.length);
         assertThat(results).allSatisfy(result -> {
-            assertThat(result.scanType()).contains("Seq Scan");
+            assertThat(result.scanType()).isEqualTo("Index Scan");
+            assertThat(result.indexName())
+                .isEqualTo("idx_waitlists_slot_status_created_at");
             assertThat(result.actualRows()).isEqualTo(100);
         });
     }
@@ -115,6 +118,7 @@ class WaitlistQueryPlanExperiment {
         JsonNode scan = findScan(plan);
         return new QueryPlanResult(
             scan.path("Node Type").asText(),
+            scan.path("Index Name").asText(),
             statement.get("Planning Time").asDouble(),
             statement.get("Execution Time").asDouble(),
             plan.get("Total Cost").asDouble(),
@@ -141,6 +145,7 @@ class WaitlistQueryPlanExperiment {
 
     private record QueryPlanResult(
         String scanType,
+        String indexName,
         double planningTimeMs,
         double executionTimeMs,
         double totalCost,

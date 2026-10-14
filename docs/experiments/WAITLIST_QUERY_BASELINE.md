@@ -55,6 +55,6 @@ LIMIT 100;
 - 기존 부분 유니크 인덱스의 선두 컬럼은 `user_id`이므로 `slot_id`, `status`,
   `created_at` 기준의 이 조회를 지원하지 못한다.
 
-이 단계에서는 비교 기준을 보존하기 위해 `(slot_id, status, created_at)` 복합
-인덱스를 추가하지 않았다. 다음 단계에서 해당 인덱스를 적용한 뒤 같은 실험을
-다시 실행해 실행 계획과 수치를 비교한다.
+이 측정에서는 비교 기준을 보존하기 위해 `(slot_id, status, created_at)` 복합
+인덱스를 추가하지 않았다. 적용 후 결과와 비교는
+[`WAITLIST_QUERY_COMPOSITE_INDEX.md`](WAITLIST_QUERY_COMPOSITE_INDEX.md)에 기록한다.

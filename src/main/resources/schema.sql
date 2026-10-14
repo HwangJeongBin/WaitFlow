@@ -60,3 +60,6 @@ CREATE UNIQUE INDEX IF NOT EXISTS uq_waitlists_active_user_slot
     ON waitlists (user_id, slot_id)
     WHERE status IN ('WAITING', 'NOTIFIED');
 
+CREATE INDEX IF NOT EXISTS idx_waitlists_slot_status_created_at
+    ON waitlists (slot_id, status, created_at);
+
