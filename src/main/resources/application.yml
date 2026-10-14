@@ -6,6 +6,14 @@ spring:
     username: ${WAITFLOW_DB_USERNAME:waitflow}
     password: ${WAITFLOW_DB_PASSWORD:waitflow}
     driver-class-name: org.postgresql.Driver
+  data:
+    redis:
+      host: ${WAITFLOW_REDIS_HOST:localhost}
+      port: ${WAITFLOW_REDIS_PORT:6379}
+      connect-timeout: 1s
+      timeout: 1s
+      repositories:
+        enabled: false
   jpa:
     open-in-view: false
     hibernate:
@@ -23,6 +31,10 @@ springdoc:
     path: /swagger-ui.html
 
 waitflow:
+  cache:
+    slot:
+      enabled: ${WAITFLOW_SLOT_CACHE_ENABLED:true}
+      ttl: ${WAITFLOW_SLOT_CACHE_TTL:5m}
   reservation:
     pessimistic-lock-enabled: ${WAITFLOW_PESSIMISTIC_LOCK_ENABLED:false}
     optimistic-lock-enabled: ${WAITFLOW_OPTIMISTIC_LOCK_ENABLED:false}

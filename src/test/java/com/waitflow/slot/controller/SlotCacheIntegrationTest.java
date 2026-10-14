@@ -1,0 +1,128 @@
+package com.waitflow.slot.controller;
+
+import static org.assertj.core.api.Assertions.assertThat;
+
+import com.waitflow.reservation.dto.ReservationCreateRequest;
+import com.waitflow.reservation.dto.ReservationResponse;
+import com.waitflow.slot.dto.SlotResponse;
+import org.junit.jupiter.api.BeforeEach;
+import org.junit.jupiter.api.Test;
+import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.boot.test.context.SpringBootTest;
+import org.springframework.boot.test.web.client.TestRestTemplate;
+import org.springframework.boot.testcontainers.service.connection.ServiceConnection;
+import org.springframework.data.redis.core.StringRedisTemplate;
+import org.springframework.http.HttpEntity;
+import org.springframework.http.HttpMethod;
+import org.springframework.http.HttpStatus;
+import org.springframework.http.ResponseEntity;
+import org.springframework.jdbc.core.JdbcTemplate;
+import org.springframework.test.annotation.DirtiesContext;
+import org.springframework.test.context.DynamicPropertyRegistry;
+import org.springframework.test.context.DynamicPropertySource;
+import org.springframework.test.context.jdbc.Sql;
+import org.testcontainers.containers.GenericContainer;
+import org.testcontainers.containers.PostgreSQLContainer;
+import org.testcontainers.junit.jupiter.Container;
+import org.testcontainers.junit.jupiter.Testcontainers;
+
+@Testcontainers
+@SpringBootTest(
+    webEnvironment = SpringBootTest.WebEnvironment.RANDOM_PORT,
+    properties = "waitflow.cache.slot.enabled=true"
+)
+@DirtiesContext(classMode = DirtiesContext.ClassMode.AFTER_CLASS)
+@Sql(statements = {
+    "DELETE FROM waitlists",
+    "DELETE FROM reservations",
+    "UPDATE slots SET reserved_count = 0"
+})
+class SlotCacheIntegrationTest {
+
+    private static final String SLOT_KEY = "slot:1";
+
+    @Container
+    @ServiceConnection
+    static final PostgreSQLContainer<?> POSTGRES =
+        new PostgreSQLContainer<>("postgres:17-alpine");
+
+    @Container
+    static final GenericContainer<?> REDIS =
+        new GenericContainer<>("redis:7-alpine").withExposedPorts(6379);
+
+    @DynamicPropertySource
+    static void redisProperties(DynamicPropertyRegistry registry) {
+        registry.add("spring.data.redis.host", REDIS::getHost);
+        registry.add("spring.data.redis.port", () -> REDIS.getMappedPort(6379));
+    }
+
+    @Autowired
+    private TestRestTemplate restTemplate;
+
+    @Autowired
+    private StringRedisTemplate redisTemplate;
+
+    @Autowired
+    private JdbcTemplate jdbcTemplate;
+
+    @BeforeEach
+    void clearCache() {
+        redisTemplate.delete(SLOT_KEY);
+    }
+
+    @Test
+    void servesRepeatedSlotLookupFromRedis() {
+        SlotResponse first = getSlot();
+        assertThat(first.remainingCapacity()).isEqualTo(1);
+        assertThat(redisTemplate.hasKey(SLOT_KEY)).isTrue();
+        assertThat(redisTemplate.getExpire(SLOT_KEY)).isBetween(1L, 300L);
+
+        jdbcTemplate.update("UPDATE slots SET reserved_count = 1 WHERE id = 1");
+
+        SlotResponse cached = getSlot();
+        assertThat(cached.remainingCapacity()).isEqualTo(1);
+
+        redisTemplate.delete(SLOT_KEY);
+        SlotResponse refreshed = getSlot();
+        assertThat(refreshed.remainingCapacity()).isZero();
+    }
+
+    @Test
+    void invalidatesSlotCacheAfterReservationAndCancellation() {
+        getSlot();
+        assertThat(redisTemplate.hasKey(SLOT_KEY)).isTrue();
+
+        ResponseEntity<ReservationResponse> created = restTemplate.postForEntity(
+            "/api/v1/slots/1/reservations",
+            new ReservationCreateRequest(1L),
+            ReservationResponse.class
+        );
+
+        assertThat(created.getStatusCode()).isEqualTo(HttpStatus.CREATED);
+        assertThat(redisTemplate.hasKey(SLOT_KEY)).isFalse();
+        assertThat(getSlot().remainingCapacity()).isZero();
+        assertThat(redisTemplate.hasKey(SLOT_KEY)).isTrue();
+
+        ResponseEntity<Void> canceled = restTemplate.exchange(
+            "/api/v1/reservations/{reservationId}",
+            HttpMethod.DELETE,
+            HttpEntity.EMPTY,
+            Void.class,
+            created.getBody().reservationId()
+        );
+
+        assertThat(canceled.getStatusCode()).isEqualTo(HttpStatus.NO_CONTENT);
+        assertThat(redisTemplate.hasKey(SLOT_KEY)).isFalse();
+        assertThat(getSlot().remainingCapacity()).isEqualTo(1);
+    }
+
+    private SlotResponse getSlot() {
+        ResponseEntity<SlotResponse> response = restTemplate.getForEntity(
+            "/api/v1/slots/1",
+            SlotResponse.class
+        );
+        assertThat(response.getStatusCode()).isEqualTo(HttpStatus.OK);
+        assertThat(response.getBody()).isNotNull();
+        return response.getBody();
+    }
+}

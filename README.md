@@ -8,6 +8,7 @@
 - Spring Boot 3.5.16
 - Spring Web / Spring Data JPA / Validation
 - PostgreSQL 17
+- Redis 7
 - JUnit 5 / Testcontainers
 - Swagger UI
 
@@ -22,7 +23,8 @@ DELETE /api/v1/waitlists/{waitlistId}
 GET /api/v1/users/{userId}/waitlists
 ```
 
-Baseline에는 Redis, Lock, 원자적 조건부 UPDATE, 메시지 큐를 적용하지 않는다.
+Baseline 구현은 별도로 보존하며, 이후 실험 단계에서 동시성 제어와 Redis 캐시를
+설정으로 활성화해 비교할 수 있다.
 
 예약 취소가 커밋되면 해당 슬롯의 `WAITING` 대기자를 조회해 로그로 빈자리 알림을
 시뮬레이션하고 상태를 `NOTIFIED`로 변경한다. 알림 처리는 별도 트랜잭션에서 실행되어
@@ -31,7 +33,7 @@ Baseline에는 Redis, Lock, 원자적 조건부 UPDATE, 메시지 큐를 적용�
 ## 로컬 실행 준비
 
 ```shell
-docker compose up -d postgres
+docker compose up -d postgres redis
 ./mvnw spring-boot:run
 ```
 
@@ -40,6 +42,7 @@ Windows PowerShell에서는 `./mvnw.cmd spring-boot:run`을 사용한다.
 - API: `http://localhost:8080`
 - Swagger UI: `http://localhost:8080/swagger-ui.html`
 - PostgreSQL: `localhost:5432/waitflow`
+- Redis: `localhost:6379`
 
 ## Baseline Race Condition 실험
 
@@ -101,6 +104,25 @@ PostgreSQL이 `reserved_count < capacity` 조건과 증가를 하나의 UPDATE�
 [`docs/experiments/WAITLIST_QUERY_BASELINE.md`](docs/experiments/WAITLIST_QUERY_BASELINE.md),
 복합 인덱스 적용 결과는
 [`docs/experiments/WAITLIST_QUERY_COMPOSITE_INDEX.md`](docs/experiments/WAITLIST_QUERY_COMPOSITE_INDEX.md)에 기록한다.
+
+## Slot Redis Cache
+
+`GET /api/v1/slots/{slotId}`는 `slot:{slotId}` 키를 사용하는 Cache Aside 방식으로
+동작한다. Cache Miss 시 PostgreSQL에서 조회해 Redis에 저장하며 기본 TTL은 5분이다.
+
+예약 성공 직후와 예약 취소 Transaction 커밋 이후에는 해당 Slot 캐시를 삭제한다.
+Redis 장애가 발생하면 PostgreSQL 조회로 폴백하며, 예약 가능 여부와 최종 예약 성공은
+항상 PostgreSQL이 결정한다.
+
+```text
+WAITFLOW_SLOT_CACHE_ENABLED=true
+WAITFLOW_SLOT_CACHE_TTL=5m
+```
+
+테스트에서는 기존 Baseline 및 동시성 실험 조건을 보존하기 위해 캐시를 기본적으로
+끄고, `SlotCacheIntegrationTest`에서 Redis Testcontainer로 캐시 적중과 무효화를
+검증한다. 상세 설계와 검증 범위는
+[`docs/experiments/SLOT_REDIS_CACHE.md`](docs/experiments/SLOT_REDIS_CACHE.md)에 기록한다.
 
 환경변수는 [.env.example](.env.example)을 참고한다.
 

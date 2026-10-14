@@ -13,15 +13,23 @@ import org.springframework.transaction.annotation.Transactional;
 public class SlotService {
 
     private final SlotRepository slotRepository;
+    private final SlotCache slotCache;
 
-    public SlotService(SlotRepository slotRepository) {
+    public SlotService(SlotRepository slotRepository, SlotCache slotCache) {
         this.slotRepository = slotRepository;
+        this.slotCache = slotCache;
     }
 
     public SlotResponse getSlot(long slotId) {
+        return slotCache.get(slotId).orElseGet(() -> loadSlot(slotId));
+    }
+
+    private SlotResponse loadSlot(long slotId) {
         Slot slot = slotRepository.findById(slotId)
             .orElseThrow(() -> new BusinessException(ErrorCode.SLOT_NOT_FOUND));
-        return SlotResponse.from(slot);
+        SlotResponse response = SlotResponse.from(slot);
+        slotCache.put(response);
+        return response;
     }
 }
 

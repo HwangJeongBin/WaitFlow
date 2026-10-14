@@ -9,6 +9,7 @@ import com.waitflow.reservation.event.ReservationCanceledEvent;
 import com.waitflow.reservation.repository.ReservationRepository;
 import com.waitflow.slot.domain.Slot;
 import com.waitflow.slot.repository.SlotRepository;
+import com.waitflow.slot.service.SlotCache;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.context.ApplicationEventPublisher;
 import org.springframework.stereotype.Service;
@@ -23,6 +24,7 @@ public class ReservationService {
     private final ReservationCreationService reservationCreationService;
     private final OptimisticReservationService optimisticReservationService;
     private final AtomicReservationService atomicReservationService;
+    private final SlotCache slotCache;
     private final boolean pessimisticLockEnabled;
     private final boolean optimisticLockEnabled;
     private final boolean atomicUpdateEnabled;
@@ -34,6 +36,7 @@ public class ReservationService {
         ReservationCreationService reservationCreationService,
         OptimisticReservationService optimisticReservationService,
         AtomicReservationService atomicReservationService,
+        SlotCache slotCache,
         @Value("${waitflow.reservation.pessimistic-lock-enabled:false}")
         boolean pessimisticLockEnabled,
         @Value("${waitflow.reservation.optimistic-lock-enabled:false}")
@@ -47,19 +50,27 @@ public class ReservationService {
         this.reservationCreationService = reservationCreationService;
         this.optimisticReservationService = optimisticReservationService;
         this.atomicReservationService = atomicReservationService;
+        this.slotCache = slotCache;
         this.pessimisticLockEnabled = pessimisticLockEnabled;
         this.optimisticLockEnabled = optimisticLockEnabled;
         this.atomicUpdateEnabled = atomicUpdateEnabled;
     }
 
     public ReservationResponse create(long slotId, ReservationCreateRequest request) {
+        ReservationResponse response;
         if (atomicUpdateEnabled) {
-            return atomicReservationService.create(slotId, request);
+            response = atomicReservationService.create(slotId, request);
+        } else if (optimisticLockEnabled) {
+            response = optimisticReservationService.create(slotId, request);
+        } else {
+            response = reservationCreationService.create(
+                slotId,
+                request,
+                pessimisticLockEnabled
+            );
         }
-        if (optimisticLockEnabled) {
-            return optimisticReservationService.create(slotId, request);
-        }
-        return reservationCreationService.create(slotId, request, pessimisticLockEnabled);
+        slotCache.evict(slotId);
+        return response;
     }
 
     @Transactional
