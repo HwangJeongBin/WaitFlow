@@ -24,6 +24,7 @@ public class ReservationService {
     private final ReservationCreationService reservationCreationService;
     private final OptimisticReservationService optimisticReservationService;
     private final AtomicReservationService atomicReservationService;
+    private final ReservationIdempotencyService reservationIdempotencyService;
     private final SlotCache slotCache;
     private final boolean pessimisticLockEnabled;
     private final boolean optimisticLockEnabled;
@@ -36,6 +37,7 @@ public class ReservationService {
         ReservationCreationService reservationCreationService,
         OptimisticReservationService optimisticReservationService,
         AtomicReservationService atomicReservationService,
+        ReservationIdempotencyService reservationIdempotencyService,
         SlotCache slotCache,
         @Value("${waitflow.reservation.pessimistic-lock-enabled:false}")
         boolean pessimisticLockEnabled,
@@ -50,27 +52,44 @@ public class ReservationService {
         this.reservationCreationService = reservationCreationService;
         this.optimisticReservationService = optimisticReservationService;
         this.atomicReservationService = atomicReservationService;
+        this.reservationIdempotencyService = reservationIdempotencyService;
         this.slotCache = slotCache;
         this.pessimisticLockEnabled = pessimisticLockEnabled;
         this.optimisticLockEnabled = optimisticLockEnabled;
         this.atomicUpdateEnabled = atomicUpdateEnabled;
     }
 
-    public ReservationResponse create(long slotId, ReservationCreateRequest request) {
-        ReservationResponse response;
-        if (atomicUpdateEnabled) {
-            response = atomicReservationService.create(slotId, request);
-        } else if (optimisticLockEnabled) {
-            response = optimisticReservationService.create(slotId, request);
-        } else {
-            response = reservationCreationService.create(
-                slotId,
-                request,
-                pessimisticLockEnabled
-            );
+    public ReservationResponse create(
+        long slotId,
+        ReservationCreateRequest request,
+        String idempotencyKey
+    ) {
+        ReservationCreationResult result = reservationIdempotencyService.execute(
+            idempotencyKey,
+            slotId,
+            request.userId(),
+            () -> createReservation(slotId, request)
+        );
+        if (result.created()) {
+            slotCache.evict(slotId);
         }
-        slotCache.evict(slotId);
-        return response;
+        return result.response();
+    }
+
+    private ReservationResponse createReservation(
+        long slotId,
+        ReservationCreateRequest request
+    ) {
+        if (atomicUpdateEnabled) {
+            return atomicReservationService.create(slotId, request);
+        } else if (optimisticLockEnabled) {
+            return optimisticReservationService.create(slotId, request);
+        }
+        return reservationCreationService.create(
+            slotId,
+            request,
+            pessimisticLockEnabled
+        );
     }
 
     @Transactional

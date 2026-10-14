@@ -3,6 +3,9 @@ BEGIN;
 DELETE FROM waitlists
 WHERE slot_id = 1;
 
+DELETE FROM reservation_idempotency_keys
+WHERE slot_id = 1;
+
 DELETE FROM reservations
 WHERE slot_id = 1;
 

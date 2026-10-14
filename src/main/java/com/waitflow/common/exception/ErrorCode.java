@@ -8,6 +8,11 @@ public enum ErrorCode {
     SLOT_NOT_FOUND(HttpStatus.NOT_FOUND, "예약 슬롯을 찾을 수 없습니다."),
     SLOT_FULL(HttpStatus.CONFLICT, "이미 예약이 완료된 시간입니다."),
     ALREADY_RESERVED(HttpStatus.CONFLICT, "이미 예약한 시간입니다."),
+    INVALID_IDEMPOTENCY_KEY(HttpStatus.BAD_REQUEST, "Idempotency-Key가 올바르지 않습니다."),
+    IDEMPOTENCY_KEY_REUSED(
+        HttpStatus.CONFLICT,
+        "Idempotency-Key가 다른 예약 요청에 이미 사용되었습니다."
+    ),
     RESERVATION_NOT_FOUND(HttpStatus.NOT_FOUND, "예약을 찾을 수 없습니다."),
     ALREADY_CANCELED(HttpStatus.CONFLICT, "이미 취소된 예약입니다."),
     WAITLIST_NOT_FOUND(HttpStatus.NOT_FOUND, "대기 등록을 찾을 수 없습니다."),

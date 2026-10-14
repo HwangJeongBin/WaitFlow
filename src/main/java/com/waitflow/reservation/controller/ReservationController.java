@@ -10,6 +10,7 @@ import org.springframework.web.bind.annotation.DeleteMapping;
 import org.springframework.web.bind.annotation.PathVariable;
 import org.springframework.web.bind.annotation.PostMapping;
 import org.springframework.web.bind.annotation.RequestBody;
+import org.springframework.web.bind.annotation.RequestHeader;
 import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RestController;
 
@@ -26,9 +27,14 @@ public class ReservationController {
     @PostMapping("/slots/{slotId}/reservations")
     public ResponseEntity<ReservationResponse> create(
         @PathVariable long slotId,
+        @RequestHeader(value = "Idempotency-Key", required = false) String idempotencyKey,
         @Valid @RequestBody ReservationCreateRequest request
     ) {
-        ReservationResponse response = reservationService.create(slotId, request);
+        ReservationResponse response = reservationService.create(
+            slotId,
+            request,
+            idempotencyKey
+        );
         return ResponseEntity.status(HttpStatus.CREATED).body(response);
     }
 

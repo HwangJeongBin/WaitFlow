@@ -23,6 +23,11 @@ DELETE /api/v1/waitlists/{waitlistId}
 GET /api/v1/users/{userId}/waitlists
 ```
 
+예약 생성은 선택적인 `Idempotency-Key` 헤더를 지원한다. 같은 키와 같은 요청의
+재전송은 최초 생성된 예약 응답을 반환하며, 다른 요청에 같은 키를 재사용하면
+`409 Conflict`로 거부한다. 동시 요청 직렬화와 Transaction Rollback 동작은
+[`docs/IDEMPOTENCY.md`](docs/IDEMPOTENCY.md)에 기록한다.
+
 Baseline 구현은 별도로 보존하며, 이후 실험 단계에서 동시성 제어와 Redis 캐시를
 설정으로 활성화해 비교할 수 있다.
 
@@ -149,3 +154,4 @@ Baseline은 활성 예약 10건을 생성해 카운트와 불일치했고, 원�
 ## 문서
 
 - [데이터 분석](docs/DATA_ANALYSIS.md)
+- [예약 생성 Idempotency](docs/IDEMPOTENCY.md)

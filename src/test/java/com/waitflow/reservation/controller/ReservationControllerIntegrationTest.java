@@ -13,14 +13,24 @@ import com.waitflow.slot.repository.SlotRepository;
 import com.waitflow.waitlist.domain.Waitlist;
 import com.waitflow.waitlist.domain.WaitlistStatus;
 import com.waitflow.waitlist.repository.WaitlistRepository;
+import java.util.HashSet;
+import java.util.List;
+import java.util.concurrent.CountDownLatch;
+import java.util.concurrent.ExecutorService;
+import java.util.concurrent.Executors;
+import java.util.concurrent.Future;
+import java.util.concurrent.TimeUnit;
+import java.util.stream.IntStream;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.boot.test.web.client.TestRestTemplate;
 import org.springframework.boot.testcontainers.service.connection.ServiceConnection;
 import org.springframework.http.HttpEntity;
+import org.springframework.http.HttpHeaders;
 import org.springframework.http.HttpMethod;
 import org.springframework.http.HttpStatus;
+import org.springframework.http.MediaType;
 import org.springframework.http.ResponseEntity;
 import org.springframework.test.context.jdbc.Sql;
 import org.testcontainers.containers.PostgreSQLContainer;
@@ -31,6 +41,7 @@ import org.testcontainers.junit.jupiter.Testcontainers;
 @SpringBootTest(webEnvironment = SpringBootTest.WebEnvironment.RANDOM_PORT)
 @Sql(statements = {
     "DELETE FROM waitlists",
+    "DELETE FROM reservation_idempotency_keys",
     "DELETE FROM reservations",
     "UPDATE slots SET reserved_count = 0"
 })
@@ -179,6 +190,123 @@ class ReservationControllerIntegrationTest {
         assertError(response, HttpStatus.NOT_FOUND, "RESERVATION_NOT_FOUND");
     }
 
+    @Test
+    void replaysReservationForTheSameIdempotencyKey() {
+        ResponseEntity<ReservationResponse> first = createReservation(
+            1L,
+            1L,
+            "reservation-create-1"
+        );
+        ResponseEntity<ReservationResponse> replay = createReservation(
+            1L,
+            1L,
+            "reservation-create-1"
+        );
+
+        assertThat(first.getStatusCode()).isEqualTo(HttpStatus.CREATED);
+        assertThat(replay.getStatusCode()).isEqualTo(HttpStatus.CREATED);
+        assertThat(replay.getBody()).isEqualTo(first.getBody());
+        assertThat(reservationRepository.countBySlotIdAndStatus(
+            1L,
+            ReservationStatus.RESERVED
+        )).isEqualTo(1);
+        assertThat(slotRepository.findById(1L).orElseThrow().getReservedCount()).isEqualTo(1);
+    }
+
+    @Test
+    void rejectsReusingIdempotencyKeyForAnotherRequest() {
+        createReservation(2L, 1L, "reservation-create-reused");
+
+        ResponseEntity<ErrorResponse> response = createReservation(
+            2L,
+            2L,
+            "reservation-create-reused",
+            ErrorResponse.class
+        );
+
+        assertError(response, HttpStatus.CONFLICT, "IDEMPOTENCY_KEY_REUSED");
+        assertThat(reservationRepository.countBySlotIdAndStatus(
+            2L,
+            ReservationStatus.RESERVED
+        )).isEqualTo(1);
+        assertThat(slotRepository.findById(2L).orElseThrow().getReservedCount()).isEqualTo(1);
+    }
+
+    @Test
+    void rollsBackIdempotencyKeyWhenReservationFails() {
+        ResponseEntity<ErrorResponse> failed = createReservation(
+            1L,
+            999999L,
+            "reservation-create-retry-after-failure",
+            ErrorResponse.class
+        );
+
+        assertError(failed, HttpStatus.NOT_FOUND, "USER_NOT_FOUND");
+
+        ResponseEntity<ReservationResponse> retried = createReservation(
+            1L,
+            1L,
+            "reservation-create-retry-after-failure"
+        );
+
+        assertThat(retried.getStatusCode()).isEqualTo(HttpStatus.CREATED);
+        assertThat(retried.getBody()).isNotNull();
+        assertThat(retried.getBody().userId()).isEqualTo(1L);
+    }
+
+    @Test
+    void rejectsIdempotencyKeyLongerThanOneHundredCharacters() {
+        ResponseEntity<ErrorResponse> response = createReservation(
+            1L,
+            1L,
+            "x".repeat(101),
+            ErrorResponse.class
+        );
+
+        assertError(response, HttpStatus.BAD_REQUEST, "INVALID_IDEMPOTENCY_KEY");
+        assertThat(reservationRepository.count()).isZero();
+        assertThat(slotRepository.findById(1L).orElseThrow().getReservedCount()).isZero();
+    }
+
+    @Test
+    void serializesConcurrentRequestsWithTheSameIdempotencyKey() throws Exception {
+        int requestCount = 10;
+        ExecutorService executor = Executors.newFixedThreadPool(requestCount);
+        CountDownLatch ready = new CountDownLatch(requestCount);
+        CountDownLatch start = new CountDownLatch(1);
+
+        try {
+            List<Future<ResponseEntity<ReservationResponse>>> futures = IntStream
+                .range(0, requestCount)
+                .mapToObj(index -> executor.submit(() -> {
+                    ready.countDown();
+                    start.await();
+                    return createReservation(1L, 1L, "reservation-create-concurrent");
+                }))
+                .toList();
+
+            assertThat(ready.await(5, TimeUnit.SECONDS)).isTrue();
+            start.countDown();
+
+            List<ResponseEntity<ReservationResponse>> responses = futures.stream()
+                .map(this::getCompletedResponse)
+                .toList();
+            assertThat(responses)
+                .allMatch(response -> response.getStatusCode() == HttpStatus.CREATED);
+            assertThat(new HashSet<>(responses.stream()
+                .map(ResponseEntity::getBody)
+                .toList())).hasSize(1);
+        } finally {
+            executor.shutdownNow();
+        }
+
+        assertThat(reservationRepository.countBySlotIdAndStatus(
+            1L,
+            ReservationStatus.RESERVED
+        )).isEqualTo(1);
+        assertThat(slotRepository.findById(1L).orElseThrow().getReservedCount()).isEqualTo(1);
+    }
+
     private ResponseEntity<ReservationResponse> createReservation(long slotId, long userId) {
         return restTemplate.postForEntity(
             "/api/v1/slots/{slotId}/reservations",
@@ -186,6 +314,47 @@ class ReservationControllerIntegrationTest {
             ReservationResponse.class,
             slotId
         );
+    }
+
+    private ResponseEntity<ReservationResponse> createReservation(
+        long slotId,
+        long userId,
+        String idempotencyKey
+    ) {
+        return createReservation(
+            slotId,
+            userId,
+            idempotencyKey,
+            ReservationResponse.class
+        );
+    }
+
+    private <T> ResponseEntity<T> createReservation(
+        long slotId,
+        long userId,
+        String idempotencyKey,
+        Class<T> responseType
+    ) {
+        HttpHeaders headers = new HttpHeaders();
+        headers.setContentType(MediaType.APPLICATION_JSON);
+        headers.set("Idempotency-Key", idempotencyKey);
+        return restTemplate.exchange(
+            "/api/v1/slots/{slotId}/reservations",
+            HttpMethod.POST,
+            new HttpEntity<>(new ReservationCreateRequest(userId), headers),
+            responseType,
+            slotId
+        );
+    }
+
+    private ResponseEntity<ReservationResponse> getCompletedResponse(
+        Future<ResponseEntity<ReservationResponse>> future
+    ) {
+        try {
+            return future.get(10, TimeUnit.SECONDS);
+        } catch (Exception exception) {
+            throw new AssertionError("Concurrent idempotency request did not complete", exception);
+        }
     }
 
     private <T> ResponseEntity<T> cancelReservation(long reservationId, Class<T> responseType) {
