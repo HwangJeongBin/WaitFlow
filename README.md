@@ -88,6 +88,18 @@ PostgreSQL이 `reserved_count < capacity` 조건과 증가를 하나의 UPDATE�
 영향받은 행이 1개인 요청만 예약을 생성하고, 0개인 요청은 `409 Conflict`로 종료한다.
 결과는 [`docs/experiments/ATOMIC_UPDATE.md`](docs/experiments/ATOMIC_UPDATE.md)에 기록한다.
 
+## Waitlist 조회 성능 실험
+
+복합 인덱스를 추가하기 전에 1천·10만·100만 행에서 대기자 조회 Query Plan을 측정한다.
+
+```shell
+./mvnw.cmd -Dtest=WaitlistQueryPlanExperiment test
+```
+
+각 규모에서 한 번 워밍업한 뒤 `EXPLAIN (ANALYZE, BUFFERS, FORMAT JSON)` 결과를
+수집한다. 결과는
+[`docs/experiments/WAITLIST_QUERY_BASELINE.md`](docs/experiments/WAITLIST_QUERY_BASELINE.md)에 기록한다.
+
 환경변수는 [.env.example](.env.example)을 참고한다.
 
 ## 문서
