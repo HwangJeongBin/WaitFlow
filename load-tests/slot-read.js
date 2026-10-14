@@ -1,0 +1,50 @@
+import http from 'k6/http';
+import { check, sleep } from 'k6';
+import { Rate } from 'k6/metrics';
+
+const baseUrl = __ENV.BASE_URL || 'http://host.docker.internal:8080';
+const slotId = __ENV.SLOT_ID || '1';
+const readVus = Number(__ENV.READ_VUS || '50');
+const readDuration = __ENV.READ_DURATION || '30s';
+
+const invalidResponses = new Rate('invalid_slot_read_responses');
+
+export const options = {
+  discardResponseBodies: true,
+  scenarios: {
+    slot_reads: {
+      executor: 'constant-vus',
+      vus: readVus,
+      duration: readDuration,
+      exec: 'readSlot',
+    },
+  },
+  thresholds: {
+    'http_req_failed{scenario:slot_reads}': ['rate<0.01'],
+    invalid_slot_read_responses: ['rate<0.01'],
+  },
+  summaryTrendStats: ['avg', 'med', 'p(90)', 'p(95)', 'p(99)', 'max'],
+};
+
+export function setup() {
+  const response = http.get(`${baseUrl}/api/v1/slots/${slotId}`, {
+    tags: { endpoint: 'get_slot', warmup: 'true' },
+  });
+  const available = check(response, {
+    'slot cache warmup succeeded': (result) => result.status === 200,
+  });
+  if (!available) {
+    throw new Error(`Slot lookup warmup failed with status ${response.status}`);
+  }
+}
+
+export function readSlot() {
+  const response = http.get(`${baseUrl}/api/v1/slots/${slotId}`, {
+    tags: { endpoint: 'get_slot' },
+  });
+  const valid = check(response, {
+    'slot lookup returns 200': (result) => result.status === 200,
+  });
+  invalidResponses.add(!valid);
+  sleep(1);
+}

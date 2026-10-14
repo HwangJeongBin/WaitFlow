@@ -124,6 +124,20 @@ WAITFLOW_SLOT_CACHE_TTL=5m
 검증한다. 상세 설계와 검증 범위는
 [`docs/experiments/SLOT_REDIS_CACHE.md`](docs/experiments/SLOT_REDIS_CACHE.md)에 기록한다.
 
+## k6 부하 테스트
+
+50 VU의 평상시 Slot 조회와 동일 Slot을 대상으로 한 100~500 VU 예약 Spike를
+재현한다. Redis Cache 적용 전후 조회 성능과 예약 동시성 전략별 정합성을 같은
+시나리오로 비교할 수 있다.
+
+```shell
+docker compose --profile load-test run --rm k6 run /scripts/slot-read.js
+docker compose --profile load-test run --rm k6 run /scripts/spike-traffic.js
+```
+
+실행 준비, 환경변수, 사후 정합성 확인 방법은
+[`docs/experiments/K6_SPIKE_TRAFFIC.md`](docs/experiments/K6_SPIKE_TRAFFIC.md)를 참고한다.
+
 환경변수는 [.env.example](.env.example)을 참고한다.
 
 ## 문서
