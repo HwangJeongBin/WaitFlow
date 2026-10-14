@@ -45,6 +45,7 @@ public class ReservationIdempotencyService {
 
         ReservationResponse response = reservationCreator.get();
         request.complete(response.reservationId());
+        repository.save(request);
         return ReservationCreationResult.created(response);
     }
 

@@ -46,7 +46,7 @@ public class ReservationService {
         boolean pessimisticLockEnabled,
         @Value("${waitflow.reservation.optimistic-lock-enabled:false}")
         boolean optimisticLockEnabled,
-        @Value("${waitflow.reservation.atomic-update-enabled:false}")
+        @Value("${waitflow.reservation.atomic-update-enabled:true}")
         boolean atomicUpdateEnabled
     ) {
         this.reservationRepository = reservationRepository;

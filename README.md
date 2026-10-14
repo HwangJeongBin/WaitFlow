@@ -2,7 +2,7 @@
 
 예약 취소로 생긴 슬롯을 대기 사용자에게 알리고, 동일 슬롯에 요청이 집중되는 상황의 데이터 정합성과 성능을 실험하는 Spring Boot 프로젝트다.
 
-## Baseline 기술 구성
+## 기술 구성
 
 - Java 21
 - Spring Boot 3.5.16
@@ -44,8 +44,11 @@ GET /api/v1/users/{userId}/waitlists
 실제로 매칭된 Slot ID를 기록한다. API와 매칭 규칙은
 [`docs/CONDITIONAL_WAITLIST.md`](docs/CONDITIONAL_WAITLIST.md)에 기록한다.
 
-Baseline 구현은 별도로 보존하며, 이후 실험 단계에서 동시성 제어와 Redis 캐시를
-설정으로 활성화해 비교할 수 있다.
+일반 실행에서는 PostgreSQL 원자적 조건부 UPDATE를 기본 예약 전략으로 사용한다.
+`reserved_count < capacity` 조건을 만족한 요청만 예약을 생성하므로 리뷰어가 별도
+옵션 없이 실행해도 초과 예약을 허용하지 않는다. 동시성 제어가 없는 Baseline과
+비관적·낙관적 락 구현은 비교 실험이 각 설정을 명시적으로 선택할 때만 사용한다.
+선택 근거는 [`docs/decisions/001-default-reservation-concurrency-strategy.md`](docs/decisions/001-default-reservation-concurrency-strategy.md)에 기록한다.
 
 예약 취소가 커밋되면 해당 슬롯의 `WAITING` 대기자를 조회해 로그로 빈자리 알림을
 시뮬레이션하고 상태를 `NOTIFIED`로 변경한다. 기본값은 기존 동기 실행이며,
@@ -114,7 +117,7 @@ Baseline과 같은 조건에서 Slot 조회에 `PESSIMISTIC_WRITE` 락을 적용
 ./mvnw.cmd -Dtest=PessimisticLockReservationConcurrencyExperiment test
 ```
 
-기본 설정에서는 락이 비활성화되어 Baseline 동작을 유지한다. 실험 결과는
+이 실험은 원자적 UPDATE를 끄고 비관적 락만 활성화한다. 실험 결과는
 [`docs/experiments/PESSIMISTIC_LOCK.md`](docs/experiments/PESSIMISTIC_LOCK.md)에 기록한다.
 
 ### Optimistic Lock + Retry 비교 실험
@@ -125,8 +128,8 @@ Baseline과 같은 조건에서 실험 전용 `@Version` 매핑과 최대 3회�
 ./mvnw.cmd -Dtest=OptimisticLockReservationConcurrencyExperiment test
 ```
 
-기본 Slot Entity에는 `@Version`을 붙이지 않으므로 Baseline과 비관적 락 실험을 계속
-독립적으로 재현할 수 있다. 결과는
+기본 Slot Entity에는 `@Version`을 붙이지 않으며, 이 실험은 원자적 UPDATE를 끄고
+낙관적 락 전용 Entity와 재시도만 활성화한다. 결과는
 [`docs/experiments/OPTIMISTIC_LOCK.md`](docs/experiments/OPTIMISTIC_LOCK.md)에 기록한다.
 
 ### Atomic Conditional UPDATE 비교 실험

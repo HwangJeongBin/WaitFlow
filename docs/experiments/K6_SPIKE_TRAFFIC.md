@@ -26,8 +26,7 @@ docker compose exec postgres psql -U waitflow -d waitflow -f /load-tests/prepare
 docker compose exec redis redis-cli DEL slot:1
 ```
 
-정합성 확보 전략을 검증할 때는 애플리케이션 실행 전에 원자적 조건부 UPDATE를
-활성화한다.
+일반 실행에서는 원자적 조건부 UPDATE가 기본적으로 활성화된다.
 
 ```text
 WAITFLOW_ATOMIC_UPDATE_ENABLED=true
@@ -56,9 +55,10 @@ docker compose --profile load-test run --rm k6 run /scripts/spike-traffic.js
 K6_SPIKE_VUS=500
 ```
 
-Baseline의 Race Condition을 관찰할 때는 `K6_EXPECT_SINGLE_WINNER=false`로 설정한다.
-정합성 전략을 활성화한 비교에서는 기본값을 유지해 성공 예약이 정확히 1개인지
-k6 threshold로 검증한다.
+Baseline의 Race Condition을 관찰할 때만 애플리케이션을
+`WAITFLOW_ATOMIC_UPDATE_ENABLED=false`로 재시작하고,
+`K6_EXPECT_SINGLE_WINNER=false`로 설정한다. 정합성 전략을 사용하는 일반 실행에서는
+두 값의 기본값을 유지해 성공 예약이 정확히 1개인지 k6 threshold로 검증한다.
 
 ## 사후 정합성 확인
 

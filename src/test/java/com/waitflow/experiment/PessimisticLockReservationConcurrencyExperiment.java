@@ -32,7 +32,11 @@ import org.testcontainers.junit.jupiter.Testcontainers;
 @Testcontainers
 @SpringBootTest(
     webEnvironment = SpringBootTest.WebEnvironment.RANDOM_PORT,
-    properties = "waitflow.reservation.pessimistic-lock-enabled=true"
+    properties = {
+        "waitflow.reservation.atomic-update-enabled=false",
+        "waitflow.reservation.optimistic-lock-enabled=false",
+        "waitflow.reservation.pessimistic-lock-enabled=true"
+    }
 )
 @Sql(statements = {
     "DELETE FROM waitlists",
