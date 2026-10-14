@@ -8,9 +8,12 @@ import com.waitflow.slot.repository.SlotRepository;
 import com.waitflow.waitlist.domain.Waitlist;
 import com.waitflow.waitlist.domain.WaitlistStatus;
 import com.waitflow.waitlist.repository.WaitlistRepository;
+import java.util.Comparator;
 import java.util.List;
+import java.util.stream.Stream;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
+import org.springframework.data.domain.PageRequest;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Propagation;
 import org.springframework.transaction.annotation.Transactional;
@@ -19,6 +22,14 @@ import org.springframework.transaction.annotation.Transactional;
 public class NotificationService {
 
     private static final Logger log = LoggerFactory.getLogger(NotificationService.class);
+    private static final int MAX_NOTIFICATIONS_PER_VACANCY = 100;
+    private static final PageRequest CANDIDATE_LIMIT = PageRequest.of(
+        0,
+        MAX_NOTIFICATIONS_PER_VACANCY
+    );
+    private static final Comparator<Waitlist> OLDEST_FIRST = Comparator
+        .comparing(Waitlist::getCreatedAt)
+        .thenComparing(Waitlist::getId);
 
     private final WaitlistRepository waitlistRepository;
     private final WaitflowMetrics metrics;
@@ -38,13 +49,24 @@ public class NotificationService {
     public void notifyWaitingUsers(long slotId) {
         Slot slot = slotRepository.findById(slotId)
             .orElseThrow(() -> new BusinessException(ErrorCode.SLOT_NOT_FOUND));
-        List<Waitlist> waitingEntries = waitlistRepository.findNotificationCandidates(
+        List<Waitlist> slotCandidates = waitlistRepository.findSlotNotificationCandidates(
             slotId,
-            slot.getServiceName(),
-            slot.getStartAt(),
-            slot.getEndAt(),
-            WaitlistStatus.WAITING
+            WaitlistStatus.WAITING,
+            CANDIDATE_LIMIT
         );
+        List<Waitlist> conditionCandidates =
+            waitlistRepository.findConditionNotificationCandidates(
+                slot.getServiceName(),
+                slot.getStartAt(),
+                slot.getEndAt(),
+                WaitlistStatus.WAITING,
+                CANDIDATE_LIMIT
+            );
+        List<Waitlist> waitingEntries = Stream
+            .concat(slotCandidates.stream(), conditionCandidates.stream())
+            .sorted(OLDEST_FIRST)
+            .limit(MAX_NOTIFICATIONS_PER_VACANCY)
+            .toList();
 
         for (Waitlist waitlist : waitingEntries) {
             waitlist.markNotified(slotId);

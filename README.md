@@ -61,6 +61,13 @@ Transaction에서 `RESERVED`로 전환된다. Slot이 다시 가득 차면 같�
 전환된다. 소비 실패는 3회 재시도한 뒤 DLQ로 이동한다. 상세 구조와 전달 보장 경계는
 [`docs/ASYNC_NOTIFICATION.md`](docs/ASYNC_NOTIFICATION.md)에 기록한다.
 
+알림 대상 조회는 Slot 지정 대기와 조건 대기를 각각 최대 100건 조회한 뒤 생성 순서로
+병합해 가장 오래된 100건만 처리한다. 기존 `OR` 운영 Query는 100만 행에서 Seq Scan과
+Sort로 238.809ms가 걸렸지만, 분리 후 두 Index Scan의 합계는 0.329ms였다. 실제 Query와
+실행 계획 비교는
+[`docs/experiments/OPERATIONAL_WAITLIST_QUERY.md`](docs/experiments/OPERATIONAL_WAITLIST_QUERY.md)에
+기록한다.
+
 ## 로컬 실행 준비
 
 ```shell
@@ -161,6 +168,8 @@ PostgreSQL이 `reserved_count < capacity` 조건과 증가를 하나의 UPDATE�
 [`docs/experiments/WAITLIST_QUERY_BASELINE.md`](docs/experiments/WAITLIST_QUERY_BASELINE.md),
 복합 인덱스 적용 결과는
 [`docs/experiments/WAITLIST_QUERY_COMPOSITE_INDEX.md`](docs/experiments/WAITLIST_QUERY_COMPOSITE_INDEX.md)에 기록한다.
+조건 기반 대기를 포함한 실제 운영 알림 Query의 재검증 결과는
+[`docs/experiments/OPERATIONAL_WAITLIST_QUERY.md`](docs/experiments/OPERATIONAL_WAITLIST_QUERY.md)에 기록한다.
 
 ## Slot Redis Cache
 

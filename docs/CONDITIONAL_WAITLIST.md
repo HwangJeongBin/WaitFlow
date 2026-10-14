@@ -49,9 +49,9 @@ Waitlist.status = WAITING
 ```text
 예약 취소 COMMIT
   -> 취소 Slot 조회
-  -> 해당 Slot의 직접 대기 조회
-  -> 서비스명/시간 범위가 일치하는 조건 대기 조회
-  -> 생성 순서대로 Notification 처리
+  -> 해당 Slot의 직접 대기 최대 100건 조회
+  -> 서비스명/시간 범위가 일치하는 조건 대기 최대 100건 조회
+  -> 두 결과를 생성 순서로 병합해 가장 오래된 100건 Notification 처리
   -> WAITING -> NOTIFIED
   -> matchedSlotId 기록
 ```
@@ -67,5 +67,9 @@ RabbitMQ 알림이 활성화된 경우에도 Consumer 내부의 같은 매칭 �
 - `waitlist_type=SLOT`이면 `slot_id`가 필수다.
 - `waitlist_type=CONDITION`이면 서비스명과 유효한 시간 범위가 필수다.
 - 조건 대기 중복은 부분 Unique Index로 방지한다.
-- 서비스명과 시간 범위에 맞춘 부분 Index로 알림 대상 조회를 지원한다.
+- 서비스명, 상태, 생성 시각 순서의 부분 Index로 제한된 알림 대상 조회를 지원한다.
 - `matchedSlotId`는 알림된 실제 Slot을 가리키며 원래 검색 조건을 덮어쓰지 않는다.
+
+실제 운영 Query의 분리 이유와 1천·10만·100만 행 실행 계획 비교는
+[`experiments/OPERATIONAL_WAITLIST_QUERY.md`](experiments/OPERATIONAL_WAITLIST_QUERY.md)에
+기록한다.

@@ -7,6 +7,7 @@ import java.time.OffsetDateTime;
 import java.util.Collection;
 import java.util.List;
 import java.util.Optional;
+import org.springframework.data.domain.Pageable;
 import org.springframework.data.jpa.repository.JpaRepository;
 import org.springframework.data.jpa.repository.Lock;
 import org.springframework.data.jpa.repository.Query;
@@ -48,24 +49,32 @@ public interface WaitlistRepository extends JpaRepository<Waitlist, Long> {
     @Query("""
         select waitlist
         from Waitlist waitlist
-        where waitlist.status = :status
-          and (
-            waitlist.slotId = :slotId
-            or (
-              waitlist.type = com.waitflow.waitlist.domain.WaitlistType.CONDITION
-              and lower(waitlist.serviceName) = lower(:serviceName)
-              and waitlist.availableFrom <= :slotStart
-              and waitlist.availableUntil >= :slotEnd
-            )
-          )
+        where waitlist.slotId = :slotId
+          and waitlist.status = :status
         order by waitlist.createdAt asc
         """)
-    List<Waitlist> findNotificationCandidates(
+    List<Waitlist> findSlotNotificationCandidates(
         @Param("slotId") Long slotId,
+        @Param("status") WaitlistStatus status,
+        Pageable pageable
+    );
+
+    @Query("""
+        select waitlist
+        from Waitlist waitlist
+        where waitlist.type = com.waitflow.waitlist.domain.WaitlistType.CONDITION
+          and waitlist.status = :status
+          and lower(waitlist.serviceName) = lower(:serviceName)
+          and waitlist.availableFrom <= :slotStart
+          and waitlist.availableUntil >= :slotEnd
+        order by waitlist.createdAt asc
+        """)
+    List<Waitlist> findConditionNotificationCandidates(
         @Param("serviceName") String serviceName,
         @Param("slotStart") OffsetDateTime slotStart,
         @Param("slotEnd") OffsetDateTime slotEnd,
-        @Param("status") WaitlistStatus status
+        @Param("status") WaitlistStatus status,
+        Pageable pageable
     );
 }
 

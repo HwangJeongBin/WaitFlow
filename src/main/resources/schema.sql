@@ -162,7 +162,15 @@ CREATE UNIQUE INDEX IF NOT EXISTS uq_waitlists_active_user_condition
 CREATE INDEX IF NOT EXISTS idx_waitlists_slot_status_created_at
     ON waitlists (slot_id, status, created_at);
 
-CREATE INDEX IF NOT EXISTS idx_waitlists_condition_match
-    ON waitlists (lower(service_name), status, available_from, available_until, created_at)
+DROP INDEX IF EXISTS idx_waitlists_condition_match;
+
+CREATE INDEX IF NOT EXISTS idx_waitlists_condition_notification
+    ON waitlists (
+        lower(service_name),
+        status,
+        created_at,
+        available_from,
+        available_until
+    )
     WHERE waitlist_type = 'CONDITION';
 
