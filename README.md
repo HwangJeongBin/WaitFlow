@@ -10,6 +10,7 @@
 - PostgreSQL 17
 - Redis 7
 - RabbitMQ 4
+- Prometheus / Grafana
 - JUnit 5 / Testcontainers
 - Swagger UI
 
@@ -68,6 +69,23 @@ Windows PowerShell에서는 `./mvnw.cmd spring-boot:run`을 사용한다.
 - Redis: `localhost:6379`
 - RabbitMQ: `localhost:5672`
 - RabbitMQ Management UI: `http://localhost:15672` (`waitflow` / `waitflow`)
+
+## Observability
+
+Actuator가 `/actuator/health`, `/actuator/info`, `/actuator/prometheus`를 제공한다.
+Prometheus/Grafana는 선택적인 Compose profile로 실행한다.
+
+```shell
+docker compose --profile observability up -d prometheus grafana
+```
+
+- Prometheus: `http://localhost:9090`
+- Grafana: `http://localhost:3000` (`admin` / `admin`)
+- 기본 Dashboard: `WaitFlow / WaitFlow Overview`
+
+Dashboard는 HTTP 처리량·p95 지연시간, 예약 생성 결과, 알림 사용자 수, DB Connection,
+JVM Heap을 표시한다. 구성과 Metric 정의는
+[`docs/OBSERVABILITY.md`](docs/OBSERVABILITY.md)에 기록한다.
 
 ## Baseline Race Condition 실험
 
@@ -177,3 +195,4 @@ Baseline은 활성 예약 10건을 생성해 카운트와 불일치했고, 원�
 - [예약 생성 Idempotency](docs/IDEMPOTENCY.md)
 - [Redis TTL 예약 Hold](docs/RESERVATION_HOLD.md)
 - [RabbitMQ 비동기 빈자리 알림](docs/ASYNC_NOTIFICATION.md)
+- [Prometheus / Grafana 관측성](docs/OBSERVABILITY.md)

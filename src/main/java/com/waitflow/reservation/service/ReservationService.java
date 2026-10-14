@@ -2,6 +2,7 @@ package com.waitflow.reservation.service;
 
 import com.waitflow.common.exception.BusinessException;
 import com.waitflow.common.exception.ErrorCode;
+import com.waitflow.common.metrics.WaitflowMetrics;
 import com.waitflow.reservation.domain.Reservation;
 import com.waitflow.reservation.dto.ReservationCreateRequest;
 import com.waitflow.reservation.dto.ReservationResponse;
@@ -26,6 +27,7 @@ public class ReservationService {
     private final AtomicReservationService atomicReservationService;
     private final ReservationIdempotencyService reservationIdempotencyService;
     private final SlotCache slotCache;
+    private final WaitflowMetrics metrics;
     private final boolean pessimisticLockEnabled;
     private final boolean optimisticLockEnabled;
     private final boolean atomicUpdateEnabled;
@@ -39,6 +41,7 @@ public class ReservationService {
         AtomicReservationService atomicReservationService,
         ReservationIdempotencyService reservationIdempotencyService,
         SlotCache slotCache,
+        WaitflowMetrics metrics,
         @Value("${waitflow.reservation.pessimistic-lock-enabled:false}")
         boolean pessimisticLockEnabled,
         @Value("${waitflow.reservation.optimistic-lock-enabled:false}")
@@ -54,6 +57,7 @@ public class ReservationService {
         this.atomicReservationService = atomicReservationService;
         this.reservationIdempotencyService = reservationIdempotencyService;
         this.slotCache = slotCache;
+        this.metrics = metrics;
         this.pessimisticLockEnabled = pessimisticLockEnabled;
         this.optimisticLockEnabled = optimisticLockEnabled;
         this.atomicUpdateEnabled = atomicUpdateEnabled;
@@ -64,16 +68,25 @@ public class ReservationService {
         ReservationCreateRequest request,
         String idempotencyKey
     ) {
-        ReservationCreationResult result = reservationIdempotencyService.execute(
-            idempotencyKey,
-            slotId,
-            request.userId(),
-            () -> createReservation(slotId, request)
-        );
-        if (result.created()) {
-            slotCache.evict(slotId);
+        try {
+            ReservationCreationResult result = reservationIdempotencyService.execute(
+                idempotencyKey,
+                slotId,
+                request.userId(),
+                () -> createReservation(slotId, request)
+            );
+            if (result.created()) {
+                slotCache.evict(slotId);
+            }
+            metrics.recordReservationCreation(result.created() ? "created" : "replayed");
+            return result.response();
+        } catch (BusinessException exception) {
+            metrics.recordReservationRejection(exception.getErrorCode());
+            throw exception;
+        } catch (RuntimeException exception) {
+            metrics.recordReservationFailure();
+            throw exception;
         }
-        return result.response();
     }
 
     private ReservationResponse createReservation(
