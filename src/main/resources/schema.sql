@@ -131,6 +131,16 @@ ALTER TABLE waitlists
             AND available_until IS NOT NULL AND available_from < available_until)
     );
 
+ALTER TABLE reservation_idempotency_keys
+    ADD COLUMN IF NOT EXISTS waitlist_id BIGINT;
+
+ALTER TABLE reservation_idempotency_keys
+    DROP CONSTRAINT IF EXISTS fk_reservation_idempotency_waitlist;
+
+ALTER TABLE reservation_idempotency_keys
+    ADD CONSTRAINT fk_reservation_idempotency_waitlist
+        FOREIGN KEY (waitlist_id) REFERENCES waitlists (id);
+
 CREATE UNIQUE INDEX IF NOT EXISTS uq_reservations_active_user_slot
     ON reservations (user_id, slot_id)
     WHERE status = 'RESERVED';

@@ -23,9 +23,10 @@ Content-Type: application/json
 
 ## 동작
 
-- 최초 요청은 키, `slotId`, `userId`를 PostgreSQL에 기록하고 예약을 생성한다.
+- 최초 요청은 키, `slotId`, `userId`, 선택적인 `waitlistId`를 PostgreSQL에 기록하고
+  예약을 생성한다.
 - 같은 키와 같은 요청을 다시 보내면 최초 예약의 `201 Created` 응답을 재사용한다.
-- 같은 키를 다른 `slotId` 또는 `userId`에 사용하면
+- 같은 키를 다른 `slotId`, `userId` 또는 `waitlistId`에 사용하면
   `409 IDEMPOTENCY_KEY_REUSED`를 반환한다.
 - 빈 키 또는 100자를 초과한 키는 `400 INVALID_IDEMPOTENCY_KEY`를 반환한다.
 - 예약 생성이 실패하면 키 기록도 같은 Transaction에서 Rollback되므로 같은 키로

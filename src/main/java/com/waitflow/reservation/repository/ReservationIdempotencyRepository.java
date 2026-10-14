@@ -18,11 +18,13 @@ public interface ReservationIdempotencyRepository
             idempotency_key,
             slot_id,
             user_id,
+            waitlist_id,
             status
         ) VALUES (
             :idempotencyKey,
             :slotId,
             :userId,
+            :waitlistId,
             'PROCESSING'
         )
         ON CONFLICT (idempotency_key) DO NOTHING
@@ -30,7 +32,8 @@ public interface ReservationIdempotencyRepository
     int insertIfAbsent(
         @Param("idempotencyKey") String idempotencyKey,
         @Param("slotId") long slotId,
-        @Param("userId") long userId
+        @Param("userId") long userId,
+        @Param("waitlistId") Long waitlistId
     );
 
     @Lock(LockModeType.PESSIMISTIC_WRITE)

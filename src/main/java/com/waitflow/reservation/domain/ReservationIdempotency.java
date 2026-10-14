@@ -9,6 +9,7 @@ import jakarta.persistence.Id;
 import jakarta.persistence.Table;
 import java.time.OffsetDateTime;
 import java.time.ZoneOffset;
+import java.util.Objects;
 
 @Entity
 @Table(name = "reservation_idempotency_keys")
@@ -23,6 +24,9 @@ public class ReservationIdempotency {
 
     @Column(name = "user_id", nullable = false)
     private Long userId;
+
+    @Column(name = "waitlist_id")
+    private Long waitlistId;
 
     @Column(name = "reservation_id")
     private Long reservationId;
@@ -40,8 +44,14 @@ public class ReservationIdempotency {
     protected ReservationIdempotency() {
     }
 
-    public boolean matches(long requestedSlotId, long requestedUserId) {
-        return slotId == requestedSlotId && userId == requestedUserId;
+    public boolean matches(
+        long requestedSlotId,
+        long requestedUserId,
+        Long requestedWaitlistId
+    ) {
+        return slotId == requestedSlotId
+            && userId == requestedUserId
+            && Objects.equals(waitlistId, requestedWaitlistId);
     }
 
     public boolean isCompleted() {

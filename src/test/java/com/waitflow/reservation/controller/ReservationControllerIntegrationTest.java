@@ -13,6 +13,7 @@ import com.waitflow.slot.repository.SlotRepository;
 import com.waitflow.waitlist.domain.Waitlist;
 import com.waitflow.waitlist.domain.WaitlistStatus;
 import com.waitflow.waitlist.repository.WaitlistRepository;
+import java.time.OffsetDateTime;
 import java.util.HashSet;
 import java.util.List;
 import java.util.concurrent.CountDownLatch;
@@ -40,8 +41,8 @@ import org.testcontainers.junit.jupiter.Testcontainers;
 @Testcontainers
 @SpringBootTest(webEnvironment = SpringBootTest.WebEnvironment.RANDOM_PORT)
 @Sql(statements = {
-    "DELETE FROM waitlists",
     "DELETE FROM reservation_idempotency_keys",
+    "DELETE FROM waitlists",
     "DELETE FROM reservations",
     "UPDATE slots SET reserved_count = 0"
 })
@@ -151,6 +152,166 @@ class ReservationControllerIntegrationTest {
             .isNotNull();
         assertThat(waitlistRepository.findById(second.getId()).orElseThrow().getStatus())
             .isEqualTo(WaitlistStatus.NOTIFIED);
+    }
+
+    @Test
+    void reservesClaimedWaitlistAndRequeuesOtherUsersWhenSlotBecomesFull() {
+        Waitlist winner = Waitlist.createCondition(
+            2L,
+            "Premium Wash",
+            OffsetDateTime.parse("2026-10-25T18:00:00+09:00"),
+            OffsetDateTime.parse("2026-10-25T21:00:00+09:00")
+        );
+        winner.markNotified(1L);
+        winner = waitlistRepository.saveAndFlush(winner);
+
+        Waitlist other = Waitlist.create(3L, 1L);
+        other.markNotified();
+        other = waitlistRepository.saveAndFlush(other);
+
+        ResponseEntity<ReservationResponse> response = createReservation(
+            1L,
+            2L,
+            winner.getId()
+        );
+
+        assertThat(response.getStatusCode()).isEqualTo(HttpStatus.CREATED);
+        Waitlist reserved = waitlistRepository.findById(winner.getId()).orElseThrow();
+        assertThat(reserved.getStatus()).isEqualTo(WaitlistStatus.RESERVED);
+        assertThat(reserved.getMatchedSlotId()).isEqualTo(1L);
+
+        Waitlist requeued = waitlistRepository.findById(other.getId()).orElseThrow();
+        assertThat(requeued.getStatus()).isEqualTo(WaitlistStatus.WAITING);
+        assertThat(requeued.getMatchedSlotId()).isNull();
+        assertThat(requeued.getNotifiedAt()).isNull();
+    }
+
+    @Test
+    void rejectsWaitlistClaimForAnotherUserWithoutCreatingReservation() {
+        Waitlist waitlist = Waitlist.create(2L, 1L);
+        waitlist.markNotified();
+        waitlist = waitlistRepository.saveAndFlush(waitlist);
+
+        ResponseEntity<ErrorResponse> response = createReservation(
+            1L,
+            3L,
+            waitlist.getId(),
+            null,
+            ErrorResponse.class
+        );
+
+        assertError(response, HttpStatus.CONFLICT, "WAITLIST_RESERVATION_MISMATCH");
+        assertThat(reservationRepository.count()).isZero();
+        assertThat(slotRepository.findById(1L).orElseThrow().getReservedCount()).isZero();
+        assertThat(waitlistRepository.findById(waitlist.getId()).orElseThrow().getStatus())
+            .isEqualTo(WaitlistStatus.NOTIFIED);
+    }
+
+    @Test
+    void rejectsWaitlistClaimBeforeNotification() {
+        Waitlist waitlist = waitlistRepository.saveAndFlush(Waitlist.create(2L, 1L));
+
+        ResponseEntity<ErrorResponse> response = createReservation(
+            1L,
+            2L,
+            waitlist.getId(),
+            null,
+            ErrorResponse.class
+        );
+
+        assertError(response, HttpStatus.CONFLICT, "WAITLIST_NOT_NOTIFIED");
+        assertThat(reservationRepository.count()).isZero();
+        assertThat(slotRepository.findById(1L).orElseThrow().getReservedCount()).isZero();
+    }
+
+    @Test
+    void requeuesNotifiedUsersWhenDirectReservationTakesLastCapacity() {
+        Waitlist waitlist = Waitlist.create(2L, 1L);
+        waitlist.markNotified();
+        waitlist = waitlistRepository.saveAndFlush(waitlist);
+
+        ResponseEntity<ReservationResponse> response = createReservation(1L, 1L);
+
+        assertThat(response.getStatusCode()).isEqualTo(HttpStatus.CREATED);
+        Waitlist requeued = waitlistRepository.findById(waitlist.getId()).orElseThrow();
+        assertThat(requeued.getStatus()).isEqualTo(WaitlistStatus.WAITING);
+        assertThat(requeued.getMatchedSlotId()).isNull();
+        assertThat(requeued.getNotifiedAt()).isNull();
+    }
+
+    @Test
+    void convergesConcurrentWaitlistClaimsToOneReservation() throws Exception {
+        Waitlist first = Waitlist.create(2L, 1L);
+        first.markNotified();
+        first = waitlistRepository.saveAndFlush(first);
+
+        Waitlist second = Waitlist.create(3L, 1L);
+        second.markNotified();
+        second = waitlistRepository.saveAndFlush(second);
+
+        ExecutorService executor = Executors.newFixedThreadPool(2);
+        CountDownLatch ready = new CountDownLatch(2);
+        CountDownLatch start = new CountDownLatch(1);
+        try {
+            Long firstId = first.getId();
+            Long secondId = second.getId();
+            Future<ResponseEntity<ReservationResponse>> firstRequest = executor.submit(() -> {
+                ready.countDown();
+                start.await();
+                return createReservation(1L, 2L, firstId);
+            });
+            Future<ResponseEntity<ReservationResponse>> secondRequest = executor.submit(() -> {
+                ready.countDown();
+                start.await();
+                return createReservation(1L, 3L, secondId);
+            });
+
+            assertThat(ready.await(5, TimeUnit.SECONDS)).isTrue();
+            start.countDown();
+
+            List<HttpStatus> statuses = List.of(
+                getCompletedResponse(firstRequest).getStatusCode(),
+                getCompletedResponse(secondRequest).getStatusCode()
+            ).stream().map(status -> HttpStatus.valueOf(status.value())).toList();
+            assertThat(statuses).containsExactlyInAnyOrder(
+                HttpStatus.CREATED,
+                HttpStatus.CONFLICT
+            );
+        } finally {
+            executor.shutdownNow();
+        }
+
+        assertThat(reservationRepository.countBySlotIdAndStatus(
+            1L,
+            ReservationStatus.RESERVED
+        )).isEqualTo(1);
+        assertThat(waitlistRepository.findAll().stream().map(Waitlist::getStatus).toList())
+            .containsExactlyInAnyOrder(WaitlistStatus.RESERVED, WaitlistStatus.WAITING);
+    }
+
+    @Test
+    void includesWaitlistIdInIdempotencyPayload() {
+        Waitlist waitlist = Waitlist.create(2L, 1L);
+        waitlist.markNotified();
+        waitlist = waitlistRepository.saveAndFlush(waitlist);
+
+        ResponseEntity<ReservationResponse> first = createReservation(
+            1L,
+            2L,
+            waitlist.getId(),
+            "waitlist-reservation-1",
+            ReservationResponse.class
+        );
+        ResponseEntity<ErrorResponse> changedPayload = createReservation(
+            1L,
+            2L,
+            null,
+            "waitlist-reservation-1",
+            ErrorResponse.class
+        );
+
+        assertThat(first.getStatusCode()).isEqualTo(HttpStatus.CREATED);
+        assertError(changedPayload, HttpStatus.CONFLICT, "IDEMPOTENCY_KEY_REUSED");
     }
 
     @Test
@@ -308,9 +469,17 @@ class ReservationControllerIntegrationTest {
     }
 
     private ResponseEntity<ReservationResponse> createReservation(long slotId, long userId) {
+        return createReservation(slotId, userId, (Long) null);
+    }
+
+    private ResponseEntity<ReservationResponse> createReservation(
+        long slotId,
+        long userId,
+        Long waitlistId
+    ) {
         return restTemplate.postForEntity(
             "/api/v1/slots/{slotId}/reservations",
-            new ReservationCreateRequest(userId),
+            new ReservationCreateRequest(userId, waitlistId),
             ReservationResponse.class,
             slotId
         );
@@ -324,6 +493,7 @@ class ReservationControllerIntegrationTest {
         return createReservation(
             slotId,
             userId,
+            null,
             idempotencyKey,
             ReservationResponse.class
         );
@@ -335,13 +505,25 @@ class ReservationControllerIntegrationTest {
         String idempotencyKey,
         Class<T> responseType
     ) {
+        return createReservation(slotId, userId, null, idempotencyKey, responseType);
+    }
+
+    private <T> ResponseEntity<T> createReservation(
+        long slotId,
+        long userId,
+        Long waitlistId,
+        String idempotencyKey,
+        Class<T> responseType
+    ) {
         HttpHeaders headers = new HttpHeaders();
         headers.setContentType(MediaType.APPLICATION_JSON);
-        headers.set("Idempotency-Key", idempotencyKey);
+        if (idempotencyKey != null) {
+            headers.set("Idempotency-Key", idempotencyKey);
+        }
         return restTemplate.exchange(
             "/api/v1/slots/{slotId}/reservations",
             HttpMethod.POST,
-            new HttpEntity<>(new ReservationCreateRequest(userId), headers),
+            new HttpEntity<>(new ReservationCreateRequest(userId, waitlistId), headers),
             responseType,
             slotId
         );

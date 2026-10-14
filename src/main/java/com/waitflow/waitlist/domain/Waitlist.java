@@ -132,6 +132,15 @@ public class Waitlist {
         status = WaitlistStatus.RESERVED;
     }
 
+    public void requeue() {
+        if (status != WaitlistStatus.NOTIFIED) {
+            throw new IllegalStateException("Only a notified entry can be requeued");
+        }
+        status = WaitlistStatus.WAITING;
+        matchedSlotId = null;
+        notifiedAt = null;
+    }
+
     public void cancel() {
         if (status != WaitlistStatus.WAITING && status != WaitlistStatus.NOTIFIED) {
             throw new IllegalStateException("Only an active waitlist entry can be canceled");

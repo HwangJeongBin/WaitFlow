@@ -121,7 +121,7 @@ public class WaitlistService {
 
     @Transactional
     public void cancel(long waitlistId) {
-        Waitlist waitlist = waitlistRepository.findById(waitlistId)
+        Waitlist waitlist = waitlistRepository.findByIdForUpdate(waitlistId)
             .orElseThrow(() -> new BusinessException(ErrorCode.WAITLIST_NOT_FOUND));
 
         if (waitlist.isCanceled()) {

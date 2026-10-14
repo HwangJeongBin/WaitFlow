@@ -23,6 +23,11 @@ public enum ErrorCode {
     RESERVATION_NOT_FOUND(HttpStatus.NOT_FOUND, "예약을 찾을 수 없습니다."),
     ALREADY_CANCELED(HttpStatus.CONFLICT, "이미 취소된 예약입니다."),
     WAITLIST_NOT_FOUND(HttpStatus.NOT_FOUND, "대기 등록을 찾을 수 없습니다."),
+    WAITLIST_NOT_NOTIFIED(HttpStatus.CONFLICT, "알림된 대기 등록만 예약에 사용할 수 있습니다."),
+    WAITLIST_RESERVATION_MISMATCH(
+        HttpStatus.CONFLICT,
+        "대기 등록이 예약 사용자 또는 슬롯과 일치하지 않습니다."
+    ),
     ALREADY_WAITING(HttpStatus.CONFLICT, "이미 대기 중인 시간입니다."),
     SLOT_AVAILABLE(HttpStatus.CONFLICT, "현재 예약 가능한 시간입니다.");
 

@@ -49,8 +49,8 @@ import org.testcontainers.junit.jupiter.Testcontainers;
 )
 @DirtiesContext(classMode = DirtiesContext.ClassMode.AFTER_CLASS)
 @Sql(statements = {
-    "DELETE FROM waitlists",
     "DELETE FROM reservation_idempotency_keys",
+    "DELETE FROM waitlists",
     "DELETE FROM reservations",
     "UPDATE slots SET reserved_count = 0"
 })

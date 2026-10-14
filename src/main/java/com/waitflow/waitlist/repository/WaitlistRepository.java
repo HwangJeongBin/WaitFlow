@@ -2,14 +2,21 @@ package com.waitflow.waitlist.repository;
 
 import com.waitflow.waitlist.domain.Waitlist;
 import com.waitflow.waitlist.domain.WaitlistStatus;
+import jakarta.persistence.LockModeType;
+import java.time.OffsetDateTime;
 import java.util.Collection;
 import java.util.List;
+import java.util.Optional;
 import org.springframework.data.jpa.repository.JpaRepository;
+import org.springframework.data.jpa.repository.Lock;
 import org.springframework.data.jpa.repository.Query;
 import org.springframework.data.repository.query.Param;
-import java.time.OffsetDateTime;
 
 public interface WaitlistRepository extends JpaRepository<Waitlist, Long> {
+
+    @Lock(LockModeType.PESSIMISTIC_WRITE)
+    @Query("select waitlist from Waitlist waitlist where waitlist.id = :waitlistId")
+    Optional<Waitlist> findByIdForUpdate(@Param("waitlistId") Long waitlistId);
 
     boolean existsByUserIdAndSlotIdAndStatusIn(
         Long userId,
@@ -29,6 +36,12 @@ public interface WaitlistRepository extends JpaRepository<Waitlist, Long> {
 
     List<Waitlist> findAllBySlotIdAndStatusOrderByCreatedAtAsc(
         Long slotId,
+        WaitlistStatus status
+    );
+
+    @Lock(LockModeType.PESSIMISTIC_WRITE)
+    List<Waitlist> findAllByMatchedSlotIdAndStatusOrderByCreatedAtAsc(
+        Long matchedSlotId,
         WaitlistStatus status
     );
 

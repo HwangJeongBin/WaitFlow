@@ -58,6 +58,10 @@ Waitlist.status = WAITING
 
 RabbitMQ 알림이 활성화된 경우에도 Consumer 내부의 같은 매칭 로직을 사용한다.
 
+알림을 받은 사용자가 예약 요청에 `waitlistId`를 전달하고 예약에 성공하면 조건 대기는
+`RESERVED`로 전환된다. 자세한 검증 규칙과 경쟁에서 예약하지 못한 대기의 처리는
+[`WAITLIST_RESERVATION.md`](WAITLIST_RESERVATION.md)를 참고한다.
+
 ## 데이터 정합성
 
 - `waitlist_type=SLOT`이면 `slot_id`가 필수다.

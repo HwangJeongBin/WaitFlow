@@ -34,6 +34,11 @@ GET /api/v1/users/{userId}/waitlists
 `409 Conflict`로 거부한다. 동시 요청 직렬화와 Transaction Rollback 동작은
 [`docs/IDEMPOTENCY.md`](docs/IDEMPOTENCY.md)에 기록한다.
 
+빈자리 알림을 받은 사용자는 예약 요청에 선택적인 `waitlistId`를 전달할 수 있다.
+사용자와 매칭 Slot이 일치하는 `NOTIFIED` 대기만 사용할 수 있으며 예약 성공과 같은
+Transaction에서 `RESERVED`로 전환된다. Slot이 다시 가득 차면 같은 빈자리를 알림받은
+다른 사용자는 다음 취소 기회를 받을 수 있도록 `WAITING`으로 복귀한다.
+
 예약 확정 전에 짧은 예약 시도권이 필요한 경우 Redis TTL 기반 Hold API를 사용할 수
 있다. Redis는 Slot별 활성 Hold 수와 만료만 관리하고, 확정 시 PostgreSQL의 원자적
 조건부 UPDATE가 capacity를 다시 검증한다. API와 정합성 경계는
@@ -206,3 +211,4 @@ Baseline은 활성 예약 10건을 생성해 카운트와 불일치했고, 원�
 - [RabbitMQ 비동기 빈자리 알림](docs/ASYNC_NOTIFICATION.md)
 - [Prometheus / Grafana 관측성](docs/OBSERVABILITY.md)
 - [조건 기반 Waitlist](docs/CONDITIONAL_WAITLIST.md)
+- [Waitlist 재예약 연결](docs/WAITLIST_RESERVATION.md)

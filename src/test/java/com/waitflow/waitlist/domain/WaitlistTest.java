@@ -82,5 +82,17 @@ class WaitlistTest {
         assertThat(waitlist.getMatchedSlotId()).isEqualTo(20L);
         assertThat(waitlist.getStatus()).isEqualTo(WaitlistStatus.NOTIFIED);
     }
+
+    @Test
+    void requeuesNotifiedEntryForTheNextVacancy() {
+        Waitlist waitlist = Waitlist.create(10L, 20L);
+        waitlist.markNotified();
+
+        waitlist.requeue();
+
+        assertThat(waitlist.getStatus()).isEqualTo(WaitlistStatus.WAITING);
+        assertThat(waitlist.getMatchedSlotId()).isNull();
+        assertThat(waitlist.getNotifiedAt()).isNull();
+    }
 }
 

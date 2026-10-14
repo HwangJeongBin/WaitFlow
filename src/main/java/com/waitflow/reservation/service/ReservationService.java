@@ -11,6 +11,7 @@ import com.waitflow.reservation.repository.ReservationRepository;
 import com.waitflow.slot.domain.Slot;
 import com.waitflow.slot.repository.SlotRepository;
 import com.waitflow.slot.service.SlotCache;
+import com.waitflow.waitlist.service.WaitlistReservationService;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.context.ApplicationEventPublisher;
 import org.springframework.stereotype.Service;
@@ -28,6 +29,7 @@ public class ReservationService {
     private final ReservationIdempotencyService reservationIdempotencyService;
     private final SlotCache slotCache;
     private final WaitflowMetrics metrics;
+    private final WaitlistReservationService waitlistReservationService;
     private final boolean pessimisticLockEnabled;
     private final boolean optimisticLockEnabled;
     private final boolean atomicUpdateEnabled;
@@ -42,6 +44,7 @@ public class ReservationService {
         ReservationIdempotencyService reservationIdempotencyService,
         SlotCache slotCache,
         WaitflowMetrics metrics,
+        WaitlistReservationService waitlistReservationService,
         @Value("${waitflow.reservation.pessimistic-lock-enabled:false}")
         boolean pessimisticLockEnabled,
         @Value("${waitflow.reservation.optimistic-lock-enabled:false}")
@@ -58,6 +61,7 @@ public class ReservationService {
         this.reservationIdempotencyService = reservationIdempotencyService;
         this.slotCache = slotCache;
         this.metrics = metrics;
+        this.waitlistReservationService = waitlistReservationService;
         this.pessimisticLockEnabled = pessimisticLockEnabled;
         this.optimisticLockEnabled = optimisticLockEnabled;
         this.atomicUpdateEnabled = atomicUpdateEnabled;
@@ -73,6 +77,7 @@ public class ReservationService {
                 idempotencyKey,
                 slotId,
                 request.userId(),
+                request.waitlistId(),
                 () -> createReservation(slotId, request)
             );
             if (result.created()) {
@@ -93,16 +98,29 @@ public class ReservationService {
         long slotId,
         ReservationCreateRequest request
     ) {
-        if (atomicUpdateEnabled) {
-            return atomicReservationService.create(slotId, request);
-        } else if (optimisticLockEnabled) {
-            return optimisticReservationService.create(slotId, request);
-        }
-        return reservationCreationService.create(
+        waitlistReservationService.validateClaim(
             slotId,
-            request,
-            pessimisticLockEnabled
+            request.userId(),
+            request.waitlistId()
         );
+        ReservationResponse response;
+        if (atomicUpdateEnabled) {
+            response = atomicReservationService.create(slotId, request);
+        } else if (optimisticLockEnabled) {
+            response = optimisticReservationService.create(slotId, request);
+        } else {
+            response = reservationCreationService.create(
+                slotId,
+                request,
+                pessimisticLockEnabled
+            );
+        }
+        waitlistReservationService.completeReservation(
+            slotId,
+            request.userId(),
+            request.waitlistId()
+        );
+        return response;
     }
 
     @Transactional

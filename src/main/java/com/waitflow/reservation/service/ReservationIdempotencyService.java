@@ -25,6 +25,7 @@ public class ReservationIdempotencyService {
         String idempotencyKey,
         long slotId,
         long userId,
+        Long waitlistId,
         Supplier<ReservationResponse> reservationCreator
     ) {
         if (idempotencyKey == null) {
@@ -32,11 +33,11 @@ public class ReservationIdempotencyService {
         }
         validate(idempotencyKey);
 
-        repository.insertIfAbsent(idempotencyKey, slotId, userId);
+        repository.insertIfAbsent(idempotencyKey, slotId, userId, waitlistId);
         ReservationIdempotency request = repository.findByIdForUpdate(idempotencyKey)
             .orElseThrow(() -> new IllegalStateException("Idempotency request was not created"));
 
-        if (!request.matches(slotId, userId)) {
+        if (!request.matches(slotId, userId, waitlistId)) {
             throw new BusinessException(ErrorCode.IDEMPOTENCY_KEY_REUSED);
         }
         if (request.isCompleted()) {
