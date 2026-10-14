@@ -65,6 +65,18 @@ Baseline과 같은 조건에서 Slot 조회에 `PESSIMISTIC_WRITE` 락을 적용
 기본 설정에서는 락이 비활성화되어 Baseline 동작을 유지한다. 실험 결과는
 [`docs/experiments/PESSIMISTIC_LOCK.md`](docs/experiments/PESSIMISTIC_LOCK.md)에 기록한다.
 
+### Optimistic Lock + Retry 비교 실험
+
+Baseline과 같은 조건에서 실험 전용 `@Version` 매핑과 최대 3회의 시도를 적용한다.
+
+```shell
+./mvnw.cmd -Dtest=OptimisticLockReservationConcurrencyExperiment test
+```
+
+기본 Slot Entity에는 `@Version`을 붙이지 않으므로 Baseline과 비관적 락 실험을 계속
+독립적으로 재현할 수 있다. 결과는
+[`docs/experiments/OPTIMISTIC_LOCK.md`](docs/experiments/OPTIMISTIC_LOCK.md)에 기록한다.
+
 환경변수는 [.env.example](.env.example)을 참고한다.
 
 ## 문서

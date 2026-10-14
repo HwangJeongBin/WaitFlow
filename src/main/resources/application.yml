@@ -25,4 +25,6 @@ springdoc:
 waitflow:
   reservation:
     pessimistic-lock-enabled: ${WAITFLOW_PESSIMISTIC_LOCK_ENABLED:false}
+    optimistic-lock-enabled: ${WAITFLOW_OPTIMISTIC_LOCK_ENABLED:false}
+    optimistic-max-attempts: ${WAITFLOW_OPTIMISTIC_MAX_ATTEMPTS:3}
 
