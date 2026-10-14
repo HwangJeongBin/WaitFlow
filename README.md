@@ -41,6 +41,19 @@ Windows PowerShell에서는 `./mvnw.cmd spring-boot:run`을 사용한다.
 - Swagger UI: `http://localhost:8080/swagger-ui.html`
 - PostgreSQL: `localhost:5432/waitflow`
 
+## Baseline Race Condition 실험
+
+정원 1개인 동일 슬롯에 서로 다른 사용자 100명이 동시에 예약을 요청하는 수동 실험이다.
+일반 회귀 테스트에서는 실행되지 않으며 다음 명령으로만 실행한다.
+
+```shell
+./mvnw.cmd -Dtest=ConcurrentReservationRaceConditionExperiment test
+```
+
+이 실험은 동시성 제어가 없는 Baseline에서 `Slot.reservedCount`와 활성 Reservation 수의
+불일치를 실제로 재현하기 위한 것이다. 재현 결과는
+[`docs/experiments/BASELINE_RACE_CONDITION.md`](docs/experiments/BASELINE_RACE_CONDITION.md)에 기록한다.
+
 환경변수는 [.env.example](.env.example)을 참고한다.
 
 ## 문서
