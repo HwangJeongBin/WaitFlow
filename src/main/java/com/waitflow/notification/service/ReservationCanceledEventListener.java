@@ -1,0 +1,34 @@
+package com.waitflow.notification.service;
+
+import com.waitflow.reservation.event.ReservationCanceledEvent;
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
+import org.springframework.stereotype.Component;
+import org.springframework.transaction.event.TransactionPhase;
+import org.springframework.transaction.event.TransactionalEventListener;
+
+@Component
+public class ReservationCanceledEventListener {
+
+    private static final Logger log =
+        LoggerFactory.getLogger(ReservationCanceledEventListener.class);
+
+    private final NotificationService notificationService;
+
+    public ReservationCanceledEventListener(NotificationService notificationService) {
+        this.notificationService = notificationService;
+    }
+
+    @TransactionalEventListener(phase = TransactionPhase.AFTER_COMMIT)
+    public void handle(ReservationCanceledEvent event) {
+        try {
+            notificationService.notifyWaitingUsers(event.slotId());
+        } catch (RuntimeException exception) {
+            log.error(
+                "Vacancy notification failed after reservation cancellation: slotId={}",
+                event.slotId(),
+                exception
+            );
+        }
+    }
+}

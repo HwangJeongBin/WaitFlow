@@ -6,11 +6,13 @@ import com.waitflow.reservation.domain.Reservation;
 import com.waitflow.reservation.domain.ReservationStatus;
 import com.waitflow.reservation.dto.ReservationCreateRequest;
 import com.waitflow.reservation.dto.ReservationResponse;
+import com.waitflow.reservation.event.ReservationCanceledEvent;
 import com.waitflow.reservation.repository.ReservationRepository;
 import com.waitflow.slot.domain.Slot;
 import com.waitflow.slot.repository.SlotRepository;
 import com.waitflow.user.repository.UserRepository;
 import org.springframework.dao.DataIntegrityViolationException;
+import org.springframework.context.ApplicationEventPublisher;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
@@ -20,15 +22,18 @@ public class ReservationService {
     private final ReservationRepository reservationRepository;
     private final SlotRepository slotRepository;
     private final UserRepository userRepository;
+    private final ApplicationEventPublisher eventPublisher;
 
     public ReservationService(
         ReservationRepository reservationRepository,
         SlotRepository slotRepository,
-        UserRepository userRepository
+        UserRepository userRepository,
+        ApplicationEventPublisher eventPublisher
     ) {
         this.reservationRepository = reservationRepository;
         this.slotRepository = slotRepository;
         this.userRepository = userRepository;
+        this.eventPublisher = eventPublisher;
     }
 
     @Transactional
@@ -72,6 +77,7 @@ public class ReservationService {
         Slot slot = getSlot(reservation.getSlotId());
         reservation.cancel();
         slot.cancelReservation();
+        eventPublisher.publishEvent(new ReservationCanceledEvent(slot.getId()));
     }
 
     private Slot getSlot(long slotId) {

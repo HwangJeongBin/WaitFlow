@@ -10,6 +10,9 @@ import com.waitflow.reservation.dto.ReservationResponse;
 import com.waitflow.reservation.repository.ReservationRepository;
 import com.waitflow.slot.domain.Slot;
 import com.waitflow.slot.repository.SlotRepository;
+import com.waitflow.waitlist.domain.Waitlist;
+import com.waitflow.waitlist.domain.WaitlistStatus;
+import com.waitflow.waitlist.repository.WaitlistRepository;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.context.SpringBootTest;
@@ -46,6 +49,9 @@ class ReservationControllerIntegrationTest {
 
     @Autowired
     private SlotRepository slotRepository;
+
+    @Autowired
+    private WaitlistRepository waitlistRepository;
 
     @Test
     void createsReservationAndIncreasesSlotCount() {
@@ -116,6 +122,24 @@ class ReservationControllerIntegrationTest {
         assertThat(reservation.getStatus()).isEqualTo(ReservationStatus.CANCELED);
         assertThat(reservation.getCanceledAt()).isNotNull();
         assertThat(slotRepository.findById(1L).orElseThrow().getReservedCount()).isZero();
+    }
+
+    @Test
+    void notifiesWaitingUsersAfterCancellationCommit() {
+        ReservationResponse created = createReservation(1L, 1L).getBody();
+        assertThat(created).isNotNull();
+        Waitlist first = waitlistRepository.saveAndFlush(Waitlist.create(2L, 1L));
+        Waitlist second = waitlistRepository.saveAndFlush(Waitlist.create(3L, 1L));
+
+        ResponseEntity<Void> response = cancelReservation(created.reservationId(), Void.class);
+
+        assertThat(response.getStatusCode()).isEqualTo(HttpStatus.NO_CONTENT);
+        assertThat(waitlistRepository.findById(first.getId()).orElseThrow().getStatus())
+            .isEqualTo(WaitlistStatus.NOTIFIED);
+        assertThat(waitlistRepository.findById(first.getId()).orElseThrow().getNotifiedAt())
+            .isNotNull();
+        assertThat(waitlistRepository.findById(second.getId()).orElseThrow().getStatus())
+            .isEqualTo(WaitlistStatus.NOTIFIED);
     }
 
     @Test

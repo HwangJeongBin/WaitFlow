@@ -24,6 +24,10 @@ GET /api/v1/users/{userId}/waitlists
 
 Baseline에는 Redis, Lock, 원자적 조건부 UPDATE, 메시지 큐를 적용하지 않는다.
 
+예약 취소가 커밋되면 해당 슬롯의 `WAITING` 대기자를 조회해 로그로 빈자리 알림을
+시뮬레이션하고 상태를 `NOTIFIED`로 변경한다. 알림 처리는 별도 트랜잭션에서 실행되어
+실패하더라도 예약 취소 결과에 영향을 주지 않는다.
+
 ## 로컬 실행 준비
 
 ```shell
