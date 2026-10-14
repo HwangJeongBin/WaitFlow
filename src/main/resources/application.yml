@@ -22,3 +22,7 @@ springdoc:
   swagger-ui:
     path: /swagger-ui.html
 
+waitflow:
+  reservation:
+    pessimistic-lock-enabled: ${WAITFLOW_PESSIMISTIC_LOCK_ENABLED:false}
+

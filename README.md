@@ -54,6 +54,17 @@ Windows PowerShell에서는 `./mvnw.cmd spring-boot:run`을 사용한다.
 불일치를 실제로 재현하기 위한 것이다. 재현 결과는
 [`docs/experiments/BASELINE_RACE_CONDITION.md`](docs/experiments/BASELINE_RACE_CONDITION.md)에 기록한다.
 
+### Pessimistic Lock 비교 실험
+
+Baseline과 같은 조건에서 Slot 조회에 `PESSIMISTIC_WRITE` 락을 적용하는 수동 실험이다.
+
+```shell
+./mvnw.cmd -Dtest=PessimisticLockReservationConcurrencyExperiment test
+```
+
+기본 설정에서는 락이 비활성화되어 Baseline 동작을 유지한다. 실험 결과는
+[`docs/experiments/PESSIMISTIC_LOCK.md`](docs/experiments/PESSIMISTIC_LOCK.md)에 기록한다.
+
 환경변수는 [.env.example](.env.example)을 참고한다.
 
 ## 문서

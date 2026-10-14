@@ -11,6 +11,7 @@ import com.waitflow.reservation.repository.ReservationRepository;
 import com.waitflow.slot.domain.Slot;
 import com.waitflow.slot.repository.SlotRepository;
 import com.waitflow.user.repository.UserRepository;
+import org.springframework.beans.factory.annotation.Value;
 import org.springframework.dao.DataIntegrityViolationException;
 import org.springframework.context.ApplicationEventPublisher;
 import org.springframework.stereotype.Service;
@@ -23,22 +24,26 @@ public class ReservationService {
     private final SlotRepository slotRepository;
     private final UserRepository userRepository;
     private final ApplicationEventPublisher eventPublisher;
+    private final boolean pessimisticLockEnabled;
 
     public ReservationService(
         ReservationRepository reservationRepository,
         SlotRepository slotRepository,
         UserRepository userRepository,
-        ApplicationEventPublisher eventPublisher
+        ApplicationEventPublisher eventPublisher,
+        @Value("${waitflow.reservation.pessimistic-lock-enabled:false}")
+        boolean pessimisticLockEnabled
     ) {
         this.reservationRepository = reservationRepository;
         this.slotRepository = slotRepository;
         this.userRepository = userRepository;
         this.eventPublisher = eventPublisher;
+        this.pessimisticLockEnabled = pessimisticLockEnabled;
     }
 
     @Transactional
     public ReservationResponse create(long slotId, ReservationCreateRequest request) {
-        Slot slot = getSlot(slotId);
+        Slot slot = getSlotForReservation(slotId);
         Long userId = request.userId();
 
         if (!userRepository.existsById(userId)) {
@@ -83,6 +88,14 @@ public class ReservationService {
     private Slot getSlot(long slotId) {
         return slotRepository.findById(slotId)
             .orElseThrow(() -> new BusinessException(ErrorCode.SLOT_NOT_FOUND));
+    }
+
+    private Slot getSlotForReservation(long slotId) {
+        if (pessimisticLockEnabled) {
+            return slotRepository.findByIdForUpdate(slotId)
+                .orElseThrow(() -> new BusinessException(ErrorCode.SLOT_NOT_FOUND));
+        }
+        return getSlot(slotId);
     }
 }
 
