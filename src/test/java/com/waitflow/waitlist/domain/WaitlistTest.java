@@ -4,6 +4,7 @@ import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatIllegalStateException;
 
 import org.junit.jupiter.api.Test;
+import java.time.OffsetDateTime;
 
 class WaitlistTest {
 
@@ -61,6 +62,25 @@ class WaitlistTest {
         reserved.markReserved();
         assertThatIllegalStateException().isThrownBy(reserved::cancel);
         assertThatIllegalStateException().isThrownBy(reserved::markNotified);
+    }
+
+    @Test
+    void createsConditionEntryAndRecordsMatchedSlot() {
+        OffsetDateTime availableFrom = OffsetDateTime.parse("2026-10-25T18:00:00+09:00");
+        OffsetDateTime availableUntil = OffsetDateTime.parse("2026-10-25T21:00:00+09:00");
+        Waitlist waitlist = Waitlist.createCondition(
+            10L,
+            "Premium Wash",
+            availableFrom,
+            availableUntil
+        );
+
+        waitlist.markNotified(20L);
+
+        assertThat(waitlist.getType()).isEqualTo(WaitlistType.CONDITION);
+        assertThat(waitlist.getSlotId()).isNull();
+        assertThat(waitlist.getMatchedSlotId()).isEqualTo(20L);
+        assertThat(waitlist.getStatus()).isEqualTo(WaitlistStatus.NOTIFIED);
     }
 }
 

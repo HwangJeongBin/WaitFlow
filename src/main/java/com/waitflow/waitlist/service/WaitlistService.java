@@ -10,6 +10,7 @@ import com.waitflow.user.repository.UserRepository;
 import com.waitflow.waitlist.domain.Waitlist;
 import com.waitflow.waitlist.domain.WaitlistStatus;
 import com.waitflow.waitlist.dto.WaitlistCreateRequest;
+import com.waitflow.waitlist.dto.ConditionalWaitlistCreateRequest;
 import com.waitflow.waitlist.dto.WaitlistResponse;
 import com.waitflow.waitlist.repository.WaitlistRepository;
 import java.util.List;
@@ -71,6 +72,47 @@ public class WaitlistService {
 
         try {
             Waitlist waitlist = waitlistRepository.saveAndFlush(Waitlist.create(userId, slotId));
+            return WaitlistResponse.from(waitlist);
+        } catch (DataIntegrityViolationException exception) {
+            throw new BusinessException(ErrorCode.ALREADY_WAITING);
+        }
+    }
+
+    @Transactional
+    public WaitlistResponse registerCondition(ConditionalWaitlistCreateRequest request) {
+        Long userId = request.userId();
+        if (!userRepository.existsById(userId)) {
+            throw new BusinessException(ErrorCode.USER_NOT_FOUND);
+        }
+        if (slotRepository.existsAvailableMatchingCondition(
+            request.serviceName(),
+            request.availableFrom(),
+            request.availableUntil()
+        )) {
+            throw new BusinessException(ErrorCode.SLOT_AVAILABLE);
+        }
+        if (
+            waitlistRepository
+                .existsByUserIdAndServiceNameIgnoreCaseAndAvailableFromAndAvailableUntilAndStatusIn(
+                    userId,
+                    request.serviceName().trim(),
+                    request.availableFrom(),
+                    request.availableUntil(),
+                    ACTIVE_STATUSES
+                )
+        ) {
+            throw new BusinessException(ErrorCode.ALREADY_WAITING);
+        }
+
+        try {
+            Waitlist waitlist = waitlistRepository.saveAndFlush(
+                Waitlist.createCondition(
+                    userId,
+                    request.serviceName(),
+                    request.availableFrom(),
+                    request.availableUntil()
+                )
+            );
             return WaitlistResponse.from(waitlist);
         } catch (DataIntegrityViolationException exception) {
             throw new BusinessException(ErrorCode.ALREADY_WAITING);

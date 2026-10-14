@@ -23,8 +23,24 @@ public class Waitlist {
     @Column(name = "user_id", nullable = false)
     private Long userId;
 
-    @Column(name = "slot_id", nullable = false)
+    @Enumerated(EnumType.STRING)
+    @Column(name = "waitlist_type", nullable = false, length = 20)
+    private WaitlistType type;
+
+    @Column(name = "slot_id")
     private Long slotId;
+
+    @Column(name = "service_name", length = 100)
+    private String serviceName;
+
+    @Column(name = "available_from")
+    private OffsetDateTime availableFrom;
+
+    @Column(name = "available_until")
+    private OffsetDateTime availableUntil;
+
+    @Column(name = "matched_slot_id")
+    private Long matchedSlotId;
 
     @Enumerated(EnumType.STRING)
     @Column(nullable = false, length = 20)
@@ -44,12 +60,46 @@ public class Waitlist {
             throw new IllegalArgumentException("User id and slot id are required");
         }
         this.userId = userId;
+        this.type = WaitlistType.SLOT;
         this.slotId = slotId;
+        this.status = WaitlistStatus.WAITING;
+    }
+
+    private Waitlist(
+        Long userId,
+        String serviceName,
+        OffsetDateTime availableFrom,
+        OffsetDateTime availableUntil
+    ) {
+        if (userId == null || serviceName == null || serviceName.isBlank()) {
+            throw new IllegalArgumentException("User id and service name are required");
+        }
+        if (
+            availableFrom == null
+                || availableUntil == null
+                || !availableFrom.isBefore(availableUntil)
+        ) {
+            throw new IllegalArgumentException("Availability start must be before end");
+        }
+        this.userId = userId;
+        this.type = WaitlistType.CONDITION;
+        this.serviceName = serviceName.trim();
+        this.availableFrom = availableFrom;
+        this.availableUntil = availableUntil;
         this.status = WaitlistStatus.WAITING;
     }
 
     public static Waitlist create(Long userId, Long slotId) {
         return new Waitlist(userId, slotId);
+    }
+
+    public static Waitlist createCondition(
+        Long userId,
+        String serviceName,
+        OffsetDateTime availableFrom,
+        OffsetDateTime availableUntil
+    ) {
+        return new Waitlist(userId, serviceName, availableFrom, availableUntil);
     }
 
     @PrePersist
@@ -60,10 +110,18 @@ public class Waitlist {
     }
 
     public void markNotified() {
+        if (slotId == null) {
+            throw new IllegalStateException("A matched slot is required");
+        }
+        markNotified(slotId);
+    }
+
+    public void markNotified(long matchedSlotId) {
         if (status != WaitlistStatus.WAITING) {
             throw new IllegalStateException("Only a waiting entry can be notified");
         }
         status = WaitlistStatus.NOTIFIED;
+        this.matchedSlotId = matchedSlotId;
         notifiedAt = OffsetDateTime.now(ZoneOffset.UTC);
     }
 
@@ -99,6 +157,26 @@ public class Waitlist {
 
     public Long getSlotId() {
         return slotId;
+    }
+
+    public WaitlistType getType() {
+        return type;
+    }
+
+    public String getServiceName() {
+        return serviceName;
+    }
+
+    public OffsetDateTime getAvailableFrom() {
+        return availableFrom;
+    }
+
+    public OffsetDateTime getAvailableUntil() {
+        return availableUntil;
+    }
+
+    public Long getMatchedSlotId() {
+        return matchedSlotId;
     }
 
     public WaitlistStatus getStatus() {

@@ -7,9 +7,12 @@ import com.waitflow.reservation.dto.ReservationCreateRequest;
 import com.waitflow.reservation.dto.ReservationResponse;
 import com.waitflow.waitlist.domain.Waitlist;
 import com.waitflow.waitlist.domain.WaitlistStatus;
+import com.waitflow.waitlist.domain.WaitlistType;
+import com.waitflow.waitlist.dto.ConditionalWaitlistCreateRequest;
 import com.waitflow.waitlist.dto.WaitlistCreateRequest;
 import com.waitflow.waitlist.dto.WaitlistResponse;
 import com.waitflow.waitlist.repository.WaitlistRepository;
+import java.time.OffsetDateTime;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.context.SpringBootTest;
@@ -137,6 +140,58 @@ class WaitlistControllerIntegrationTest {
         ResponseEntity<ErrorResponse> response = cancel(999999L, ErrorResponse.class);
 
         assertError(response, HttpStatus.NOT_FOUND, "WAITLIST_NOT_FOUND");
+    }
+
+    @Test
+    void registersConditionAndNotifiesItWhenMatchingSlotIsCanceled() {
+        ReservationResponse reservation = reserve(1L, 10L).getBody();
+        assertThat(reservation).isNotNull();
+        ConditionalWaitlistCreateRequest request = new ConditionalWaitlistCreateRequest(
+            1L,
+            "premium wash",
+            OffsetDateTime.parse("2026-10-25T18:00:00+09:00"),
+            OffsetDateTime.parse("2026-10-25T21:00:00+09:00")
+        );
+
+        ResponseEntity<WaitlistResponse> registered = restTemplate.postForEntity(
+            "/api/v1/waitlists/conditions",
+            request,
+            WaitlistResponse.class
+        );
+        restTemplate.exchange(
+            "/api/v1/reservations/{reservationId}",
+            HttpMethod.DELETE,
+            HttpEntity.EMPTY,
+            Void.class,
+            reservation.reservationId()
+        );
+
+        assertThat(registered.getStatusCode()).isEqualTo(HttpStatus.CREATED);
+        assertThat(registered.getBody()).isNotNull();
+        assertThat(registered.getBody().type()).isEqualTo(WaitlistType.CONDITION);
+        assertThat(registered.getBody().slotId()).isNull();
+        Waitlist saved = waitlistRepository.findById(registered.getBody().waitlistId())
+            .orElseThrow();
+        assertThat(saved.getStatus()).isEqualTo(WaitlistStatus.NOTIFIED);
+        assertThat(saved.getMatchedSlotId()).isEqualTo(1L);
+    }
+
+    @Test
+    void rejectsConditionWhenMatchingSlotIsAlreadyAvailable() {
+        ConditionalWaitlistCreateRequest request = new ConditionalWaitlistCreateRequest(
+            1L,
+            "Premium Wash",
+            OffsetDateTime.parse("2026-10-25T19:00:00+09:00"),
+            OffsetDateTime.parse("2026-10-25T20:00:00+09:00")
+        );
+
+        ResponseEntity<ErrorResponse> response = restTemplate.postForEntity(
+            "/api/v1/waitlists/conditions",
+            request,
+            ErrorResponse.class
+        );
+
+        assertError(response, HttpStatus.CONFLICT, "SLOT_AVAILABLE");
     }
 
     private ResponseEntity<ReservationResponse> reserve(long slotId, long userId) {

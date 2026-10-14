@@ -1,6 +1,7 @@
 package com.waitflow.waitlist.controller;
 
 import com.waitflow.waitlist.dto.WaitlistCreateRequest;
+import com.waitflow.waitlist.dto.ConditionalWaitlistCreateRequest;
 import com.waitflow.waitlist.dto.WaitlistResponse;
 import com.waitflow.waitlist.service.WaitlistService;
 import jakarta.validation.Valid;
@@ -31,6 +32,14 @@ public class WaitlistController {
         @Valid @RequestBody WaitlistCreateRequest request
     ) {
         WaitlistResponse response = waitlistService.register(slotId, request);
+        return ResponseEntity.status(HttpStatus.CREATED).body(response);
+    }
+
+    @PostMapping("/waitlists/conditions")
+    public ResponseEntity<WaitlistResponse> registerCondition(
+        @Valid @RequestBody ConditionalWaitlistCreateRequest request
+    ) {
+        WaitlistResponse response = waitlistService.registerCondition(request);
         return ResponseEntity.status(HttpStatus.CREATED).body(response);
     }
 

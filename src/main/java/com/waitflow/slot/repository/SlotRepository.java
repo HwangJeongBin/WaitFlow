@@ -3,6 +3,7 @@ package com.waitflow.slot.repository;
 import com.waitflow.slot.domain.Slot;
 import jakarta.persistence.LockModeType;
 import java.util.Optional;
+import java.time.OffsetDateTime;
 import org.springframework.data.jpa.repository.JpaRepository;
 import org.springframework.data.jpa.repository.Lock;
 import org.springframework.data.jpa.repository.Modifying;
@@ -24,5 +25,19 @@ public interface SlotRepository extends JpaRepository<Slot, Long> {
           AND reserved_count < capacity
         """, nativeQuery = true)
     int incrementReservedCountIfAvailable(@Param("slotId") Long slotId);
+
+    @Query("""
+        select (count(slot) > 0)
+        from Slot slot
+        where lower(slot.serviceName) = lower(:serviceName)
+          and slot.startAt >= :availableFrom
+          and slot.endAt <= :availableUntil
+          and slot.reservedCount < slot.capacity
+        """)
+    boolean existsAvailableMatchingCondition(
+        @Param("serviceName") String serviceName,
+        @Param("availableFrom") OffsetDateTime availableFrom,
+        @Param("availableUntil") OffsetDateTime availableUntil
+    );
 }
 

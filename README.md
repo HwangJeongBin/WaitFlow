@@ -24,6 +24,7 @@ POST /api/v1/holds/{holdId}/confirm
 DELETE /api/v1/holds/{holdId}
 DELETE /api/v1/reservations/{reservationId}
 POST /api/v1/slots/{slotId}/waitlists
+POST /api/v1/waitlists/conditions
 DELETE /api/v1/waitlists/{waitlistId}
 GET /api/v1/users/{userId}/waitlists
 ```
@@ -37,6 +38,11 @@ GET /api/v1/users/{userId}/waitlists
 있다. Redis는 Slot별 활성 Hold 수와 만료만 관리하고, 확정 시 PostgreSQL의 원자적
 조건부 UPDATE가 capacity를 다시 검증한다. API와 정합성 경계는
 [`docs/RESERVATION_HOLD.md`](docs/RESERVATION_HOLD.md)에 기록한다.
+
+특정 Slot을 아직 정하지 않은 사용자는 서비스명과 희망 시간 범위로 조건 대기를
+등록할 수 있다. 범위 안의 예약이 취소되면 해당 조건 대기도 함께 알림 처리되며,
+실제로 매칭된 Slot ID를 기록한다. API와 매칭 규칙은
+[`docs/CONDITIONAL_WAITLIST.md`](docs/CONDITIONAL_WAITLIST.md)에 기록한다.
 
 Baseline 구현은 별도로 보존하며, 이후 실험 단계에서 동시성 제어와 Redis 캐시를
 설정으로 활성화해 비교할 수 있다.
@@ -196,3 +202,4 @@ Baseline은 활성 예약 10건을 생성해 카운트와 불일치했고, 원�
 - [Redis TTL 예약 Hold](docs/RESERVATION_HOLD.md)
 - [RabbitMQ 비동기 빈자리 알림](docs/ASYNC_NOTIFICATION.md)
 - [Prometheus / Grafana 관측성](docs/OBSERVABILITY.md)
+- [조건 기반 Waitlist](docs/CONDITIONAL_WAITLIST.md)
