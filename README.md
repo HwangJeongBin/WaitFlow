@@ -212,9 +212,23 @@ Baseline은 활성 예약 10건을 생성해 카운트와 불일치했고, 원�
 
 환경변수는 [.env.example](.env.example)을 참고한다.
 
+## 핵심 사용자 여정 E2E 테스트
+
+기본 Atomic 예약 전략과 동기 알림 설정에서 예약, Slot/조건 대기 등록, 취소 알림,
+동시 재예약, 패자 재대기, 다음 취소 후 복구 예약까지 하나의 HTTP 시나리오로 검증한다.
+
+```shell
+./mvnw.cmd -Dtest=CoreReservationJourneyE2ETest test
+```
+
+동시 요청 중 정확히 한 명만 성공하며 각 단계에서 `reservedCount`, 활성 Reservation 수,
+Waitlist 상태 전이를 함께 확인한다. 시나리오와 테스트 경계는
+[`docs/E2E_TEST.md`](docs/E2E_TEST.md)에 기록한다.
+
 ## 문서
 
 - [데이터 분석](docs/DATA_ANALYSIS.md)
+- [핵심 예약 여정 E2E 테스트](docs/E2E_TEST.md)
 - [예약 생성 Idempotency](docs/IDEMPOTENCY.md)
 - [Redis TTL 예약 Hold](docs/RESERVATION_HOLD.md)
 - [RabbitMQ 비동기 빈자리 알림](docs/ASYNC_NOTIFICATION.md)
