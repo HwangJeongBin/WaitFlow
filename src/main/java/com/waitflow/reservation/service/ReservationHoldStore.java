@@ -40,7 +40,9 @@ public class ReservationHoldStore {
         """, Long.class);
     private static final DefaultRedisScript<Long> RELEASE_SCRIPT = new DefaultRedisScript<>("""
         redis.call('DEL', KEYS[1])
-        redis.call('DEL', KEYS[2])
+        if redis.call('GET', KEYS[2]) == ARGV[1] then
+            redis.call('DEL', KEYS[2])
+        end
         return redis.call('ZREM', KEYS[3], ARGV[1])
         """, Long.class);
 
