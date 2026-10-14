@@ -3,6 +3,7 @@ package com.waitflow.reservation.repository;
 import com.waitflow.reservation.domain.Reservation;
 import com.waitflow.reservation.domain.ReservationStatus;
 import org.springframework.data.jpa.repository.JpaRepository;
+import java.util.Optional;
 
 public interface ReservationRepository extends JpaRepository<Reservation, Long> {
 
@@ -13,5 +14,7 @@ public interface ReservationRepository extends JpaRepository<Reservation, Long> 
     );
 
     long countBySlotIdAndStatus(Long slotId, ReservationStatus status);
+
+    Optional<Reservation> findByHoldId(String holdId);
 }
 

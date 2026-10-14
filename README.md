@@ -17,6 +17,9 @@
 ```http
 GET /api/v1/slots/{slotId}
 POST /api/v1/slots/{slotId}/reservations
+POST /api/v1/slots/{slotId}/holds
+POST /api/v1/holds/{holdId}/confirm
+DELETE /api/v1/holds/{holdId}
 DELETE /api/v1/reservations/{reservationId}
 POST /api/v1/slots/{slotId}/waitlists
 DELETE /api/v1/waitlists/{waitlistId}
@@ -27,6 +30,11 @@ GET /api/v1/users/{userId}/waitlists
 재전송은 최초 생성된 예약 응답을 반환하며, 다른 요청에 같은 키를 재사용하면
 `409 Conflict`로 거부한다. 동시 요청 직렬화와 Transaction Rollback 동작은
 [`docs/IDEMPOTENCY.md`](docs/IDEMPOTENCY.md)에 기록한다.
+
+예약 확정 전에 짧은 예약 시도권이 필요한 경우 Redis TTL 기반 Hold API를 사용할 수
+있다. Redis는 Slot별 활성 Hold 수와 만료만 관리하고, 확정 시 PostgreSQL의 원자적
+조건부 UPDATE가 capacity를 다시 검증한다. API와 정합성 경계는
+[`docs/RESERVATION_HOLD.md`](docs/RESERVATION_HOLD.md)에 기록한다.
 
 Baseline 구현은 별도로 보존하며, 이후 실험 단계에서 동시성 제어와 Redis 캐시를
 설정으로 활성화해 비교할 수 있다.
@@ -155,3 +163,4 @@ Baseline은 활성 예약 10건을 생성해 카운트와 불일치했고, 원�
 
 - [데이터 분석](docs/DATA_ANALYSIS.md)
 - [예약 생성 Idempotency](docs/IDEMPOTENCY.md)
+- [Redis TTL 예약 Hold](docs/RESERVATION_HOLD.md)

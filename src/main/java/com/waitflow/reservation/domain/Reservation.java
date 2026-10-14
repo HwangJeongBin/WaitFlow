@@ -26,6 +26,9 @@ public class Reservation {
     @Column(name = "slot_id", nullable = false)
     private Long slotId;
 
+    @Column(name = "hold_id", length = 36)
+    private String holdId;
+
     @Enumerated(EnumType.STRING)
     @Column(nullable = false, length = 20)
     private ReservationStatus status;
@@ -39,17 +42,25 @@ public class Reservation {
     protected Reservation() {
     }
 
-    private Reservation(Long userId, Long slotId) {
+    private Reservation(Long userId, Long slotId, String holdId) {
         if (userId == null || slotId == null) {
             throw new IllegalArgumentException("User id and slot id are required");
         }
         this.userId = userId;
         this.slotId = slotId;
+        this.holdId = holdId;
         this.status = ReservationStatus.RESERVED;
     }
 
     public static Reservation create(Long userId, Long slotId) {
-        return new Reservation(userId, slotId);
+        return new Reservation(userId, slotId, null);
+    }
+
+    public static Reservation createFromHold(Long userId, Long slotId, String holdId) {
+        if (holdId == null || holdId.isBlank()) {
+            throw new IllegalArgumentException("Hold id is required");
+        }
+        return new Reservation(userId, slotId, holdId);
     }
 
     @PrePersist
@@ -81,6 +92,10 @@ public class Reservation {
 
     public Long getSlotId() {
         return slotId;
+    }
+
+    public String getHoldId() {
+        return holdId;
     }
 
     public ReservationStatus getStatus() {

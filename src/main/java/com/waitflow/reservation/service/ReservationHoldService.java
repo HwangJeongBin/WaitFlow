@@ -1,0 +1,104 @@
+package com.waitflow.reservation.service;
+
+import com.waitflow.common.exception.BusinessException;
+import com.waitflow.common.exception.ErrorCode;
+import com.waitflow.reservation.domain.ReservationHold;
+import com.waitflow.reservation.domain.ReservationStatus;
+import com.waitflow.reservation.dto.ReservationHoldCreateRequest;
+import com.waitflow.reservation.dto.ReservationHoldResponse;
+import com.waitflow.reservation.dto.ReservationResponse;
+import com.waitflow.reservation.repository.ReservationRepository;
+import com.waitflow.slot.domain.Slot;
+import com.waitflow.slot.repository.SlotRepository;
+import com.waitflow.slot.service.SlotCache;
+import com.waitflow.user.repository.UserRepository;
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
+import org.springframework.stereotype.Service;
+import org.springframework.transaction.annotation.Transactional;
+
+@Service
+public class ReservationHoldService {
+
+    private static final Logger log = LoggerFactory.getLogger(ReservationHoldService.class);
+
+    private final ReservationHoldStore holdStore;
+    private final ReservationHoldConfirmationService confirmationService;
+    private final ReservationRepository reservationRepository;
+    private final SlotRepository slotRepository;
+    private final UserRepository userRepository;
+    private final SlotCache slotCache;
+
+    public ReservationHoldService(
+        ReservationHoldStore holdStore,
+        ReservationHoldConfirmationService confirmationService,
+        ReservationRepository reservationRepository,
+        SlotRepository slotRepository,
+        UserRepository userRepository,
+        SlotCache slotCache
+    ) {
+        this.holdStore = holdStore;
+        this.confirmationService = confirmationService;
+        this.reservationRepository = reservationRepository;
+        this.slotRepository = slotRepository;
+        this.userRepository = userRepository;
+        this.slotCache = slotCache;
+    }
+
+    @Transactional(readOnly = true)
+    public ReservationHoldResponse create(
+        long slotId,
+        ReservationHoldCreateRequest request
+    ) {
+        long userId = request.userId();
+        if (!userRepository.existsById(userId)) {
+            throw new BusinessException(ErrorCode.USER_NOT_FOUND);
+        }
+        if (reservationRepository.existsByUserIdAndSlotIdAndStatus(
+            userId,
+            slotId,
+            ReservationStatus.RESERVED
+        )) {
+            throw new BusinessException(ErrorCode.ALREADY_RESERVED);
+        }
+
+        Slot slot = slotRepository.findById(slotId)
+            .orElseThrow(() -> new BusinessException(ErrorCode.SLOT_NOT_FOUND));
+        int remainingCapacity = slot.getRemainingCapacity();
+        if (remainingCapacity == 0) {
+            throw new BusinessException(ErrorCode.SLOT_FULL);
+        }
+
+        return ReservationHoldResponse.from(
+            holdStore.acquire(slotId, userId, remainingCapacity)
+        );
+    }
+
+    public ReservationResponse confirm(String holdId) {
+        return reservationRepository.findByHoldId(holdId)
+            .map(ReservationResponse::from)
+            .orElseGet(() -> confirmActiveHold(holdId));
+    }
+
+    public void cancel(String holdId) {
+        ReservationHold hold = getActiveHold(holdId);
+        holdStore.release(hold);
+    }
+
+    private ReservationResponse confirmActiveHold(String holdId) {
+        ReservationHold hold = getActiveHold(holdId);
+        ReservationResponse response = confirmationService.confirm(hold);
+        try {
+            holdStore.release(hold);
+        } catch (BusinessException exception) {
+            log.warn("Confirmed reservation but could not release hold: holdId={}", holdId);
+        }
+        slotCache.evict(hold.slotId());
+        return response;
+    }
+
+    private ReservationHold getActiveHold(String holdId) {
+        return holdStore.get(holdId)
+            .orElseThrow(() -> new BusinessException(ErrorCode.HOLD_NOT_FOUND_OR_EXPIRED));
+    }
+}

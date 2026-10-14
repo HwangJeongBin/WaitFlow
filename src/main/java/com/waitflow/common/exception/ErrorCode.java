@@ -13,6 +13,13 @@ public enum ErrorCode {
         HttpStatus.CONFLICT,
         "Idempotency-Key가 다른 예약 요청에 이미 사용되었습니다."
     ),
+    ALREADY_HELD(HttpStatus.CONFLICT, "이미 해당 시간의 예약 Hold를 보유하고 있습니다."),
+    HOLD_UNAVAILABLE(HttpStatus.CONFLICT, "현재 생성 가능한 예약 Hold가 없습니다."),
+    HOLD_NOT_FOUND_OR_EXPIRED(HttpStatus.GONE, "예약 Hold가 없거나 만료되었습니다."),
+    HOLD_SERVICE_UNAVAILABLE(
+        HttpStatus.SERVICE_UNAVAILABLE,
+        "예약 Hold 서비스를 일시적으로 사용할 수 없습니다."
+    ),
     RESERVATION_NOT_FOUND(HttpStatus.NOT_FOUND, "예약을 찾을 수 없습니다."),
     ALREADY_CANCELED(HttpStatus.CONFLICT, "이미 취소된 예약입니다."),
     WAITLIST_NOT_FOUND(HttpStatus.NOT_FOUND, "대기 등록을 찾을 수 없습니다."),

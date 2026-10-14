@@ -40,4 +40,5 @@ waitflow:
     optimistic-lock-enabled: ${WAITFLOW_OPTIMISTIC_LOCK_ENABLED:false}
     optimistic-max-attempts: ${WAITFLOW_OPTIMISTIC_MAX_ATTEMPTS:3}
     atomic-update-enabled: ${WAITFLOW_ATOMIC_UPDATE_ENABLED:false}
+    hold-ttl: ${WAITFLOW_RESERVATION_HOLD_TTL:30s}
 
