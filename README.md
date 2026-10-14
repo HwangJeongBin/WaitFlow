@@ -9,6 +9,7 @@
 - Spring Web / Spring Data JPA / Validation
 - PostgreSQL 17
 - Redis 7
+- RabbitMQ 4
 - JUnit 5 / Testcontainers
 - Swagger UI
 
@@ -40,8 +41,10 @@ Baseline 구현은 별도로 보존하며, 이후 실험 단계에서 동시성 
 설정으로 활성화해 비교할 수 있다.
 
 예약 취소가 커밋되면 해당 슬롯의 `WAITING` 대기자를 조회해 로그로 빈자리 알림을
-시뮬레이션하고 상태를 `NOTIFIED`로 변경한다. 알림 처리는 별도 트랜잭션에서 실행되어
-실패하더라도 예약 취소 결과에 영향을 주지 않는다.
+시뮬레이션하고 상태를 `NOTIFIED`로 변경한다. 기본값은 기존 동기 실행이며,
+`WAITFLOW_NOTIFICATION_MQ_ENABLED=true`로 설정하면 RabbitMQ 발행·소비 방식으로
+전환된다. 소비 실패는 3회 재시도한 뒤 DLQ로 이동한다. 상세 구조와 전달 보장 경계는
+[`docs/ASYNC_NOTIFICATION.md`](docs/ASYNC_NOTIFICATION.md)에 기록한다.
 
 ## 로컬 실행 준비
 
@@ -50,12 +53,21 @@ docker compose up -d postgres redis
 ./mvnw spring-boot:run
 ```
 
+RabbitMQ 비동기 알림까지 활성화하려면 다음과 같이 실행한다.
+
+```shell
+docker compose up -d postgres redis rabbitmq
+WAITFLOW_NOTIFICATION_MQ_ENABLED=true ./mvnw spring-boot:run
+```
+
 Windows PowerShell에서는 `./mvnw.cmd spring-boot:run`을 사용한다.
 
 - API: `http://localhost:8080`
 - Swagger UI: `http://localhost:8080/swagger-ui.html`
 - PostgreSQL: `localhost:5432/waitflow`
 - Redis: `localhost:6379`
+- RabbitMQ: `localhost:5672`
+- RabbitMQ Management UI: `http://localhost:15672` (`waitflow` / `waitflow`)
 
 ## Baseline Race Condition 실험
 
@@ -164,3 +176,4 @@ Baseline은 활성 예약 10건을 생성해 카운트와 불일치했고, 원�
 - [데이터 분석](docs/DATA_ANALYSIS.md)
 - [예약 생성 Idempotency](docs/IDEMPOTENCY.md)
 - [Redis TTL 예약 Hold](docs/RESERVATION_HOLD.md)
+- [RabbitMQ 비동기 빈자리 알림](docs/ASYNC_NOTIFICATION.md)

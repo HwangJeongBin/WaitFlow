@@ -14,6 +14,19 @@ spring:
       timeout: 1s
       repositories:
         enabled: false
+  rabbitmq:
+    host: ${WAITFLOW_RABBITMQ_HOST:localhost}
+    port: ${WAITFLOW_RABBITMQ_PORT:5672}
+    username: ${WAITFLOW_RABBITMQ_USERNAME:waitflow}
+    password: ${WAITFLOW_RABBITMQ_PASSWORD:waitflow}
+    listener:
+      simple:
+        default-requeue-rejected: false
+        retry:
+          enabled: true
+          initial-interval: 500ms
+          max-attempts: 3
+          multiplier: 2
   jpa:
     open-in-view: false
     hibernate:
@@ -41,4 +54,6 @@ waitflow:
     optimistic-max-attempts: ${WAITFLOW_OPTIMISTIC_MAX_ATTEMPTS:3}
     atomic-update-enabled: ${WAITFLOW_ATOMIC_UPDATE_ENABLED:false}
     hold-ttl: ${WAITFLOW_RESERVATION_HOLD_TTL:30s}
+  notification:
+    mq-enabled: ${WAITFLOW_NOTIFICATION_MQ_ENABLED:false}
 

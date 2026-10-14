@@ -31,6 +31,22 @@ services:
       timeout: 3s
       retries: 10
 
+  rabbitmq:
+    image: rabbitmq:4-management-alpine
+    container_name: waitflow-rabbitmq
+    environment:
+      RABBITMQ_DEFAULT_USER: waitflow
+      RABBITMQ_DEFAULT_PASS: waitflow
+      TZ: Asia/Seoul
+    ports:
+      - "5672:5672"
+      - "15672:15672"
+    healthcheck:
+      test: ["CMD", "rabbitmq-diagnostics", "-q", "ping"]
+      interval: 5s
+      timeout: 5s
+      retries: 12
+
   k6:
     image: grafana/k6:0.54.0
     profiles: ["load-test"]

@@ -13,19 +13,19 @@ public class ReservationCanceledEventListener {
     private static final Logger log =
         LoggerFactory.getLogger(ReservationCanceledEventListener.class);
 
-    private final NotificationService notificationService;
+    private final VacancyNotificationDispatcher notificationDispatcher;
 
-    public ReservationCanceledEventListener(NotificationService notificationService) {
-        this.notificationService = notificationService;
+    public ReservationCanceledEventListener(VacancyNotificationDispatcher notificationDispatcher) {
+        this.notificationDispatcher = notificationDispatcher;
     }
 
     @TransactionalEventListener(phase = TransactionPhase.AFTER_COMMIT)
     public void handle(ReservationCanceledEvent event) {
         try {
-            notificationService.notifyWaitingUsers(event.slotId());
+            notificationDispatcher.dispatch(event.slotId());
         } catch (RuntimeException exception) {
             log.error(
-                "Vacancy notification failed after reservation cancellation: slotId={}",
+                "Vacancy notification dispatch failed after reservation cancellation: slotId={}",
                 event.slotId(),
                 exception
             );
