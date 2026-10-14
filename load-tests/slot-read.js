@@ -1,6 +1,6 @@
 import http from 'k6/http';
 import { check, sleep } from 'k6';
-import { Rate } from 'k6/metrics';
+import { Counter, Rate, Trend } from 'k6/metrics';
 
 const baseUrl = __ENV.BASE_URL || 'http://host.docker.internal:8080';
 const slotId = __ENV.SLOT_ID || '1';
@@ -8,6 +8,8 @@ const readVus = Number(__ENV.READ_VUS || '50');
 const readDuration = __ENV.READ_DURATION || '30s';
 
 const invalidResponses = new Rate('invalid_slot_read_responses');
+const slotReadRequests = new Counter('slot_read_requests');
+const slotReadDuration = new Trend('slot_read_duration', true);
 
 export const options = {
   discardResponseBodies: true,
@@ -45,6 +47,8 @@ export function readSlot() {
   const valid = check(response, {
     'slot lookup returns 200': (result) => result.status === 200,
   });
+  slotReadRequests.add(1);
+  slotReadDuration.add(response.timings.duration);
   invalidResponses.add(!valid);
   sleep(1);
 }

@@ -138,6 +138,12 @@ docker compose --profile load-test run --rm k6 run /scripts/spike-traffic.js
 실행 준비, 환경변수, 사후 정합성 확인 방법은
 [`docs/experiments/K6_SPIKE_TRAFFIC.md`](docs/experiments/K6_SPIKE_TRAFFIC.md)를 참고한다.
 
+2026-10-14 로컬 1회 측정에서 Cache OFF/ON 조회 처리량은 각각 45.47/43.03 req/s로
+캐시의 성능 이점은 확인되지 않았다. 반면 capacity 1인 Slot의 100 VU 예약 Spike에서
+Baseline은 활성 예약 10건을 생성해 카운트와 불일치했고, 원자적 조건부 UPDATE는
+성공 1건과 409 응답 99건으로 정합성을 유지했다. 상세 지연시간과 측정 한계는 위
+실험 문서에 기록했다.
+
 환경변수는 [.env.example](.env.example)을 참고한다.
 
 ## 문서

@@ -1,7 +1,7 @@
 import http from 'k6/http';
 import exec from 'k6/execution';
 import { check, sleep } from 'k6';
-import { Counter, Rate } from 'k6/metrics';
+import { Counter, Rate, Trend } from 'k6/metrics';
 
 const baseUrl = __ENV.BASE_URL || 'http://host.docker.internal:8080';
 const slotId = __ENV.SLOT_ID || '1';
@@ -15,6 +15,10 @@ if (spikeVus < 1 || spikeVus > 500) {
 }
 
 const invalidReadResponses = new Rate('invalid_slot_read_responses');
+const slotReadRequests = new Counter('slot_read_requests');
+const slotReadDuration = new Trend('slot_read_duration', true);
+const reservationRequests = new Counter('reservation_requests');
+const reservationDuration = new Trend('reservation_duration', true);
 const successfulReservations = new Counter('successful_reservations');
 const reservationConflicts = new Counter('reservation_conflicts');
 const unexpectedReservationResponses = new Counter(
@@ -81,6 +85,8 @@ export function readSlot() {
   const valid = check(response, {
     'slot lookup returns 200': (result) => result.status === 200,
   });
+  slotReadRequests.add(1);
+  slotReadDuration.add(response.timings.duration);
   invalidReadResponses.add(!valid);
   sleep(1);
 }
@@ -101,6 +107,8 @@ export function reserveSlot() {
   const conflicted = response.status === 409;
   const expected = succeeded || conflicted;
 
+  reservationRequests.add(1);
+  reservationDuration.add(response.timings.duration);
   successfulReservations.add(succeeded ? 1 : 0);
   reservationConflicts.add(conflicted ? 1 : 0);
   unexpectedReservationResponses.add(expected ? 0 : 1);
