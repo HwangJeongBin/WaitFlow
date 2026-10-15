@@ -1,0 +1,123 @@
+# WaitFlow 아키텍처
+
+## 시스템 경계
+
+WaitFlow는 예약 플랫폼 전체가 아니라 취소 슬롯 회수와 재예약 경쟁을 다루는 Modular
+Monolith다. 회원, 결제, 실제 Push 전송은 범위 밖이며 User는 Seed 데이터로 존재한다고
+가정한다.
+
+```text
+Client / k6
+    |
+    v
+Spring Boot Modular Monolith
+    |-- Slot / Reservation / Waitlist
+    |-- Notification / Transactional Outbox
+    |-- Metrics / Error handling
+    |
+    +--> PostgreSQL 17  (도메인 상태의 Source of Truth)
+    +--> Redis 7        (조회 Cache, 만료되는 예약 시도권)
+    +--> RabbitMQ 4     (선택적 비동기 알림 전달)
+    +--> Prometheus     (Metric 수집)
+```
+
+하나의 애플리케이션 안에서도 도메인별 패키지 경계를 유지한다. 예약·대기 상태처럼 함께
+커밋돼야 하는 변경은 로컬 DB Transaction으로 처리하고, 외부 인프라와의 경계는 실패
+정책을 명시한다.
+
+## 목표 Business Invariant
+
+일반 실행은 다음 조건을 항상 만족해야 한다.
+
+```text
+0 <= Slot.reservedCount <= Slot.capacity
+Slot.reservedCount = 해당 Slot의 활성 RESERVED Reservation 수
+동일 User + Slot의 활성 Reservation은 최대 1개
+예약 취소와 Slot count 감소는 하나의 Transaction
+```
+
+동시성 제어가 없는 Baseline은 첫 두 조건이 어떻게 깨지는지 보여주는 실험 전용
+구현이다. 일반 실행은 PostgreSQL 원자적 조건부 UPDATE를 기본으로 사용한다.
+
+## 핵심 흐름
+
+### 예약
+
+```text
+POST Reservation
+  -> PostgreSQL 조건부 UPDATE(reserved_count < capacity)
+  -> 영향받은 행이 1개일 때만 Reservation 생성
+  -> 같은 Transaction COMMIT
+  -> Slot Cache 무효화
+```
+
+선택적인 Idempotency Key와 Waitlist 연결도 Reservation 생성과 같은 Transaction에서
+완료된다. 최종 capacity 판정은 Redis나 Client가 아니라 PostgreSQL이 수행한다.
+
+### 취소와 빈자리 알림
+
+기본 설정에서는 취소 커밋 이후 같은 프로세스에서 알림을 시뮬레이션한다. MQ 옵션을
+켜면 취소와 Outbox row를 같은 Transaction에 저장하고 Poller가 RabbitMQ Publisher
+Confirm을 받을 때까지 재시도한다.
+
+```text
+Reservation CANCELED + Slot count 감소 + Outbox PENDING
+                         |
+                         v
+              Poller -> RabbitMQ -> Consumer
+                                      |
+                                      v
+                              WAITING -> NOTIFIED
+```
+
+Outbox 전달 의미는 at-least-once다. 발행 성공과 `PUBLISHED` 커밋 사이의 장애는 중복
+메시지를 만들 수 있으므로 Consumer는 `WAITING` 행만 갱신해 멱등성을 확보한다.
+
+## 데이터와 인프라의 권한
+
+| 구성요소 | 책임 | 장애 정책 | 보장하지 않는 것 |
+| --- | --- | --- | --- |
+| PostgreSQL | 예약·Slot·Waitlist·Outbox 최종 상태 | 핵심 요청 실패 | 외부 메시지의 exactly-once |
+| Redis Slot Cache | 조회 부하 감소 | fail-open, DB fallback | 예약 가능 여부 결정 |
+| Redis Hold | TTL이 있는 예약 시도권 | fail-closed, `503` | 확정 전 capacity 보장 |
+| RabbitMQ | 알림 작업 분리, retry/DLQ | Outbox에 보존 후 재시도 | DB와 MQ의 단일 Transaction |
+| Prometheus/Grafana | 실험 관찰과 시각화 | 핵심 기능과 분리 | 장기 보관·운영 Alert |
+
+세부 결정은 다음 ADR에 기록한다.
+
+- [ADR 001: 기본 예약 동시성 전략](decisions/001-default-reservation-concurrency-strategy.md)
+- [ADR 002: PostgreSQL Source of Truth와 Redis 경계](decisions/002-postgresql-source-of-truth.md)
+- [ADR 003: 빈자리 알림 전달과 Transactional Outbox](decisions/003-vacancy-notification-delivery.md)
+
+## Query와 Index 결정
+
+운영 알림은 Slot 지정 대기와 조건 대기를 하나의 `OR` Query로 읽지 않는다. 두 Query를
+각각 100행으로 제한하고 애플리케이션에서 FIFO 순서로 병합한다.
+
+- Slot 지정: `(slot_id, status, created_at)`
+- 조건 대기: `(lower(service_name), status, created_at, available_from, available_until)`
+  부분 Index
+
+동등 조건을 앞에, `ORDER BY ... LIMIT`에 필요한 `created_at`을 범위 조건보다 앞에 둔다.
+100만 행 실험에서 기존 `Seq Scan + Sort`가 두 개의 제한된 `Index Scan`으로 바뀐 것이
+선택 근거다. 상세 실행 계획은
+[운영 Waitlist Query 실험](experiments/OPERATIONAL_WAITLIST_QUERY.md)에 기록한다.
+
+## 왜 Modular Monolith인가
+
+현재 문제는 Slot, Reservation, Waitlist 상태를 하나의 PostgreSQL Transaction으로
+일관되게 변경하는 것이 핵심이다. 서비스 분리는 이 작은 범위에 네트워크 실패, 분산
+Transaction, 배포·관측 복잡도를 추가하지만 독립 확장 이점은 아직 작다. 따라서 코드
+경계는 패키지로 유지하고 실제 부하나 조직 경계가 분리를 요구할 때만 재평가한다.
+
+## 현재 한계
+
+- Redis Hold는 capacity를 보장하는 좌석 Hold가 아니라 예약 시도권이다.
+- `PUBLISHED` Outbox row의 보존 기간과 정리 작업은 아직 없다.
+- DLQ 확인과 재처리는 RabbitMQ Management UI를 이용하는 수동 운영 절차다.
+- 공개 배포를 위한 인증, Actuator 접근 제어, Grafana 비밀번호 정책이 없다.
+- 성능 수치는 로컬 단일 장비 결과이며 운영 성능 보장이 아니다.
+- 스키마 변경은 `schema.sql` 기반으로, 버전별 Migration 이력은 제공하지 않는다.
+
+성능 수치의 재현과 비교 방식은
+[실험 프로토콜](experiments/EXPERIMENT_PROTOCOL.md)을 기준으로 한다.

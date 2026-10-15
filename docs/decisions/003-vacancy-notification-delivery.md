@@ -1,0 +1,50 @@
+# ADR 003: 빈자리 알림 전달과 Transactional Outbox
+
+## 상태
+
+채택
+
+## 배경
+
+예약 취소 응답에서 알림 처리를 분리하면 응답 지연과 Consumer 재시도를 독립적으로
+관리할 수 있다. 그러나 DB 커밋 후 RabbitMQ에 직접 발행하는 구조는 둘 사이에 프로세스
+또는 Broker 장애가 발생할 때 취소는 반영되고 이벤트는 사라지는 dual-write 구간이
+있다. 실제 Broker 중단 테스트에서 이 유실 가능성을 재현했다.
+
+## 결정
+
+MQ 모드에서는 예약 취소와 `notification_outbox`의 `PENDING` row를 같은 PostgreSQL
+Transaction에 저장한다. Poller는 다음 원칙으로 RabbitMQ에 발행한다.
+
+- `FOR UPDATE SKIP LOCKED`로 만기 row를 선점한다.
+- Publisher Confirm을 받은 경우에만 `PUBLISHED`로 바꾼다.
+- 실패 시 `PENDING`을 유지하고 지수 Backoff로 재시도한다.
+- Consumer 실패는 3회 재시도 후 DLQ로 이동한다.
+- 중복 전달에 대비해 Consumer는 `WAITING` Waitlist만 갱신한다.
+
+기본 동기 모드는 로컬 실행과 단순 검증을 위해 유지하고, MQ 모드는 설정으로 명시적으로
+활성화한다.
+
+## RabbitMQ를 선택한 이유
+
+알림 작업은 명령형 비동기 처리, 재시도, DLQ, Consumer 분리가 필요하며 현재 규모에서
+RabbitMQ가 이를 작은 운영 복잡도로 제공한다. Kafka의 장기 Event Log와 대규모
+재처리·Stream 처리 특성은 현재 요구사항에 비해 과하다.
+
+`@Async`만 사용하면 작업이 프로세스 메모리에 머물러 재시작 시 유실되고, Broker 수준의
+durability, backpressure, DLQ, 독립 Consumer 운용을 제공하지 않는다.
+
+## 전달 의미와 트레이드오프
+
+전달은 exactly-once가 아니라 at-least-once다. RabbitMQ 발행 성공 후 Outbox 상태 커밋
+전에 장애가 나면 같은 row가 다시 발행될 수 있다. Consumer 멱등성이 이를 흡수한다.
+
+Outbox는 DB/MQ dual-write 유실을 제거하지만 Polling 지연, 테이블 증가, 정리 정책,
+적체 관측이 추가된다. 현재 `PUBLISHED` 정리와 자동 DLQ 재처리는 후속 운영 과제다.
+
+## 검증
+
+- Broker 중단 중에도 취소와 `PENDING` row가 커밋된다.
+- Outbox 저장 Transaction이 롤백되면 row도 남지 않는다.
+- 발행 실패 뒤 Backoff하고 다음 시도 성공 시 `PUBLISHED`가 된다.
+- 동일 메시지를 두 번 처리해도 상태, 알림 시각, Metric이 중복 변경되지 않는다.

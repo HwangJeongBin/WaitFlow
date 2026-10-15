@@ -29,6 +29,11 @@ DELETE /api/v1/waitlists/{waitlistId}
 GET /api/v1/users/{userId}/waitlists
 ```
 
+전체 구성요소의 책임, 데이터 권한, 실패 정책과 현재 한계는
+[`docs/ARCHITECTURE.md`](docs/ARCHITECTURE.md)에 정리한다. 성능 비교는 단일 최고값이
+아니라 5회 반복 Median을 사용하는
+[`실험 프로토콜`](docs/experiments/EXPERIMENT_PROTOCOL.md)을 이후 재측정 기준으로 삼는다.
+
 예약 생성은 선택적인 `Idempotency-Key` 헤더를 지원한다. 같은 키와 같은 요청의
 재전송은 최초 생성된 예약 응답을 반환하며, 다른 요청에 같은 키를 재사용하면
 `409 Conflict`로 거부한다. 동시 요청 직렬화와 Transaction Rollback 동작은
@@ -245,6 +250,8 @@ Broker 복구 뒤 Poller가 Publisher Confirm을 받을 때까지 재시도하�
 
 ## 문서
 
+- [아키텍처와 현재 한계](docs/ARCHITECTURE.md)
+- [성능 실험 프로토콜](docs/experiments/EXPERIMENT_PROTOCOL.md)
 - [데이터 분석](docs/DATA_ANALYSIS.md)
 - [핵심 예약 여정 E2E 테스트](docs/E2E_TEST.md)
 - [장애 및 경계 테스트](docs/FAILURE_TESTS.md)
@@ -255,3 +262,6 @@ Broker 복구 뒤 Poller가 Publisher Confirm을 받을 때까지 재시도하�
 - [Prometheus / Grafana 관측성](docs/OBSERVABILITY.md)
 - [조건 기반 Waitlist](docs/CONDITIONAL_WAITLIST.md)
 - [Waitlist 재예약 연결](docs/WAITLIST_RESERVATION.md)
+- [ADR 001: 기본 예약 동시성 전략](docs/decisions/001-default-reservation-concurrency-strategy.md)
+- [ADR 002: PostgreSQL Source of Truth와 Redis 경계](docs/decisions/002-postgresql-source-of-truth.md)
+- [ADR 003: 빈자리 알림 전달과 Transactional Outbox](docs/decisions/003-vacancy-notification-delivery.md)
