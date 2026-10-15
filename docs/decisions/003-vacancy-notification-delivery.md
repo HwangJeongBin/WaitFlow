@@ -41,7 +41,8 @@ durability, backpressure, DLQ, 독립 Consumer 운용을 제공하지 않는다.
 
 Outbox는 DB/MQ dual-write 유실을 제거하지만 Polling 지연, 테이블 증가, 정리 정책,
 적체 관측이 추가된다. `PUBLISHED` row는 기본 7일 보존 후 제한된 배치로 정리한다.
-현재 `PENDING` 적체 알람과 자동 DLQ 재처리는 후속 운영 과제다.
+`PENDING` 건수와 가장 오래된 이벤트의 경과 시간을 계측하고 Prometheus 경보 규칙을
+제공한다. 현재 Alertmanager 외부 알림과 자동 DLQ 재처리는 후속 운영 과제다.
 
 ## 검증
 
@@ -49,4 +50,5 @@ Outbox는 DB/MQ dual-write 유실을 제거하지만 Polling 지연, 테이블 �
 - Outbox 저장 Transaction이 롤백되면 row도 남지 않는다.
 - 발행 실패 뒤 Backoff하고 다음 시도 성공 시 `PUBLISHED`가 된다.
 - 보존 기간이 지난 `PUBLISHED` row만 제한된 배치로 삭제된다.
+- `PENDING` 건수와 가장 오래된 이벤트의 경과 시간이 Prometheus에 노출된다.
 - 동일 메시지를 두 번 처리해도 상태, 알림 시각, Metric이 중복 변경되지 않는다.

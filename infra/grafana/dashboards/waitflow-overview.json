@@ -95,6 +95,28 @@
       ],
       "title": "JVM heap",
       "type": "timeseries"
+    },
+    {
+      "datasource": { "type": "prometheus", "uid": "prometheus" },
+      "fieldConfig": { "defaults": { "unit": "short", "min": 0 }, "overrides": [] },
+      "gridPos": { "h": 8, "w": 12, "x": 0, "y": 32 },
+      "id": 9,
+      "targets": [
+        { "expr": "waitflow_notification_outbox_pending{application=\"waitflow\"}", "legendFormat": "pending", "refId": "A" }
+      ],
+      "title": "Outbox pending events",
+      "type": "timeseries"
+    },
+    {
+      "datasource": { "type": "prometheus", "uid": "prometheus" },
+      "fieldConfig": { "defaults": { "unit": "s", "min": 0 }, "overrides": [] },
+      "gridPos": { "h": 8, "w": 12, "x": 12, "y": 32 },
+      "id": 10,
+      "targets": [
+        { "expr": "waitflow_notification_outbox_oldest_age_seconds{application=\"waitflow\"}", "legendFormat": "oldest age", "refId": "A" }
+      ],
+      "title": "Oldest pending Outbox age",
+      "type": "timeseries"
     }
   ],
   "refresh": "5s",

@@ -130,7 +130,8 @@ docker compose --profile observability up -d prometheus grafana
 - 기본 Dashboard: `WaitFlow / WaitFlow Overview`
 
 Dashboard는 HTTP 처리량·p95 지연시간, 예약 생성 결과, 알림 사용자 수, Slot Cache
-hit ratio·조회 p95, DB Connection, JVM Heap을 표시한다. 구성과 Metric 정의는
+hit ratio·조회 p95, Outbox 적체, DB Connection, JVM Heap을 표시한다. Prometheus는
+Outbox 대량 적체와 장시간 정체 경보 규칙도 자동으로 로드한다. 구성과 Metric 정의는
 [`docs/OBSERVABILITY.md`](docs/OBSERVABILITY.md)에 기록한다.
 
 ## Baseline Race Condition 실험

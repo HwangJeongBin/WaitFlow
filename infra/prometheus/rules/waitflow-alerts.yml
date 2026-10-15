@@ -1,0 +1,20 @@
+groups:
+  - name: waitflow-outbox
+    rules:
+      - alert: WaitflowOutboxPendingBacklog
+        expr: waitflow_notification_outbox_pending{application="waitflow"} > 100
+        for: 10m
+        labels:
+          severity: warning
+        annotations:
+          summary: WaitFlow notification Outbox backlog is large
+          description: More than 100 notification events have remained pending for 10 minutes.
+
+      - alert: WaitflowOutboxOldestPendingTooOld
+        expr: waitflow_notification_outbox_oldest_age_seconds{application="waitflow"} > 300
+        for: 5m
+        labels:
+          severity: critical
+        annotations:
+          summary: WaitFlow notification Outbox delivery is stalled
+          description: The oldest pending notification event is over 5 minutes old.

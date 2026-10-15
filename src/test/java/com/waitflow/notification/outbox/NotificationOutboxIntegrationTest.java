@@ -181,6 +181,26 @@ class NotificationOutboxIntegrationTest {
         assertThat(outboxRepository.existsById(pendingId)).isTrue();
     }
 
+    @Test
+    void exposesPendingBacklogMetrics() {
+        outboxRepository.saveAndFlush(NotificationOutboxEvent.vacancy(1L));
+
+        ResponseEntity<String> metrics = restTemplate.getForEntity(
+            "/actuator/prometheus",
+            String.class
+        );
+
+        assertThat(metrics.getStatusCode()).isEqualTo(HttpStatus.OK);
+        assertThat(metrics.getBody())
+            .contains(
+                "waitflow_notification_outbox_pending{application=\"waitflow\"} 1.0"
+            )
+            .contains(
+                "waitflow_notification_outbox_oldest_age_seconds"
+                    + "{application=\"waitflow\"}"
+            );
+    }
+
     private ReservationResponse reserve(long userId) {
         ResponseEntity<ReservationResponse> response = restTemplate.postForEntity(
             "/api/v1/slots/1/reservations",

@@ -59,6 +59,14 @@ Provisioning된다.
 비활성화된 요청은 이 지표에 포함하지 않아 Cache OFF 성능 실험에 계측 오버헤드를
 추가하지 않는다. 이 Timer는 Histogram을 활성화해 Prometheus에서 p95를 계산할 수 있다.
 
+MQ 모드에서는 Outbox 적체 상태를 Gauge로 노출한다.
+
+- `waitflow_notification_outbox_pending`: 현재 `PENDING` 이벤트 수
+- `waitflow_notification_outbox_oldest_age_seconds`: 가장 오래된 `PENDING` 이벤트의 경과 시간
+
+Gauge 조회 중 DB 장애가 발생하면 HTTP 요청 처리에는 영향을 주지 않고 해당 표본을
+`NaN`으로 노출한다. MQ 모드가 비활성화된 경우에는 두 지표를 등록하지 않는다.
+
 Slot ID나 User ID처럼 값의 종류가 계속 증가하는 데이터는 Metric Tag에 넣지 않는다.
 이는 Prometheus 시계열 Cardinality가 무제한으로 증가하는 것을 막기 위한 정책이다.
 
@@ -70,14 +78,28 @@ Slot ID나 User ID처럼 값의 종류가 계속 증가하는 데이터는 Metri
 - 최근 5분 알림 사용자 수
 - Slot Cache hit ratio
 - Slot Cache get p95 latency (`hit`, `miss`, `fallback` 구분)
+- Outbox `PENDING` 이벤트 수
+- 가장 오래된 Outbox `PENDING` 이벤트의 경과 시간
 - 활성/최대 DB Connection
 - JVM Heap 사용량
 
 대시보드 JSON은 `infra/grafana/dashboards/waitflow-overview.json`, Prometheus scrape
 설정은 `infra/prometheus/prometheus.yml`에서 관리한다.
 
+## Alert rule
+
+Prometheus는 `infra/prometheus/rules/waitflow-alerts.yml`을 자동으로 읽는다.
+
+| 경보 | 조건 | 지속 시간 | 의미 |
+| --- | --- | --- | --- |
+| `WaitflowOutboxPendingBacklog` | `PENDING > 100` | 10분 | 발행 처리량보다 유입량이 계속 많음 |
+| `WaitflowOutboxOldestPendingTooOld` | 가장 오래된 이벤트가 5분 초과 | 5분 | Broker 또는 Poller가 장시간 정체됨 |
+
+경보 상태는 Prometheus의 `/alerts` 화면에서 확인할 수 있다. 현재 Compose에는
+Alertmanager가 없으므로 Slack, Email 같은 외부 알림 전송은 아직 하지 않는다.
+
 ## 운영 범위
 
-MVP에서는 로컬 성능 실험에 필요한 수집과 시각화까지만 제공한다. 외부 공개 환경에서는
-Actuator 접근 제어, Grafana 기본 비밀번호 변경, Metric 장기 보관 및 Alert rule을 별도로
-설계해야 한다.
+MVP에서는 로컬 성능 실험과 Outbox 장애 감지에 필요한 수집·시각화·경보 규칙까지
+제공한다. 외부 공개 환경에서는 Actuator 접근 제어, Grafana 기본 비밀번호 변경,
+Metric 장기 보관 및 Alertmanager 알림 경로를 별도로 설계해야 한다.

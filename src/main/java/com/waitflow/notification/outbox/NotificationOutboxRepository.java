@@ -2,6 +2,7 @@ package com.waitflow.notification.outbox;
 
 import java.time.OffsetDateTime;
 import java.util.List;
+import java.util.Optional;
 import org.springframework.data.jpa.repository.JpaRepository;
 import org.springframework.data.jpa.repository.Modifying;
 import org.springframework.data.jpa.repository.Query;
@@ -20,6 +21,17 @@ public interface NotificationOutboxRepository
         FOR UPDATE SKIP LOCKED
         """, nativeQuery = true)
     List<NotificationOutboxEvent> findDueForUpdate(@Param("batchSize") int batchSize);
+
+    long countByStatus(NotificationOutboxStatus status);
+
+    @Query("""
+        SELECT MIN(event.createdAt)
+        FROM NotificationOutboxEvent event
+        WHERE event.status = :status
+        """)
+    Optional<OffsetDateTime> findOldestCreatedAtByStatus(
+        @Param("status") NotificationOutboxStatus status
+    );
 
     @Modifying(clearAutomatically = true, flushAutomatically = true)
     @Query(value = """
