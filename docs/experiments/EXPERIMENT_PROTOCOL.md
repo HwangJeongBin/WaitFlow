@@ -82,6 +82,18 @@ Duration: 30s
 docker compose --profile load-test run --rm k6 run /scripts/slot-read.js
 ```
 
+기본 `READ_SLEEP_SECONDS=1`은 사용자 think time을 포함한 지속 부하 시나리오다. Cache가
+최대 처리량과 DB 접근량에 미치는 영향을 별도로 볼 때는 think time을 0으로 설정한다.
+
+```powershell
+docker compose --profile load-test run --rm `
+  -e READ_VUS=20 -e READ_DURATION=15s -e READ_SLEEP_SECONDS=0 `
+  k6 run /scripts/slot-read.js
+```
+
+포화 부하 실험은 지속 부하 결과와 별도 표로 기록하고, 각 실행의 Slot table
+`seq_scan`·`idx_scan`과 가능하면 Hikari connection 사용량을 함께 수집한다.
+
 원본 Summary를 보존할 때는 Compose의 `/results` 마운트를 사용한다.
 
 ```powershell

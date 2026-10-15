@@ -6,6 +6,11 @@ const baseUrl = __ENV.BASE_URL || 'http://host.docker.internal:8080';
 const slotId = __ENV.SLOT_ID || '1';
 const readVus = Number(__ENV.READ_VUS || '50');
 const readDuration = __ENV.READ_DURATION || '30s';
+const readSleepSeconds = Number(__ENV.READ_SLEEP_SECONDS || '1');
+
+if (!Number.isFinite(readSleepSeconds) || readSleepSeconds < 0) {
+  throw new Error('READ_SLEEP_SECONDS must be a number that is zero or greater');
+}
 
 const invalidResponses = new Rate('invalid_slot_read_responses');
 const slotReadRequests = new Counter('slot_read_requests');
@@ -50,5 +55,7 @@ export function readSlot() {
   slotReadRequests.add(1);
   slotReadDuration.add(response.timings.duration);
   invalidResponses.add(!valid);
-  sleep(1);
+  if (readSleepSeconds > 0) {
+    sleep(readSleepSeconds);
+  }
 }

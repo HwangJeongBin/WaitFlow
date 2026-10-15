@@ -42,6 +42,8 @@ docker compose --profile load-test run --rm k6 run /scripts/slot-read.js
 ```
 
 기본값은 50 VU, 30초이며 `K6_READ_VUS`, `K6_READ_DURATION`으로 변경할 수 있다.
+요청 간 대기시간은 `K6_READ_SLEEP_SECONDS`로 조정하며 기본값은 1초다. 처리량 한계를
+확인하는 별도 실험에서는 0으로 설정할 수 있다.
 
 ## Spike 실행
 
@@ -142,3 +144,8 @@ Baseline은 lost update로 활성 예약 10건을 생성하면서 카운트는 1
 
 실행별 결과, 환경, 무효 실행 처리와 원본 JSON 위치는
 [`K6_REPEATED_RESULTS_2026-10-15.md`](K6_REPEATED_RESULTS_2026-10-15.md)에 기록한다.
+
+think time을 제거한 20 VU 포화 부하에서는 Cache OFF/ON 처리량 Median이
+271.25/271.64 req/s로 사실상 같았고, p99는 165.43/193.36ms였다. 반면 PostgreSQL
+Slot index scan Median은 4,003회에서 0회로 감소했다. 상세 결과와 한계는
+[`SLOT_CACHE_SATURATION_2026-10-15.md`](SLOT_CACHE_SATURATION_2026-10-15.md)에 기록한다.
