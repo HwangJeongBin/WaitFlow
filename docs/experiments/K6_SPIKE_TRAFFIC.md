@@ -130,3 +130,15 @@ capacity가 1인 Slot에 서로 다른 사용자 100명이 동시에 한 번씩 
 Baseline은 lost update로 활성 예약 10건을 생성하면서 카운트는 1로 남았다. 원자적
 조건부 UPDATE는 성공 요청을 정확히 1건으로 제한하고 두 정합성 조건을 모두 지켰다.
 이번 수치는 단일 개발 장비의 1회 결과이므로 회귀 기준값으로 고정하지 않는다.
+
+## 2026-10-15 반복 측정
+
+동일 시나리오를 5회 반복해 Median을 계산했다.
+
+- Slot 조회 Cache OFF/ON: 45.91 / 46.02 req/s
+- Slot 조회 p95 Cache OFF/ON: 215.79 / 246.52ms
+- Atomic 예약 Spike: 매 실행 `201=1`, `409=99`, 정합성 통과
+- Atomic 예약 지연 Median: p50 104.67ms, p95 149.10ms, p99 161.29ms
+
+실행별 결과, 환경, 무효 실행 처리와 원본 JSON 위치는
+[`K6_REPEATED_RESULTS_2026-10-15.md`](K6_REPEATED_RESULTS_2026-10-15.md)에 기록한다.

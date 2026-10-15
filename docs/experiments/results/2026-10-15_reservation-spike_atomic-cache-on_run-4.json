@@ -1,0 +1,216 @@
+{
+    "root_group": {
+        "name": "",
+        "path": "",
+        "id": "d41d8cd98f00b204e9800998ecf8427e",
+        "groups": {
+            "setup": {
+                "name": "setup",
+                "path": "::setup",
+                "id": "5c0f8025f7e0b6654089e5b00e950f1a",
+                "groups": {},
+                "checks": {
+                        "target slot is available": {
+                            "name": "target slot is available",
+                            "path": "::setup::target slot is available",
+                            "id": "8049272a1dd3961da548c0eed2e9ce51",
+                            "passes": 1,
+                            "fails": 0
+                        }
+                    }
+            }
+        },
+        "checks": {
+            "slot lookup returns 200": {
+                "name": "slot lookup returns 200",
+                "path": "::slot lookup returns 200",
+                "id": "b53e9aeca4eddfe7c29924bc5b7c83b1",
+                "passes": 1080,
+                "fails": 0
+            },
+            "reservation returns 201 or 409": {
+                "path": "::reservation returns 201 or 409",
+                "id": "89f52131231b1de607c9cdd40cd525cb",
+                "passes": 100,
+                "fails": 0,
+                "name": "reservation returns 201 or 409"
+            }
+        }
+    },
+    "metrics": {
+        "unexpected_reservation_responses": {
+            "count": 0,
+            "rate": 0,
+            "thresholds": {
+                "count==0": false
+            }
+        },
+        "http_reqs": {
+            "count": 1181,
+            "rate": 35.5932193332865
+        },
+        "successful_reservations": {
+            "count": 1,
+            "rate": 0.03013820434655927,
+            "thresholds": {
+                "count==1": false
+            }
+        },
+        "http_req_connecting": {
+            "p(90)": 6.609967,
+            "p(95)": 247.987235,
+            "p(99)": 335.0649604000001,
+            "max": 512.061285,
+            "avg": 19.893364895850976,
+            "med": 0
+        },
+        "invalid_slot_read_responses": {
+            "passes": 0,
+            "fails": 1080,
+            "thresholds": {
+                "rate<0.01": false
+            },
+            "value": 0
+        },
+        "reservation_requests": {
+            "count": 100,
+            "rate": 3.0138204346559267
+        },
+        "http_req_receiving": {
+            "med": 0.274324,
+            "p(90)": 1.088869,
+            "p(95)": 2.094393,
+            "p(99)": 8.581594400000036,
+            "max": 72.709522,
+            "avg": 0.7907529830651991
+        },
+        "http_req_failed{scenario:reservation_spike}": {
+            "passes": 0,
+            "fails": 100,
+            "thresholds": {
+                "rate<0.01": false
+            },
+            "value": 0
+        },
+        "iteration_duration": {
+            "avg": 1046.9436990398315,
+            "med": 1010.526484,
+            "p(90)": 1037.9380422,
+            "p(95)": 1554.2958354,
+            "p(99)": 2108.5666956500004,
+            "max": 2221.612958
+        },
+        "checks": {
+            "passes": 1181,
+            "fails": 0,
+            "value": 1
+        },
+        "iterations": {
+            "rate": 35.563081128939935,
+            "count": 1180
+        },
+        "reservation_conflicts": {
+            "count": 99,
+            "rate": 2.9836822303093675
+        },
+        "http_req_waiting": {
+            "max": 1513.804636,
+            "avg": 109.3710017315833,
+            "med": 9.138782,
+            "p(90)": 411.344584,
+            "p(95)": 983.655916,
+            "p(99)": 1341.5547328000068
+        },
+        "http_req_duration{expected_response:true}": {
+            "avg": 110.25203930313283,
+            "med": 9.707017,
+            "p(90)": 414.736533,
+            "p(95)": 1018.704707,
+            "p(99)": 1349.6773316000063,
+            "max": 1514.475789
+        },
+        "http_req_sending": {
+            "avg": 0.09028458848433528,
+            "med": 0.042061,
+            "p(90)": 0.200167,
+            "p(95)": 0.293998,
+            "p(99)": 0.4670158000000002,
+            "max": 6.135957
+        },
+        "http_req_blocked": {
+            "max": 512.26155,
+            "avg": 19.97709758594413,
+            "med": 0.011557,
+            "p(90)": 6.845563,
+            "p(95)": 248.183799,
+            "p(99)": 335.28668200000004
+        },
+        "slot_read_duration": {
+            "p(99)": 1116.9506824700009,
+            "max": 1220.221908,
+            "avg": 43.355068725925975,
+            "med": 9.239045,
+            "p(90)": 19.4026248,
+            "p(95)": 78.3231379999998
+        },
+        "http_req_tls_handshaking": {
+            "avg": 0,
+            "med": 0,
+            "p(90)": 0,
+            "p(95)": 0,
+            "p(99)": 0,
+            "max": 0
+        },
+        "http_req_failed": {
+            "passes": 0,
+            "fails": 1181,
+            "value": 0
+        },
+        "http_req_duration": {
+            "p(95)": 1018.704707,
+            "p(99)": 1349.6773316000063,
+            "max": 1514.475789,
+            "avg": 110.25203930313283,
+            "med": 9.707017,
+            "p(90)": 414.736533
+        },
+        "slot_read_requests": {
+            "count": 1080,
+            "rate": 32.54926069428401
+        },
+        "data_received": {
+            "rate": 9806.007271831297,
+            "count": 325368
+        },
+        "vus": {
+            "value": 1,
+            "min": 1,
+            "max": 104
+        },
+        "http_req_failed{scenario:slot_reads}": {
+            "passes": 0,
+            "fails": 1080,
+            "thresholds": {
+                "rate<0.01": false
+            },
+            "value": 0
+        },
+        "vus_max": {
+            "value": 150,
+            "min": 150,
+            "max": 150
+        },
+        "data_sent": {
+            "count": 132105,
+            "rate": 3981.4074852022122
+        },
+        "reservation_duration": {
+            "p(99)": 1507.74914886,
+            "max": 1514.475789,
+            "avg": 833.5353214000002,
+            "med": 691.834835,
+            "p(90)": 1464.8760587,
+            "p(95)": 1495.82871485
+        }
+    }
+}

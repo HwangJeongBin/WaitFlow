@@ -47,6 +47,10 @@ Get-CimInstance Win32_Processor | Select-Object Name,NumberOfCores,NumberOfLogic
 
 Average가 필요한 처리량 합산에도 Median과 혼용하지 말고 사용 이유를 별도로 적는다.
 
+호스트 suspend, clock leap, Container 재시작처럼 통제 조건 자체가 깨진 실행은 원본을
+삭제하지 않고 `invalid` 사유를 기록한 뒤 대체 실행을 추가한다. 단순히 결과가 나쁘다는
+이유로 제외해서는 안 된다.
+
 ## 3. k6 데이터 초기화
 
 ```powershell
@@ -76,6 +80,14 @@ Duration: 30s
 
 ```powershell
 docker compose --profile load-test run --rm k6 run /scripts/slot-read.js
+```
+
+원본 Summary를 보존할 때는 Compose의 `/results` 마운트를 사용한다.
+
+```powershell
+docker compose --profile load-test run --rm k6 run --quiet `
+  --summary-export=/results/YYYY-MM-DD_slot-read_cache-on_run-1.json `
+  /scripts/slot-read.js
 ```
 
 원격 DB 지연이나 think time을 바꾸는 추가 실험은 기존 결과와 같은 표에 섞지 않는다.

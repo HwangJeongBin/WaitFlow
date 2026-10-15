@@ -210,11 +210,12 @@ docker compose --profile load-test run --rm k6 run /scripts/spike-traffic.js
 실행 준비, 환경변수, 사후 정합성 확인 방법은
 [`docs/experiments/K6_SPIKE_TRAFFIC.md`](docs/experiments/K6_SPIKE_TRAFFIC.md)를 참고한다.
 
-2026-10-14 로컬 1회 측정에서 Cache OFF/ON 조회 처리량은 각각 45.47/43.03 req/s로
-캐시의 성능 이점은 확인되지 않았다. 반면 capacity 1인 Slot의 100 VU 예약 Spike에서
-Baseline은 활성 예약 10건을 생성해 카운트와 불일치했고, 원자적 조건부 UPDATE는
-성공 1건과 409 응답 99건으로 정합성을 유지했다. 상세 지연시간과 측정 한계는 위
-실험 문서에 기록했다.
+2026-10-15 로컬 5회 Median에서 Cache OFF/ON 조회 처리량은 각각 45.91/46.02 req/s,
+p95는 215.79/246.52ms로 Cache의 처리량·tail latency 개선 근거는 확인되지 않았다.
+Atomic UPDATE 예약 Spike는 5회 모두 성공 1건과 409 응답 99건으로 정합성을 유지했고,
+예약 지연 Median은 p50 104.67ms, p95 149.10ms, p99 161.29ms였다. 실행별 결과와
+환경·이상치 처리 기준은
+[`반복 측정 결과`](docs/experiments/K6_REPEATED_RESULTS_2026-10-15.md)에 기록한다.
 
 환경변수는 [.env.example](.env.example)을 참고한다.
 
@@ -252,6 +253,7 @@ Broker 복구 뒤 Poller가 Publisher Confirm을 받을 때까지 재시도하�
 
 - [아키텍처와 현재 한계](docs/ARCHITECTURE.md)
 - [성능 실험 프로토콜](docs/experiments/EXPERIMENT_PROTOCOL.md)
+- [2026-10-15 k6 반복 측정 결과](docs/experiments/K6_REPEATED_RESULTS_2026-10-15.md)
 - [데이터 분석](docs/DATA_ANALYSIS.md)
 - [핵심 예약 여정 E2E 테스트](docs/E2E_TEST.md)
 - [장애 및 경계 테스트](docs/FAILURE_TESTS.md)

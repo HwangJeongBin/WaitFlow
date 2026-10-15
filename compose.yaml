@@ -63,6 +63,7 @@ services:
       EXPECT_SINGLE_WINNER: ${K6_EXPECT_SINGLE_WINNER:-true}
     volumes:
       - ./load-tests:/scripts:ro
+      - ./docs/experiments/results:/results
 
   prometheus:
     image: prom/prometheus:v2.55.1

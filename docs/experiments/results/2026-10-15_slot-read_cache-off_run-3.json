@@ -1,0 +1,171 @@
+{
+    "metrics": {
+        "http_req_blocked": {
+            "p(99)": 94.47077033000024,
+            "max": 109.449185,
+            "avg": 2.315966356843569,
+            "med": 0.0098875,
+            "p(90)": 0.016189600000000002,
+            "p(95)": 0.03215020000000002
+        },
+        "slot_read_duration": {
+            "avg": 61.386090563941195,
+            "med": 47.384719,
+            "p(90)": 135.090371,
+            "p(95)": 160.781268,
+            "p(99)": 228.99810440000002,
+            "max": 288.05939
+        },
+        "http_req_sending": {
+            "avg": 0.04854249650837985,
+            "med": 0.030201,
+            "p(90)": 0.08574580000000007,
+            "p(95)": 0.12739090000000008,
+            "p(99)": 0.3363543100000011,
+            "max": 1.406304
+        },
+        "iteration_duration": {
+            "avg": 1064.7514060803626,
+            "med": 1051.135794,
+            "p(90)": 1135.568915,
+            "p(95)": 1161.7088575,
+            "p(99)": 1229.7400870000001,
+            "max": 1289.180088
+        },
+        "http_req_connecting": {
+            "avg": 2.298128350558659,
+            "med": 0,
+            "p(90)": 0,
+            "p(95)": 0,
+            "p(99)": 94.33689527000024,
+            "max": 109.200277
+        },
+        "data_received": {
+            "count": 403824,
+            "rate": 13001.32417886637
+        },
+        "http_req_failed{scenario:slot_reads}": {
+            "passes": 0,
+            "fails": 1431,
+            "thresholds": {
+                "rate<0.01": false
+            },
+            "value": 0
+        },
+        "http_req_receiving": {
+            "p(90)": 1.576862300000001,
+            "p(95)": 3.1988700000000057,
+            "p(99)": 10.611834500000002,
+            "max": 35.016058,
+            "avg": 0.7510309064245816,
+            "med": 0.1464315
+        },
+        "http_req_failed": {
+            "passes": 0,
+            "fails": 1432,
+            "value": 0
+        },
+        "http_req_duration": {
+            "p(99)": 228.99663048000002,
+            "max": 288.05939,
+            "avg": 61.35128576117308,
+            "med": 47.3349075,
+            "p(90)": 135.05729160000004,
+            "p(95)": 160.7757282
+        },
+        "invalid_slot_read_responses": {
+            "passes": 0,
+            "fails": 1431,
+            "thresholds": {
+                "rate<0.01": false
+            },
+            "value": 0
+        },
+        "http_req_tls_handshaking": {
+            "p(95)": 0,
+            "p(99)": 0,
+            "max": 0,
+            "avg": 0,
+            "med": 0,
+            "p(90)": 0
+        },
+        "http_reqs": {
+            "count": 1432,
+            "rate": 46.10398644988075
+        },
+        "checks": {
+            "passes": 1432,
+            "fails": 0,
+            "value": 1
+        },
+        "http_req_duration{expected_response:true}": {
+            "avg": 61.35128576117308,
+            "med": 47.3349075,
+            "p(90)": 135.05729160000004,
+            "p(95)": 160.7757282,
+            "p(99)": 228.99663048000002,
+            "max": 288.05939
+        },
+        "http_req_waiting": {
+            "avg": 60.551712358240195,
+            "med": 46.325860000000006,
+            "p(90)": 133.9103811000001,
+            "p(95)": 160.6023457,
+            "p(99)": 228.68893511000007,
+            "max": 287.93763
+        },
+        "slot_read_requests": {
+            "count": 1431,
+            "rate": 46.07179092861687
+        },
+        "vus_max": {
+            "min": 50,
+            "max": 50,
+            "value": 50
+        },
+        "iterations": {
+            "count": 1431,
+            "rate": 46.07179092861687
+        },
+        "data_sent": {
+            "count": 150360,
+            "rate": 4840.9185772374785
+        },
+        "vus": {
+            "value": 4,
+            "min": 4,
+            "max": 50
+        }
+    },
+    "root_group": {
+        "name": "",
+        "path": "",
+        "id": "d41d8cd98f00b204e9800998ecf8427e",
+        "groups": {
+            "setup": {
+                "id": "5c0f8025f7e0b6654089e5b00e950f1a",
+                "groups": {},
+                "checks": {
+                        "slot cache warmup succeeded": {
+                            "name": "slot cache warmup succeeded",
+                            "path": "::setup::slot cache warmup succeeded",
+                            "id": "3966db964926f497e38a89eea750d02c",
+                            "passes": 1,
+                            "fails": 0
+                        }
+                    },
+                "name": "setup",
+                "path": "::setup"
+            }
+        },
+        "checks": {
+            "slot lookup returns 200": {
+                "fails": 0,
+                "name": "slot lookup returns 200",
+                "path": "::slot lookup returns 200",
+                "id": "b53e9aeca4eddfe7c29924bc5b7c83b1",
+                "passes": 1431
+            }
+        }
+    }
+}
