@@ -2,6 +2,7 @@ package com.waitflow.common.metrics;
 
 import com.waitflow.common.exception.ErrorCode;
 import io.micrometer.core.instrument.MeterRegistry;
+import java.util.concurrent.TimeUnit;
 import org.springframework.stereotype.Component;
 
 @Component
@@ -43,5 +44,17 @@ public class WaitflowMetrics {
         if (count > 0) {
             meterRegistry.counter("waitflow.notification.users").increment(count);
         }
+    }
+
+    public void recordSlotCacheOperation(
+        String operation,
+        String outcome,
+        long durationNanos
+    ) {
+        meterRegistry.timer(
+            "waitflow.slot.cache.operation",
+            "operation", operation,
+            "outcome", outcome
+        ).record(durationNanos, TimeUnit.NANOSECONDS);
     }
 }

@@ -10,6 +10,8 @@ import com.waitflow.reservation.dto.ReservationResponse;
 import com.waitflow.reservation.repository.ReservationRepository;
 import com.waitflow.slot.dto.SlotResponse;
 import com.waitflow.slot.repository.SlotRepository;
+import io.micrometer.core.instrument.MeterRegistry;
+import io.micrometer.core.instrument.Timer;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.context.SpringBootTest;
@@ -70,6 +72,9 @@ class RedisFailureIntegrationTest {
     @Autowired
     private SlotRepository slotRepository;
 
+    @Autowired
+    private MeterRegistry meterRegistry;
+
     @Test
     void keepsCoreReservationsAvailableButFailsHoldClosedWhenRedisStops() {
         ResponseEntity<SlotResponse> warmed = restTemplate.getForEntity(
@@ -80,6 +85,7 @@ class RedisFailureIntegrationTest {
 
         REDIS.stop();
 
+        double fallbacksBefore = timerCount("get", "fallback");
         ResponseEntity<SlotResponse> fallback = restTemplate.getForEntity(
             "/api/v1/slots/1",
             SlotResponse.class
@@ -93,6 +99,7 @@ class RedisFailureIntegrationTest {
         assertThat(fallback.getStatusCode()).isEqualTo(HttpStatus.OK);
         assertThat(fallback.getBody()).isNotNull();
         assertThat(fallback.getBody().remainingCapacity()).isEqualTo(1);
+        assertThat(timerCount("get", "fallback")).isEqualTo(fallbacksBefore + 1);
         assertThat(created.getStatusCode()).isEqualTo(HttpStatus.CREATED);
         assertThat(created.getBody()).isNotNull();
         assertInvariant(1);
@@ -124,5 +131,12 @@ class RedisFailureIntegrationTest {
         )).isEqualTo(expectedActiveReservations);
         assertThat(slotRepository.findById(1L).orElseThrow().getReservedCount())
             .isEqualTo(expectedActiveReservations);
+    }
+
+    private double timerCount(String operation, String outcome) {
+        Timer timer = meterRegistry.find("waitflow.slot.cache.operation")
+            .tags("operation", operation, "outcome", outcome)
+            .timer();
+        return timer == null ? 0 : timer.count();
     }
 }

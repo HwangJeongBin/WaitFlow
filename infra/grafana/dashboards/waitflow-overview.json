@@ -52,8 +52,30 @@
     },
     {
       "datasource": { "type": "prometheus", "uid": "prometheus" },
-      "fieldConfig": { "defaults": { "unit": "short" }, "overrides": [] },
+      "fieldConfig": { "defaults": { "unit": "percentunit", "min": 0, "max": 1 }, "overrides": [] },
       "gridPos": { "h": 8, "w": 12, "x": 0, "y": 16 },
+      "id": 7,
+      "targets": [
+        { "expr": "sum(rate(waitflow_slot_cache_operation_seconds_count{application=\"waitflow\",operation=\"get\",outcome=\"hit\"}[1m])) / clamp_min(sum(rate(waitflow_slot_cache_operation_seconds_count{application=\"waitflow\",operation=\"get\",outcome=~\"hit|miss|fallback\"}[1m])), 1e-9)", "legendFormat": "hit ratio", "refId": "A" }
+      ],
+      "title": "Slot cache hit ratio",
+      "type": "timeseries"
+    },
+    {
+      "datasource": { "type": "prometheus", "uid": "prometheus" },
+      "fieldConfig": { "defaults": { "unit": "s" }, "overrides": [] },
+      "gridPos": { "h": 8, "w": 12, "x": 12, "y": 16 },
+      "id": 8,
+      "targets": [
+        { "expr": "histogram_quantile(0.95, sum(rate(waitflow_slot_cache_operation_seconds_bucket{application=\"waitflow\",operation=\"get\"}[5m])) by (le, outcome))", "legendFormat": "{{outcome}}", "refId": "A" }
+      ],
+      "title": "Slot cache get p95 latency",
+      "type": "timeseries"
+    },
+    {
+      "datasource": { "type": "prometheus", "uid": "prometheus" },
+      "fieldConfig": { "defaults": { "unit": "short" }, "overrides": [] },
+      "gridPos": { "h": 8, "w": 12, "x": 0, "y": 24 },
       "id": 5,
       "targets": [
         { "expr": "hikaricp_connections_active{application=\"waitflow\"}", "legendFormat": "active", "refId": "A" },
@@ -65,7 +87,7 @@
     {
       "datasource": { "type": "prometheus", "uid": "prometheus" },
       "fieldConfig": { "defaults": { "unit": "bytes" }, "overrides": [] },
-      "gridPos": { "h": 8, "w": 12, "x": 12, "y": 16 },
+      "gridPos": { "h": 8, "w": 12, "x": 12, "y": 24 },
       "id": 6,
       "targets": [
         { "expr": "sum(jvm_memory_used_bytes{application=\"waitflow\",area=\"heap\"})", "legendFormat": "used", "refId": "A" },

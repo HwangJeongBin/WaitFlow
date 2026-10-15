@@ -5,6 +5,8 @@ import static org.assertj.core.api.Assertions.assertThat;
 import com.waitflow.reservation.dto.ReservationCreateRequest;
 import com.waitflow.reservation.dto.ReservationResponse;
 import com.waitflow.slot.dto.SlotResponse;
+import io.micrometer.core.instrument.MeterRegistry;
+import io.micrometer.core.instrument.Timer;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
@@ -29,7 +31,11 @@ import org.testcontainers.junit.jupiter.Testcontainers;
 @Testcontainers
 @SpringBootTest(
     webEnvironment = SpringBootTest.WebEnvironment.RANDOM_PORT,
-    properties = "waitflow.cache.slot.enabled=true"
+    properties = {
+        "waitflow.cache.slot.enabled=true",
+        "spring.data.redis.connect-timeout=5s",
+        "spring.data.redis.timeout=2s"
+    }
 )
 @DirtiesContext(classMode = DirtiesContext.ClassMode.AFTER_CLASS)
 @Sql(statements = {
@@ -65,6 +71,9 @@ class SlotCacheIntegrationTest {
     @Autowired
     private JdbcTemplate jdbcTemplate;
 
+    @Autowired
+    private MeterRegistry meterRegistry;
+
     @BeforeEach
     void clearCache() {
         redisTemplate.delete(SLOT_KEY);
@@ -85,6 +94,31 @@ class SlotCacheIntegrationTest {
         redisTemplate.delete(SLOT_KEY);
         SlotResponse refreshed = getSlot();
         assertThat(refreshed.remainingCapacity()).isZero();
+    }
+
+    @Test
+    void recordsCacheHitMissAndWriteMetrics() {
+        double missesBefore = timerCount("get", "miss");
+        double hitsBefore = timerCount("get", "hit");
+        double writesBefore = timerCount("put", "success");
+
+        getSlot();
+        getSlot();
+
+        ResponseEntity<String> prometheus = restTemplate.getForEntity(
+            "/actuator/prometheus",
+            String.class
+        );
+
+        assertThat(timerCount("get", "miss")).isEqualTo(missesBefore + 1);
+        assertThat(timerCount("get", "hit")).isEqualTo(hitsBefore + 1);
+        assertThat(timerCount("put", "success")).isEqualTo(writesBefore + 1);
+        assertThat(prometheus.getStatusCode()).isEqualTo(HttpStatus.OK);
+        assertThat(prometheus.getBody())
+            .contains("waitflow_slot_cache_operation_seconds_count")
+            .contains("operation=\"get\"")
+            .contains("outcome=\"hit\"")
+            .contains("outcome=\"miss\"");
     }
 
     @Test
@@ -124,5 +158,12 @@ class SlotCacheIntegrationTest {
         assertThat(response.getStatusCode()).isEqualTo(HttpStatus.OK);
         assertThat(response.getBody()).isNotNull();
         return response.getBody();
+    }
+
+    private double timerCount(String operation, String outcome) {
+        Timer timer = meterRegistry.find("waitflow.slot.cache.operation")
+            .tags("operation", operation, "outcome", outcome)
+            .timer();
+        return timer == null ? 0 : timer.count();
     }
 }

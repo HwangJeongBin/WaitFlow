@@ -49,6 +49,16 @@ Provisioning된다.
 `waitflow_notification_users_total`은 빈자리 알림으로 `NOTIFIED` 상태가 된 누적 사용자
 수를 기록한다.
 
+`waitflow_slot_cache_operation_seconds`는 Slot Cache 동작 횟수와 지연시간을 기록한다.
+
+- `operation=get`, `outcome=hit|miss|fallback`: 조회 결과
+- `operation=put`, `outcome=success|error`: Cache 저장 결과
+- `operation=evict`, `outcome=success|error`: Cache 무효화 결과
+
+`fallback`은 Redis 조회 또는 역직렬화 실패로 PostgreSQL 조회를 계속한 경우다. Cache가
+비활성화된 요청은 이 지표에 포함하지 않아 Cache OFF 성능 실험에 계측 오버헤드를
+추가하지 않는다. 이 Timer는 Histogram을 활성화해 Prometheus에서 p95를 계산할 수 있다.
+
 Slot ID나 User ID처럼 값의 종류가 계속 증가하는 데이터는 Metric Tag에 넣지 않는다.
 이는 Prometheus 시계열 Cardinality가 무제한으로 증가하는 것을 막기 위한 정책이다.
 
@@ -58,6 +68,8 @@ Slot ID나 User ID처럼 값의 종류가 계속 증가하는 데이터는 Metri
 - HTTP p95 latency
 - 최근 5분 예약 결과
 - 최근 5분 알림 사용자 수
+- Slot Cache hit ratio
+- Slot Cache get p95 latency (`hit`, `miss`, `fallback` 구분)
 - 활성/최대 DB Connection
 - JVM Heap 사용량
 
