@@ -215,6 +215,8 @@ p95는 215.79/246.52ms로 Cache의 처리량·tail latency 개선 근거는 확�
 think time을 제거한 포화 부하에서도 처리량은 271.25/271.64 req/s로 비슷했지만,
 PostgreSQL Slot index scan Median은 4,003회에서 0회로 감소했다. 즉 현재 로컬 측정에서
 Cache의 확인된 효과는 응답속도 향상보다 반복 DB 조회 제거다.
+추가 진단에서는 Cache hit 수천 건 동안 PostgreSQL commit 증가가 측정 오버헤드 4건에
+그쳐, read-only Service 경계가 hit마다 DB Connection을 획득하지 않는 것도 확인했다.
 Atomic UPDATE 예약 Spike는 5회 모두 성공 1건과 409 응답 99건으로 정합성을 유지했고,
 예약 지연 Median은 p50 104.67ms, p95 149.10ms, p99 161.29ms였다. 실행별 결과와
 환경·이상치 처리 기준은

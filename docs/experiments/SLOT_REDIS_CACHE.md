@@ -64,3 +64,9 @@ p95와 p99는 Cache ON에서 각각 132.55ms와 193.36ms로 더 높았다.
 측정에서 Cache의 입증된 이점은 로컬 응답시간 개선이 아니라 반복 DB 조회 제거다.
 실행별 결과와 측정 한계는
 [`SLOT_CACHE_SATURATION_2026-10-15.md`](SLOT_CACHE_SATURATION_2026-10-15.md)에 기록한다.
+
+추가 진단에서 Cache ON은 수천 건의 hit 동안 PostgreSQL `xact_commit`이 측정 제어
+오버헤드 4건만 증가했고, OFF는 요청 수와 같은 규모로 증가했다. class-level read-only
+Transaction이 있어도 Cache hit는 DB Connection을 실제로 획득하지 않았다. 상세 수치는
+[`SLOT_CACHE_CONNECTION_ANALYSIS_2026-10-15.md`](SLOT_CACHE_CONNECTION_ANALYSIS_2026-10-15.md)에
+기록한다.

@@ -67,3 +67,7 @@ Cache ON은 OFF 대비 처리량이 약 0.1% 높고 p50이 약 1.1% 낮아 사�
 - 후속 실험은 독립 부하 발생기와 원격 PostgreSQL 조건에서 설정 순서를 교차하고,
   Hikari active connection, DB CPU, Redis latency, JVM GC pause를 함께 수집해야 한다.
 
+Cache hit의 DB Connection 사용 여부와 Cache 내부 지연을 분리한 후속 진단은
+[`SLOT_CACHE_CONNECTION_ANALYSIS_2026-10-15.md`](SLOT_CACHE_CONNECTION_ANALYSIS_2026-10-15.md)에
+기록한다.
+

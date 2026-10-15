@@ -92,7 +92,9 @@ docker compose --profile load-test run --rm `
 ```
 
 포화 부하 실험은 지속 부하 결과와 별도 표로 기록하고, 각 실행의 Slot table
-`seq_scan`·`idx_scan`과 가능하면 Hikari connection 사용량을 함께 수집한다.
+`seq_scan`·`idx_scan`, `pg_stat_database.xact_commit` 차이와 가능하면 Hikari connection
+사용량을 함께 수집한다. Cache hit에서도 Service에 선언된 Transaction이 실제 DB
+Connection을 사용하는지는 annotation 유무가 아니라 DB transaction 증가량으로 확인한다.
 
 원본 Summary를 보존할 때는 Compose의 `/results` 마운트를 사용한다.
 
