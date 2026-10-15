@@ -57,8 +57,9 @@ Transaction에서 `RESERVED`로 전환된다. Slot이 다시 가득 차면 같�
 
 예약 취소가 커밋되면 해당 슬롯의 `WAITING` 대기자를 조회해 로그로 빈자리 알림을
 시뮬레이션하고 상태를 `NOTIFIED`로 변경한다. 기본값은 기존 동기 실행이며,
-`WAITFLOW_NOTIFICATION_MQ_ENABLED=true`로 설정하면 RabbitMQ 발행·소비 방식으로
-전환된다. 소비 실패는 3회 재시도한 뒤 DLQ로 이동한다. 상세 구조와 전달 보장 경계는
+`WAITFLOW_NOTIFICATION_MQ_ENABLED=true`로 설정하면 Transactional Outbox를 거쳐
+RabbitMQ로 발행·소비한다. Broker 장애 시 이벤트를 `PENDING`으로 보존하고 재시도하며,
+소비 실패는 3회 재시도한 뒤 DLQ로 이동한다. 상세 구조와 전달 보장 경계는
 [`docs/ASYNC_NOTIFICATION.md`](docs/ASYNC_NOTIFICATION.md)에 기록한다.
 
 알림 대상 조회는 Slot 지정 대기와 조건 대기를 각각 최대 100건 조회한 뒤 생성 순서로
@@ -231,9 +232,9 @@ Waitlist 상태 전이를 함께 확인한다. 시나리오와 테스트 경계�
 Redis 장애 시 Slot 조회와 예약·취소는 PostgreSQL로 계속 동작하지만 Hold 생성은
 `503 HOLD_SERVICE_UNAVAILABLE`로 종료된다.
 
-RabbitMQ 장애 시 예약 취소와 Slot 복구는 커밋되지만 Waitlist 알림 이벤트는 유실된다.
-이 테스트로 현재 DB/MQ dual-write 한계를 재현했으며, 비동기 알림의 전달 보장을
-강화할 경우 Transactional Outbox가 다음 구현 후보임을 확인했다.
+RabbitMQ 장애 시에도 예약 취소와 Slot 복구, Outbox `PENDING` row가 함께 커밋된다.
+Broker 복구 뒤 Poller가 Publisher Confirm을 받을 때까지 재시도하며, 중복 전달은
+멱등적인 Consumer가 흡수한다.
 
 ```shell
 ./mvnw.cmd -Dtest=RedisFailureIntegrationTest,RabbitMqFailureIntegrationTest test
@@ -250,6 +251,7 @@ RabbitMQ 장애 시 예약 취소와 Slot 복구는 커밋되지만 Waitlist 알
 - [예약 생성 Idempotency](docs/IDEMPOTENCY.md)
 - [Redis TTL 예약 Hold](docs/RESERVATION_HOLD.md)
 - [RabbitMQ 비동기 빈자리 알림](docs/ASYNC_NOTIFICATION.md)
+- [Transactional Outbox](docs/TRANSACTIONAL_OUTBOX.md)
 - [Prometheus / Grafana 관측성](docs/OBSERVABILITY.md)
 - [조건 기반 Waitlist](docs/CONDITIONAL_WAITLIST.md)
 - [Waitlist 재예약 연결](docs/WAITLIST_RESERVATION.md)

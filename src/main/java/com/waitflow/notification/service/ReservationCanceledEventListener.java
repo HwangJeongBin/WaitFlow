@@ -3,11 +3,17 @@ package com.waitflow.notification.service;
 import com.waitflow.reservation.event.ReservationCanceledEvent;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
+import org.springframework.boot.autoconfigure.condition.ConditionalOnProperty;
 import org.springframework.stereotype.Component;
 import org.springframework.transaction.event.TransactionPhase;
 import org.springframework.transaction.event.TransactionalEventListener;
 
 @Component
+@ConditionalOnProperty(
+    name = "waitflow.notification.mq-enabled",
+    havingValue = "false",
+    matchIfMissing = true
+)
 public class ReservationCanceledEventListener {
 
     private static final Logger log =

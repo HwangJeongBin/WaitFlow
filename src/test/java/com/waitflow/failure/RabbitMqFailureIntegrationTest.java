@@ -2,6 +2,8 @@ package com.waitflow.failure;
 
 import static org.assertj.core.api.Assertions.assertThat;
 
+import com.waitflow.notification.outbox.NotificationOutboxRepository;
+import com.waitflow.notification.outbox.NotificationOutboxStatus;
 import com.waitflow.reservation.domain.ReservationStatus;
 import com.waitflow.reservation.dto.ReservationCreateRequest;
 import com.waitflow.reservation.dto.ReservationResponse;
@@ -80,8 +82,11 @@ class RabbitMqFailureIntegrationTest {
     @Autowired
     private WaitlistRepository waitlistRepository;
 
+    @Autowired
+    private NotificationOutboxRepository outboxRepository;
+
     @Test
-    void commitsCancellationButLosesVacancyEventWhenBrokerIsDown() {
+    void commitsCancellationAndRetainsPendingOutboxWhenBrokerIsDown() {
         ReservationResponse reservation = restTemplate.postForEntity(
             "/api/v1/slots/1/reservations",
             new ReservationCreateRequest(1L),
@@ -106,5 +111,9 @@ class RabbitMqFailureIntegrationTest {
         assertThat(slotRepository.findById(1L).orElseThrow().getReservedCount()).isZero();
         assertThat(waitlistRepository.findById(waitlist.getId()).orElseThrow().getStatus())
             .isEqualTo(WaitlistStatus.WAITING);
+        assertThat(outboxRepository.findAll()).singleElement().satisfies(event -> {
+            assertThat(event.getStatus()).isEqualTo(NotificationOutboxStatus.PENDING);
+            assertThat(event.getSlotId()).isEqualTo(1L);
+        });
     }
 }

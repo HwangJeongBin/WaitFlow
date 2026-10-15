@@ -1,0 +1,6 @@
+package com.waitflow.notification.outbox;
+
+public enum NotificationOutboxStatus {
+    PENDING,
+    PUBLISHED
+}

@@ -1,0 +1,218 @@
+package com.waitflow.notification.outbox;
+
+import static org.assertj.core.api.Assertions.assertThat;
+
+import com.waitflow.notification.service.NotificationService;
+import com.waitflow.notification.service.VacancyNotificationDispatcher;
+import com.waitflow.reservation.domain.ReservationStatus;
+import com.waitflow.reservation.dto.ReservationCreateRequest;
+import com.waitflow.reservation.dto.ReservationResponse;
+import com.waitflow.reservation.event.ReservationCanceledEvent;
+import com.waitflow.reservation.repository.ReservationRepository;
+import com.waitflow.slot.repository.SlotRepository;
+import com.waitflow.waitlist.domain.Waitlist;
+import com.waitflow.waitlist.domain.WaitlistStatus;
+import com.waitflow.waitlist.repository.WaitlistRepository;
+import java.util.concurrent.atomic.AtomicBoolean;
+import java.util.concurrent.atomic.AtomicInteger;
+import org.junit.jupiter.api.BeforeEach;
+import org.junit.jupiter.api.Test;
+import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.boot.test.context.SpringBootTest;
+import org.springframework.boot.test.context.TestConfiguration;
+import org.springframework.boot.test.web.client.TestRestTemplate;
+import org.springframework.boot.testcontainers.service.connection.ServiceConnection;
+import org.springframework.context.ApplicationEventPublisher;
+import org.springframework.context.annotation.Bean;
+import org.springframework.context.annotation.Import;
+import org.springframework.context.annotation.Primary;
+import org.springframework.http.HttpEntity;
+import org.springframework.http.HttpMethod;
+import org.springframework.http.HttpStatus;
+import org.springframework.http.ResponseEntity;
+import org.springframework.test.context.jdbc.Sql;
+import org.springframework.transaction.support.TransactionTemplate;
+import org.testcontainers.containers.PostgreSQLContainer;
+import org.testcontainers.junit.jupiter.Container;
+import org.testcontainers.junit.jupiter.Testcontainers;
+
+@Testcontainers
+@SpringBootTest(
+    webEnvironment = SpringBootTest.WebEnvironment.RANDOM_PORT,
+    properties = {
+        "waitflow.notification.mq-enabled=true",
+        "waitflow.notification.outbox.scheduling-enabled=false",
+        "waitflow.notification.outbox.retry-base-delay=10ms",
+        "waitflow.notification.outbox.retry-max-delay=20ms",
+        "waitflow.cache.slot.enabled=false",
+        "spring.rabbitmq.listener.simple.auto-startup=false"
+    }
+)
+@Import(NotificationOutboxIntegrationTest.DispatcherConfiguration.class)
+@Sql(statements = {
+    "DELETE FROM notification_outbox",
+    "DELETE FROM reservation_idempotency_keys",
+    "DELETE FROM waitlists",
+    "DELETE FROM reservations",
+    "UPDATE slots SET reserved_count = 0, version = 0 WHERE id = 1"
+})
+class NotificationOutboxIntegrationTest {
+
+    @Container
+    @ServiceConnection
+    static final PostgreSQLContainer<?> POSTGRES =
+        new PostgreSQLContainer<>("postgres:17-alpine");
+
+    @Autowired
+    private TestRestTemplate restTemplate;
+
+    @Autowired
+    private NotificationOutboxPublisher outboxPublisher;
+
+    @Autowired
+    private NotificationOutboxRepository outboxRepository;
+
+    @Autowired
+    private ReservationRepository reservationRepository;
+
+    @Autowired
+    private SlotRepository slotRepository;
+
+    @Autowired
+    private WaitlistRepository waitlistRepository;
+
+    @Autowired
+    private FailingThenSucceedingDispatcher dispatcher;
+
+    @Autowired
+    private ApplicationEventPublisher eventPublisher;
+
+    @Autowired
+    private TransactionTemplate transactionTemplate;
+
+    @BeforeEach
+    void resetDispatcher() {
+        dispatcher.reset();
+    }
+
+    @Test
+    void storesCancellationAtomicallyAndRetriesUntilPublishingSucceeds() throws Exception {
+        ReservationResponse reservation = reserve(1L);
+        Waitlist waitlist = waitlistRepository.saveAndFlush(Waitlist.create(2L, 1L));
+        dispatcher.fail();
+
+        ResponseEntity<Void> canceled = cancel(reservation.reservationId());
+
+        assertThat(canceled.getStatusCode()).isEqualTo(HttpStatus.NO_CONTENT);
+        assertThat(reservationRepository.findById(reservation.reservationId()).orElseThrow()
+            .getStatus()).isEqualTo(ReservationStatus.CANCELED);
+        assertThat(slotRepository.findById(1L).orElseThrow().getReservedCount()).isZero();
+        NotificationOutboxEvent pending = onlyOutboxEvent();
+        assertThat(pending.getStatus()).isEqualTo(NotificationOutboxStatus.PENDING);
+
+        assertThat(outboxPublisher.publishPending()).isEqualTo(1);
+
+        NotificationOutboxEvent failed = onlyOutboxEvent();
+        assertThat(failed.getStatus()).isEqualTo(NotificationOutboxStatus.PENDING);
+        assertThat(failed.getAttempts()).isEqualTo(1);
+        assertThat(failed.getLastError()).contains("simulated broker failure");
+        assertThat(waitlistRepository.findById(waitlist.getId()).orElseThrow().getStatus())
+            .isEqualTo(WaitlistStatus.WAITING);
+
+        dispatcher.succeed();
+        Thread.sleep(30);
+        assertThat(outboxPublisher.publishPending()).isEqualTo(1);
+
+        NotificationOutboxEvent published = onlyOutboxEvent();
+        assertThat(published.getStatus()).isEqualTo(NotificationOutboxStatus.PUBLISHED);
+        assertThat(published.getPublishedAt()).isNotNull();
+        assertThat(dispatcher.attempts()).isEqualTo(2);
+        assertThat(waitlistRepository.findById(waitlist.getId()).orElseThrow().getStatus())
+            .isEqualTo(WaitlistStatus.NOTIFIED);
+    }
+
+    @Test
+    void doesNotStoreOutboxEventWhenPublishingTransactionRollsBack() {
+        transactionTemplate.executeWithoutResult(status -> {
+            eventPublisher.publishEvent(new ReservationCanceledEvent(1L));
+            status.setRollbackOnly();
+        });
+
+        assertThat(outboxRepository.count()).isZero();
+    }
+
+    private ReservationResponse reserve(long userId) {
+        ResponseEntity<ReservationResponse> response = restTemplate.postForEntity(
+            "/api/v1/slots/1/reservations",
+            new ReservationCreateRequest(userId),
+            ReservationResponse.class
+        );
+        assertThat(response.getStatusCode()).isEqualTo(HttpStatus.CREATED);
+        assertThat(response.getBody()).isNotNull();
+        return response.getBody();
+    }
+
+    private ResponseEntity<Void> cancel(long reservationId) {
+        return restTemplate.exchange(
+            "/api/v1/reservations/{reservationId}",
+            HttpMethod.DELETE,
+            HttpEntity.EMPTY,
+            Void.class,
+            reservationId
+        );
+    }
+
+    private NotificationOutboxEvent onlyOutboxEvent() {
+        assertThat(outboxRepository.findAll()).hasSize(1);
+        return outboxRepository.findAll().getFirst();
+    }
+
+    @TestConfiguration(proxyBeanMethods = false)
+    static class DispatcherConfiguration {
+
+        @Bean
+        @Primary
+        FailingThenSucceedingDispatcher testVacancyNotificationDispatcher(
+            NotificationService notificationService
+        ) {
+            return new FailingThenSucceedingDispatcher(notificationService);
+        }
+    }
+
+    static class FailingThenSucceedingDispatcher implements VacancyNotificationDispatcher {
+
+        private final NotificationService notificationService;
+        private final AtomicBoolean failing = new AtomicBoolean();
+        private final AtomicInteger attempts = new AtomicInteger();
+
+        FailingThenSucceedingDispatcher(NotificationService notificationService) {
+            this.notificationService = notificationService;
+        }
+
+        @Override
+        public void dispatch(long slotId) {
+            attempts.incrementAndGet();
+            if (failing.get()) {
+                throw new IllegalStateException("simulated broker failure");
+            }
+            notificationService.notifyWaitingUsers(slotId);
+        }
+
+        void fail() {
+            failing.set(true);
+        }
+
+        void succeed() {
+            failing.set(false);
+        }
+
+        int attempts() {
+            return attempts.get();
+        }
+
+        void reset() {
+            failing.set(false);
+            attempts.set(0);
+        }
+    }
+}

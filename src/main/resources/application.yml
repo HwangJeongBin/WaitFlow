@@ -19,6 +19,7 @@ spring:
     port: ${WAITFLOW_RABBITMQ_PORT:5672}
     username: ${WAITFLOW_RABBITMQ_USERNAME:waitflow}
     password: ${WAITFLOW_RABBITMQ_PASSWORD:waitflow}
+    publisher-confirm-type: correlated
     listener:
       simple:
         default-requeue-rejected: false
@@ -75,4 +76,10 @@ waitflow:
     hold-ttl: ${WAITFLOW_RESERVATION_HOLD_TTL:30s}
   notification:
     mq-enabled: ${WAITFLOW_NOTIFICATION_MQ_ENABLED:false}
+    outbox:
+      scheduling-enabled: ${WAITFLOW_NOTIFICATION_OUTBOX_SCHEDULING_ENABLED:true}
+      batch-size: ${WAITFLOW_NOTIFICATION_OUTBOX_BATCH_SIZE:100}
+      poll-interval: ${WAITFLOW_NOTIFICATION_OUTBOX_POLL_INTERVAL:1s}
+      retry-base-delay: ${WAITFLOW_NOTIFICATION_OUTBOX_RETRY_BASE_DELAY:1s}
+      retry-max-delay: ${WAITFLOW_NOTIFICATION_OUTBOX_RETRY_MAX_DELAY:1m}
 
