@@ -52,7 +52,7 @@ management:
   endpoints:
     web:
       exposure:
-        include: health,info,prometheus
+        include: ${WAITFLOW_MANAGEMENT_ENDPOINTS:health,info,prometheus}
   endpoint:
     health:
       show-details: never
@@ -86,4 +86,8 @@ waitflow:
       retention: ${WAITFLOW_NOTIFICATION_OUTBOX_RETENTION:7d}
       cleanup-interval: ${WAITFLOW_NOTIFICATION_OUTBOX_CLEANUP_INTERVAL:1h}
       cleanup-batch-size: ${WAITFLOW_NOTIFICATION_OUTBOX_CLEANUP_BATCH_SIZE:1000}
+    dlq-replay:
+      enabled: ${WAITFLOW_NOTIFICATION_DLQ_REPLAY_ENABLED:false}
+      max-batch-size: ${WAITFLOW_NOTIFICATION_DLQ_REPLAY_MAX_BATCH_SIZE:10}
+      confirm-timeout: ${WAITFLOW_NOTIFICATION_DLQ_REPLAY_CONFIRM_TIMEOUT:5s}
 

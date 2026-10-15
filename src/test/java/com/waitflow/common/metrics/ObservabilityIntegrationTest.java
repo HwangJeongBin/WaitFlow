@@ -60,7 +60,9 @@ class ObservabilityIntegrationTest {
 
         assertThat(created.getStatusCode()).isEqualTo(HttpStatus.CREATED);
         assertThat(rejected.getStatusCode()).isEqualTo(HttpStatus.CONFLICT);
-        assertThat(actuatorLinks.getBody()).contains("prometheus");
+        assertThat(actuatorLinks.getBody())
+            .contains("prometheus")
+            .doesNotContain("notificationdlq");
         assertThat(metrics.getStatusCode()).isEqualTo(HttpStatus.OK);
         assertThat(metrics.getBody())
             .contains("http_server_requests_seconds_count")

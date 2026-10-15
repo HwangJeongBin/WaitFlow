@@ -35,6 +35,10 @@ Consumer에서 예외가 발생하면 500ms 간격을 시작으로 최대 3회 �
 `waitflow.notification.vacancy.dlq`에 보관한다. 이미 `NOTIFIED`인 행은 조회 대상에서
 제외되므로 같은 슬롯 메시지가 중복 소비돼도 상태 변경은 멱등적이다.
 
+DLQ 재처리는 기본 비활성화된 `notificationdlq` Actuator Endpoint로 운영자가 소량씩
+실행한다. 원래 Queue 재발행이 Confirm된 뒤에만 DLQ 메시지를 ACK한다. 상세 확인 및
+복구 절차는 [`DLQ_OPERATIONS.md`](DLQ_OPERATIONS.md)에 기록한다.
+
 ## 로컬 실행
 
 ```powershell
@@ -62,6 +66,7 @@ at-least-once다. Consumer의 `WAITING` 조건 갱신이 중복 전달의 부작
 ## 검증
 
 - `RabbitVacancyNotificationIntegrationTest`: 실제 PostgreSQL/RabbitMQ를 거친 비동기 알림
+- `DeadLetterReplayServiceTest`: Confirm 뒤 ACK, 실패 시 requeue, 최대 Batch 제한
 - `RabbitMqFailureIntegrationTest`: Broker 중단 시 취소 커밋과 `PENDING` row 보존
 - `NotificationOutboxIntegrationTest`: Transaction 원자성, 실패 Backoff, 재시도 성공
 - `NotificationServiceIntegrationTest`: 중복 소비의 멱등성

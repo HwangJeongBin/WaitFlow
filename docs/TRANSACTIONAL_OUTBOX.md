@@ -66,4 +66,5 @@ Outbox는 at-least-once 전달이다. 발행 성공 직후 DB 커밋 전에 프�
 | `WAITFLOW_NOTIFICATION_OUTBOX_CLEANUP_INTERVAL` | `1h` | 완료 이벤트 정리 간격 |
 | `WAITFLOW_NOTIFICATION_OUTBOX_CLEANUP_BATCH_SIZE` | `1000` | 한 번에 삭제할 최대 건수 |
 
-현재 Alertmanager를 통한 외부 알림 전송과 자동 DLQ 재처리는 운영 단계의 후속 과제다.
+현재 Alertmanager를 통한 외부 알림 전송은 운영 단계의 후속 과제다. DLQ는 반복 실패를
+막기 위해 자동 재처리하지 않고 제한된 운영 Endpoint를 사용한다.

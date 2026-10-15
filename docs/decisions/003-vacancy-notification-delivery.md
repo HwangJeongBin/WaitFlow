@@ -20,6 +20,7 @@ Transaction에 저장한다. Poller는 다음 원칙으로 RabbitMQ에 발행한
 - Publisher Confirm을 받은 경우에만 `PUBLISHED`로 바꾼다.
 - 실패 시 `PENDING`을 유지하고 지수 Backoff로 재시도한다.
 - Consumer 실패는 3회 재시도 후 DLQ로 이동한다.
+- DLQ는 원인 확인 후 Publisher Confirm 기반 관리 Endpoint로 제한적으로 재처리한다.
 - 중복 전달에 대비해 Consumer는 `WAITING` Waitlist만 갱신한다.
 
 기본 동기 모드는 로컬 실행과 단순 검증을 위해 유지하고, MQ 모드는 설정으로 명시적으로
@@ -42,7 +43,9 @@ durability, backpressure, DLQ, 독립 Consumer 운용을 제공하지 않는다.
 Outbox는 DB/MQ dual-write 유실을 제거하지만 Polling 지연, 테이블 증가, 정리 정책,
 적체 관측이 추가된다. `PUBLISHED` row는 기본 7일 보존 후 제한된 배치로 정리한다.
 `PENDING` 건수와 가장 오래된 이벤트의 경과 시간을 계측하고 Prometheus 경보 규칙을
-제공한다. 현재 Alertmanager 외부 알림과 자동 DLQ 재처리는 후속 운영 과제다.
+제공한다. 현재 Alertmanager 외부 알림은 후속 운영 과제다. DLQ 자동 재처리는 반복 실패와
+장애 증폭 가능성이 있어 채택하지 않는다. 관리 Endpoint는 기본 비활성화하고 한 번에
+처리할 수 있는 메시지 수를 제한한다.
 
 ## 검증
 
@@ -51,4 +54,5 @@ Outbox는 DB/MQ dual-write 유실을 제거하지만 Polling 지연, 테이블 �
 - 발행 실패 뒤 Backoff하고 다음 시도 성공 시 `PUBLISHED`가 된다.
 - 보존 기간이 지난 `PUBLISHED` row만 제한된 배치로 삭제된다.
 - `PENDING` 건수와 가장 오래된 이벤트의 경과 시간이 Prometheus에 노출된다.
+- DLQ 재발행 Confirm 뒤에만 원본 메시지가 ACK되고 실패 시 requeue된다.
 - 동일 메시지를 두 번 처리해도 상태, 알림 시각, Metric이 중복 변경되지 않는다.

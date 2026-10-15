@@ -9,6 +9,7 @@ import com.waitflow.waitlist.domain.WaitlistStatus;
 import com.waitflow.waitlist.repository.WaitlistRepository;
 import java.time.Duration;
 import java.time.Instant;
+import java.util.Map;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.context.SpringBootTest;
@@ -18,6 +19,7 @@ import org.springframework.http.HttpEntity;
 import org.springframework.http.HttpMethod;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
+import org.springframework.amqp.rabbit.core.RabbitTemplate;
 import org.springframework.test.context.DynamicPropertyRegistry;
 import org.springframework.test.context.DynamicPropertySource;
 import org.springframework.test.annotation.DirtiesContext;
@@ -30,7 +32,12 @@ import org.testcontainers.junit.jupiter.Testcontainers;
 @Testcontainers
 @SpringBootTest(
     webEnvironment = SpringBootTest.WebEnvironment.RANDOM_PORT,
-    properties = "waitflow.notification.mq-enabled=true"
+    properties = {
+        "waitflow.notification.mq-enabled=true",
+        "waitflow.notification.dlq-replay.enabled=true",
+        "management.endpoints.web.exposure.include="
+            + "health,info,prometheus,notificationdlq"
+    }
 )
 @DirtiesContext(classMode = DirtiesContext.ClassMode.AFTER_CLASS)
 @Sql(statements = {
@@ -69,6 +76,9 @@ class RabbitVacancyNotificationIntegrationTest {
     @Autowired
     private WaitlistRepository waitlistRepository;
 
+    @Autowired
+    private RabbitTemplate rabbitTemplate;
+
     @Test
     void notifiesWaitingUserThroughRabbitMqAfterCancellationCommit() {
         ReservationResponse reservation = restTemplate.postForEntity(
@@ -91,6 +101,34 @@ class RabbitVacancyNotificationIntegrationTest {
         awaitStatus(waitlist.getId(), WaitlistStatus.NOTIFIED);
         assertThat(waitlistRepository.findById(waitlist.getId()).orElseThrow().getNotifiedAt())
             .isNotNull();
+    }
+
+    @Test
+    void replaysConfirmedDeadLetterAndNotifiesWaitingUser() {
+        Waitlist waitlist = waitlistRepository.saveAndFlush(Waitlist.create(2L, 1L));
+        rabbitTemplate.invoke(operations -> {
+            operations.convertAndSend(
+                RabbitNotificationConfiguration.DEAD_LETTER_EXCHANGE,
+                RabbitNotificationConfiguration.DEAD_LETTER_ROUTING_KEY,
+                "1"
+            );
+            operations.waitForConfirmsOrDie(5_000);
+            return null;
+        });
+
+        ResponseEntity<DeadLetterReplayResult> replay = restTemplate.postForEntity(
+            "/actuator/notificationdlq",
+            Map.of("limit", 1),
+            DeadLetterReplayResult.class
+        );
+
+        assertThat(replay.getStatusCode()).isEqualTo(HttpStatus.OK);
+        DeadLetterReplayResult result = replay.getBody();
+        assertThat(result).isNotNull();
+        assertThat(result.requested()).isEqualTo(1);
+        assertThat(result.replayed()).isEqualTo(1);
+        assertThat(result.dlqEmpty()).isTrue();
+        awaitStatus(waitlist.getId(), WaitlistStatus.NOTIFIED);
     }
 
     private void awaitStatus(long waitlistId, WaitlistStatus expected) {

@@ -114,7 +114,7 @@ Transaction, 배포·관측 복잡도를 추가하지만 독립 확장 이점은
 
 - Redis Hold는 capacity를 보장하는 좌석 Hold가 아니라 예약 시도권이다.
 - Outbox 경보 규칙은 있지만 Alertmanager 외부 알림 전송은 아직 없다.
-- DLQ 확인과 재처리는 RabbitMQ Management UI를 이용하는 수동 운영 절차다.
+- DLQ 재처리는 원인 확인 후 운영자가 실행하는 수동 절차이며 자동 재처리는 제공하지 않는다.
 - 공개 배포를 위한 인증, Actuator 접근 제어, Grafana 비밀번호 정책이 없다.
 - 성능 수치는 로컬 단일 장비 결과이며 운영 성능 보장이 아니다.
 - 스키마 변경은 `schema.sql` 기반으로, 버전별 Migration 이력은 제공하지 않는다.
