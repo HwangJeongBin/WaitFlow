@@ -34,6 +34,24 @@ GET /api/v1/users/{userId}/waitlists
 아니라 5회 반복 Median을 사용하는
 [`실험 프로토콜`](docs/experiments/EXPERIMENT_PROTOCOL.md)을 이후 재측정 기준으로 삼는다.
 
+## 현재 구현 상태
+
+| 영역 | 상태 | 검증 근거 |
+| --- | --- | --- |
+| 핵심 예약·취소·대기 흐름 | 완료 | API Integration + 핵심 사용자 여정 E2E |
+| 동시 예약 정합성 | 완료 | Baseline 재현 후 Atomic UPDATE를 안전한 기본값으로 채택 |
+| Slot·조건 Waitlist 정책 | 완료 | `WAITING → NOTIFIED → RESERVED`와 패자 재대기 검증 |
+| 운영 Waitlist Query | 완료 | 100만 행 Query Plan과 Index 재검증 |
+| Redis Cache·예약 시도권 | 완료 | 무효화, fallback, TTL/확정 경쟁 검증 |
+| 비동기 알림 신뢰성 | 완료 | RabbitMQ retry/DLQ + Transactional Outbox + 중복 멱등성 |
+| 부하·장애·관측성 | 완료 | k6 반복 결과, 인프라 중단 테스트, Prometheus/Grafana |
+| 공개 운영 배포 | 범위 밖 | 인증, Secret, Migration, 장기 Metric/Alert 정책 필요 |
+
+핵심 Before/After 수치와 장애 검증 결과는
+[`검증 및 성능 결과`](docs/PERFORMANCE_RESULTS.md)에 통합해 기록한다. 현재 단계는
+포트폴리오 MVP와 설계 검증이 완료된 상태이며, 남은 항목은 제품 기능보다 배포 대상에
+맞춘 운영 고도화다.
+
 예약 생성은 선택적인 `Idempotency-Key` 헤더를 지원한다. 같은 키와 같은 요청의
 재전송은 최초 생성된 예약 응답을 반환하며, 다른 요청에 같은 키를 재사용하면
 `409 Conflict`로 거부한다. 동시 요청 직렬화와 Transaction Rollback 동작은
@@ -257,6 +275,7 @@ Broker 복구 뒤 Poller가 Publisher Confirm을 받을 때까지 재시도하�
 ## 문서
 
 - [아키텍처와 현재 한계](docs/ARCHITECTURE.md)
+- [검증 및 성능 결과](docs/PERFORMANCE_RESULTS.md)
 - [성능 실험 프로토콜](docs/experiments/EXPERIMENT_PROTOCOL.md)
 - [2026-10-15 k6 반복 측정 결과](docs/experiments/K6_REPEATED_RESULTS_2026-10-15.md)
 - [데이터 분석](docs/DATA_ANALYSIS.md)
