@@ -13,3 +13,6 @@ target/
 .env
 *.log
 
+infra/alertmanager/secrets/*
+!infra/alertmanager/secrets/.gitkeep
+

@@ -12,7 +12,7 @@ JVM 상태를 함께 관찰한다. Spring Boot Actuator와 Micrometer가 Prometh
 시작한다.
 
 ```powershell
-docker compose --profile observability up -d prometheus grafana
+docker compose --profile observability up -d prometheus alertmanager grafana
 ```
 
 접속 주소:
@@ -20,6 +20,7 @@ docker compose --profile observability up -d prometheus grafana
 - Actuator health: `http://localhost:8080/actuator/health`
 - Prometheus scrape: `http://localhost:8080/actuator/prometheus`
 - Prometheus UI: `http://localhost:9090`
+- Alertmanager UI: `http://localhost:9093`
 - Grafana: `http://localhost:3000` (`admin` / `admin`)
 
 Grafana의 Prometheus Datasource와 `WaitFlow Overview` Dashboard는 시작 시 자동으로
@@ -95,11 +96,62 @@ Prometheus는 `infra/prometheus/rules/waitflow-alerts.yml`을 자동으로 읽�
 | `WaitflowOutboxPendingBacklog` | `PENDING > 100` | 10분 | 발행 처리량보다 유입량이 계속 많음 |
 | `WaitflowOutboxOldestPendingTooOld` | 가장 오래된 이벤트가 5분 초과 | 5분 | Broker 또는 Poller가 장시간 정체됨 |
 
-경보 상태는 Prometheus의 `/alerts` 화면에서 확인할 수 있다. 현재 Compose에는
-Alertmanager가 없으므로 Slack, Email 같은 외부 알림 전송은 아직 하지 않는다.
+Prometheus는 경보를 `alertmanager:9093`으로 전달한다. Alertmanager는 같은
+`application`, `component`의 Critical 경보가 활성화되면 Warning 경보를 억제하고,
+동일한 `alertname`, `severity`를 하나의 Notification Group으로 묶는다. 기본
+`alertmanager.yml`은 외부 전송 없이 Alertmanager UI에서 Grouping, Inhibition,
+Silence를 검증하는 안전한 로컬 구성이다.
+
+## 외부 Webhook 활성화
+
+Webhook URL은 Git에 커밋하지 않고 Alertmanager의 `url_file`로 읽는다. 다음 파일에
+HTTPS Webhook URL 한 줄만 저장한다.
+
+```text
+infra/alertmanager/secrets/webhook-url
+```
+
+`.env`에서 외부 Webhook 구성을 선택하고 관측성 Stack을 다시 생성한다.
+
+```text
+WAITFLOW_ALERTMANAGER_CONFIG=alertmanager-webhook.yml
+```
+
+```powershell
+docker compose --profile observability up -d --force-recreate alertmanager prometheus
+```
+
+`webhook-url` 파일은 `.gitignore` 대상이다. `alertmanager-webhook.yml`은 해결 알림도
+전송하고 한 Notification의 최대 Alert 수를 20개, 요청 Timeout을 10초로 제한한다.
+Receiver는 네트워크 실패나 모호한 응답 뒤 같은 Notification을 다시 받을 수 있으므로
+중복 요청을 허용해야 한다.
+
+연결을 확인할 때는 Alertmanager API에 테스트 경보를 직접 등록할 수 있다.
+
+```powershell
+$body = @(@{
+  labels = @{
+    alertname = 'WaitflowManualTest'
+    severity = 'warning'
+    application = 'waitflow'
+    component = 'notification-outbox'
+  }
+  annotations = @{ summary = 'WaitFlow manual notification test' }
+  startsAt = (Get-Date).ToUniversalTime().ToString('o')
+}) | ConvertTo-Json -Depth 5
+
+Invoke-RestMethod `
+  -Method Post `
+  -Uri 'http://localhost:9093/api/v2/alerts' `
+  -ContentType 'application/json' `
+  -Body $body
+```
+
+테스트 후 Alertmanager UI에서 해당 경보를 Silence하거나 API에서 종료 시각을 포함한
+동일 경보를 다시 전송한다.
 
 ## 운영 범위
 
-MVP에서는 로컬 성능 실험과 Outbox 장애 감지에 필요한 수집·시각화·경보 규칙까지
+MVP에서는 로컬 성능 실험과 Outbox 장애 감지에 필요한 수집·시각화·경보 전달까지
 제공한다. 외부 공개 환경에서는 Actuator 접근 제어, Grafana 기본 비밀번호 변경,
-Metric 장기 보관 및 Alertmanager 알림 경로를 별도로 설계해야 한다.
+Webhook Secret 순환, Receiver 가용성 및 Metric 장기 보관을 별도로 설계해야 한다.

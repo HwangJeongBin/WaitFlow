@@ -11,7 +11,7 @@
 - Flyway Versioned Migration
 - Redis 7
 - RabbitMQ 4
-- Prometheus / Grafana
+- Prometheus / Alertmanager / Grafana
 - JUnit 5 / Testcontainers
 - Swagger UI
 
@@ -46,7 +46,7 @@ GET /api/v1/users/{userId}/waitlists
 | Redis Cache·예약 시도권 | 완료 | 무효화, fallback, TTL/확정 경쟁 검증 |
 | 비동기 알림 신뢰성 | 완료 | RabbitMQ retry/DLQ + Transactional Outbox + 중복 멱등성 |
 | 부하·장애·관측성 | 완료 | k6 반복 결과, 인프라 중단 테스트, Prometheus/Grafana |
-| 공개 운영 배포 | 범위 밖 | 인증, Secret, 장기 Metric/Alert 정책 필요 |
+| 공개 운영 배포 | 범위 밖 | 인증, Secret 순환, 장기 Metric 보관 정책 필요 |
 
 핵심 Before/After 수치와 장애 검증 결과는
 [`검증 및 성능 결과`](docs/PERFORMANCE_RESULTS.md)에 통합해 기록한다. 현재 단계는
@@ -126,16 +126,19 @@ Actuator가 `/actuator/health`, `/actuator/info`, `/actuator/prometheus`를 제�
 Prometheus/Grafana는 선택적인 Compose profile로 실행한다.
 
 ```shell
-docker compose --profile observability up -d prometheus grafana
+docker compose --profile observability up -d prometheus alertmanager grafana
 ```
 
 - Prometheus: `http://localhost:9090`
+- Alertmanager: `http://localhost:9093`
 - Grafana: `http://localhost:3000` (`admin` / `admin`)
 - 기본 Dashboard: `WaitFlow / WaitFlow Overview`
 
 Dashboard는 HTTP 처리량·p95 지연시간, 예약 생성 결과, 알림 사용자 수, Slot Cache
 hit ratio·조회 p95, Outbox 적체, DB Connection, JVM Heap을 표시한다. Prometheus는
-Outbox 대량 적체와 장시간 정체 경보 규칙도 자동으로 로드한다. 구성과 Metric 정의는
+Outbox 대량 적체와 장시간 정체 경보를 Alertmanager로 전달한다. 기본 구성은 로컬
+UI에서 경보를 확인하고, 선택적으로 파일 Secret 기반 외부 Webhook을 활성화할 수 있다.
+구성과 Metric 정의는
 [`docs/OBSERVABILITY.md`](docs/OBSERVABILITY.md)에 기록한다.
 
 ## Baseline Race Condition 실험

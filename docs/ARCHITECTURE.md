@@ -18,7 +18,9 @@ Spring Boot Modular Monolith
     +--> PostgreSQL 17  (도메인 상태의 Source of Truth)
     +--> Redis 7        (조회 Cache, 만료되는 예약 시도권)
     +--> RabbitMQ 4     (선택적 비동기 알림 전달)
-    +--> Prometheus     (Metric 수집)
+    +--> Prometheus     (Metric 수집과 Rule 평가)
+             |
+             +--> Alertmanager (Grouping, Inhibition, 외부 Webhook)
 ```
 
 하나의 애플리케이션 안에서도 도메인별 패키지 경계를 유지한다. 예약·대기 상태처럼 함께
@@ -82,7 +84,8 @@ Outbox 전달 의미는 at-least-once다. 발행 성공과 `PUBLISHED` 커밋 �
 | Redis Slot Cache | 조회 부하 감소 | fail-open, DB fallback | 예약 가능 여부 결정 |
 | Redis Hold | TTL이 있는 예약 시도권 | fail-closed, `503` | 확정 전 capacity 보장 |
 | RabbitMQ | 알림 작업 분리, retry/DLQ | Outbox에 보존 후 재시도 | DB와 MQ의 단일 Transaction |
-| Prometheus/Grafana | 실험 관찰과 시각화 | 핵심 기능과 분리 | 장기 보관·운영 Alert |
+| Prometheus/Grafana | 실험 관찰과 시각화 | 핵심 기능과 분리 | 장기 Metric 보관 |
+| Alertmanager | 경보 Grouping·Inhibition·Webhook 전달 | 핵심 기능과 분리 | 외부 Receiver 가용성 |
 
 세부 결정은 다음 ADR에 기록한다.
 
@@ -121,7 +124,7 @@ Transaction, 배포·관측 복잡도를 추가하지만 독립 확장 이점은
 ## 현재 한계
 
 - Redis Hold는 capacity를 보장하는 좌석 Hold가 아니라 예약 시도권이다.
-- Outbox 경보 규칙은 있지만 Alertmanager 외부 알림 전송은 아직 없다.
+- 외부 Webhook URL의 발급·순환과 전달 SLO는 배포 환경에서 결정해야 한다.
 - DLQ 재처리는 원인 확인 후 운영자가 실행하는 수동 절차이며 자동 재처리는 제공하지 않는다.
 - 공개 배포를 위한 인증, Actuator 접근 제어, Grafana 비밀번호 정책이 없다.
 - 성능 수치는 로컬 단일 장비 결과이며 운영 성능 보장이 아니다.

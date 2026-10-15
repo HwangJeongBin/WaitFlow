@@ -6,6 +6,7 @@ groups:
         for: 10m
         labels:
           severity: warning
+          component: notification-outbox
         annotations:
           summary: WaitFlow notification Outbox backlog is large
           description: More than 100 notification events have remained pending for 10 minutes.
@@ -15,6 +16,7 @@ groups:
         for: 5m
         labels:
           severity: critical
+          component: notification-outbox
         annotations:
           summary: WaitFlow notification Outbox delivery is stalled
           description: The oldest pending notification event is over 5 minutes old.

@@ -43,9 +43,9 @@ durability, backpressure, DLQ, 독립 Consumer 운용을 제공하지 않는다.
 Outbox는 DB/MQ dual-write 유실을 제거하지만 Polling 지연, 테이블 증가, 정리 정책,
 적체 관측이 추가된다. `PUBLISHED` row는 기본 7일 보존 후 제한된 배치로 정리한다.
 `PENDING` 건수와 가장 오래된 이벤트의 경과 시간을 계측하고 Prometheus 경보 규칙을
-제공한다. 현재 Alertmanager 외부 알림은 후속 운영 과제다. DLQ 자동 재처리는 반복 실패와
-장애 증폭 가능성이 있어 채택하지 않는다. 관리 Endpoint는 기본 비활성화하고 한 번에
-처리할 수 있는 메시지 수를 제한한다.
+제공한다. 적체 경보는 Alertmanager로 전달하고 외부 Webhook URL은 파일 Secret으로
+분리한다. DLQ 자동 재처리는 반복 실패와 장애 증폭 가능성이 있어 채택하지 않는다.
+관리 Endpoint는 기본 비활성화하고 한 번에 처리할 수 있는 메시지 수를 제한한다.
 
 ## 검증
 
