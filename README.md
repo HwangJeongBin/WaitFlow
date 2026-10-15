@@ -8,6 +8,7 @@
 - Spring Boot 3.5.16
 - Spring Web / Spring Data JPA / Validation
 - PostgreSQL 17
+- Flyway Versioned Migration
 - Redis 7
 - RabbitMQ 4
 - Prometheus / Grafana
@@ -45,7 +46,7 @@ GET /api/v1/users/{userId}/waitlists
 | Redis Cache·예약 시도권 | 완료 | 무효화, fallback, TTL/확정 경쟁 검증 |
 | 비동기 알림 신뢰성 | 완료 | RabbitMQ retry/DLQ + Transactional Outbox + 중복 멱등성 |
 | 부하·장애·관측성 | 완료 | k6 반복 결과, 인프라 중단 테스트, Prometheus/Grafana |
-| 공개 운영 배포 | 범위 밖 | 인증, Secret, Migration, 장기 Metric/Alert 정책 필요 |
+| 공개 운영 배포 | 범위 밖 | 인증, Secret, 장기 Metric/Alert 정책 필요 |
 
 핵심 Before/After 수치와 장애 검증 결과는
 [`검증 및 성능 결과`](docs/PERFORMANCE_RESULTS.md)에 통합해 기록한다. 현재 단계는
@@ -108,6 +109,9 @@ WAITFLOW_NOTIFICATION_MQ_ENABLED=true ./mvnw spring-boot:run
 ```
 
 Windows PowerShell에서는 `./mvnw.cmd spring-boot:run`을 사용한다.
+최초 실행 시 Flyway가 Database Migration을 적용한다. 기존 `schema.sql` 기반 Database의
+전환 규칙과 새 Migration 작성 방법은
+[`docs/DATABASE_MIGRATIONS.md`](docs/DATABASE_MIGRATIONS.md)에 기록한다.
 
 - API: `http://localhost:8080`
 - Swagger UI: `http://localhost:8080/swagger-ui.html`
@@ -287,6 +291,7 @@ Broker 복구 뒤 Poller가 Publisher Confirm을 받을 때까지 재시도하�
 - [Redis TTL 예약 Hold](docs/RESERVATION_HOLD.md)
 - [RabbitMQ 비동기 빈자리 알림](docs/ASYNC_NOTIFICATION.md)
 - [DLQ 확인 및 안전한 재처리](docs/DLQ_OPERATIONS.md)
+- [Database Migration 운영 규칙](docs/DATABASE_MIGRATIONS.md)
 - [Transactional Outbox](docs/TRANSACTIONAL_OUTBOX.md)
 - [Prometheus / Grafana 관측성](docs/OBSERVABILITY.md)
 - [조건 기반 Waitlist](docs/CONDITIONAL_WAITLIST.md)
@@ -294,3 +299,4 @@ Broker 복구 뒤 Poller가 Publisher Confirm을 받을 때까지 재시도하�
 - [ADR 001: 기본 예약 동시성 전략](docs/decisions/001-default-reservation-concurrency-strategy.md)
 - [ADR 002: PostgreSQL Source of Truth와 Redis 경계](docs/decisions/002-postgresql-source-of-truth.md)
 - [ADR 003: 빈자리 알림 전달과 Transactional Outbox](docs/decisions/003-vacancy-notification-delivery.md)
+- [ADR 004: Flyway 기반 Versioned Database Migration](docs/decisions/004-versioned-database-migrations.md)

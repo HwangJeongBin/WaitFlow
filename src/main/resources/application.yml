@@ -36,9 +36,14 @@ spring:
       hibernate:
         jdbc:
           time_zone: UTC
+  flyway:
+    baseline-on-migrate: ${WAITFLOW_FLYWAY_BASELINE_ON_MIGRATE:false}
+    baseline-version: 5
+    baseline-description: Pre-Flyway schema
+    validate-on-migrate: true
   sql:
     init:
-      mode: always
+      mode: never
 
 springdoc:
   swagger-ui:

@@ -78,6 +78,7 @@ Outbox 전달 의미는 at-least-once다. 발행 성공과 `PUBLISHED` 커밋 �
 | 구성요소 | 책임 | 장애 정책 | 보장하지 않는 것 |
 | --- | --- | --- | --- |
 | PostgreSQL | 예약·Slot·Waitlist·Outbox 최종 상태 | 핵심 요청 실패 | 외부 메시지의 exactly-once |
+| Flyway | PostgreSQL Schema Version과 Seed 적용 | Migration 실패 시 시작 중단 | 자동 Down Migration |
 | Redis Slot Cache | 조회 부하 감소 | fail-open, DB fallback | 예약 가능 여부 결정 |
 | Redis Hold | TTL이 있는 예약 시도권 | fail-closed, `503` | 확정 전 capacity 보장 |
 | RabbitMQ | 알림 작업 분리, retry/DLQ | Outbox에 보존 후 재시도 | DB와 MQ의 단일 Transaction |
@@ -88,6 +89,13 @@ Outbox 전달 의미는 at-least-once다. 발행 성공과 `PUBLISHED` 커밋 �
 - [ADR 001: 기본 예약 동시성 전략](decisions/001-default-reservation-concurrency-strategy.md)
 - [ADR 002: PostgreSQL Source of Truth와 Redis 경계](decisions/002-postgresql-source-of-truth.md)
 - [ADR 003: 빈자리 알림 전달과 Transactional Outbox](decisions/003-vacancy-notification-delivery.md)
+- [ADR 004: Flyway 기반 Versioned Database Migration](decisions/004-versioned-database-migrations.md)
+
+Database Schema는 V1부터 순서가 고정된 Flyway Migration으로 관리한다. 기존
+`schema.sql` 기반 Database는 운영자의 명시적인 1회 설정으로 현재 Schema에 해당하는
+V5에 Baseline하고 이후 Version만 적용한다. 자동 Baseline은 기본 비활성화한다.
+Hibernate는 Schema 생성 대신 `ddl-auto=validate`로 Mapping 불일치를 시작 시점에
+차단한다. 세부 운영 규칙은 [Database Migration](DATABASE_MIGRATIONS.md)에 기록한다.
 
 ## Query와 Index 결정
 
@@ -117,7 +125,7 @@ Transaction, 배포·관측 복잡도를 추가하지만 독립 확장 이점은
 - DLQ 재처리는 원인 확인 후 운영자가 실행하는 수동 절차이며 자동 재처리는 제공하지 않는다.
 - 공개 배포를 위한 인증, Actuator 접근 제어, Grafana 비밀번호 정책이 없다.
 - 성능 수치는 로컬 단일 장비 결과이며 운영 성능 보장이 아니다.
-- 스키마 변경은 `schema.sql` 기반으로, 버전별 Migration 이력은 제공하지 않는다.
+- 포트폴리오용 Seed가 V6에 포함되어 있어 실제 회원 시스템 연결 시 분리가 필요하다.
 
 성능 수치의 재현과 비교 방식은
 [실험 프로토콜](experiments/EXPERIMENT_PROTOCOL.md)을 기준으로 한다.

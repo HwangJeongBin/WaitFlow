@@ -36,4 +36,3 @@ SELECT setval(
     (SELECT MAX(id) FROM slots),
     true
 );
-
