@@ -40,11 +40,13 @@ durability, backpressure, DLQ, 독립 Consumer 운용을 제공하지 않는다.
 전에 장애가 나면 같은 row가 다시 발행될 수 있다. Consumer 멱등성이 이를 흡수한다.
 
 Outbox는 DB/MQ dual-write 유실을 제거하지만 Polling 지연, 테이블 증가, 정리 정책,
-적체 관측이 추가된다. 현재 `PUBLISHED` 정리와 자동 DLQ 재처리는 후속 운영 과제다.
+적체 관측이 추가된다. `PUBLISHED` row는 기본 7일 보존 후 제한된 배치로 정리한다.
+현재 `PENDING` 적체 알람과 자동 DLQ 재처리는 후속 운영 과제다.
 
 ## 검증
 
 - Broker 중단 중에도 취소와 `PENDING` row가 커밋된다.
 - Outbox 저장 Transaction이 롤백되면 row도 남지 않는다.
 - 발행 실패 뒤 Backoff하고 다음 시도 성공 시 `PUBLISHED`가 된다.
+- 보존 기간이 지난 `PUBLISHED` row만 제한된 배치로 삭제된다.
 - 동일 메시지를 두 번 처리해도 상태, 알림 시각, Metric이 중복 변경되지 않는다.

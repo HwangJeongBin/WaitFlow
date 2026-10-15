@@ -30,6 +30,14 @@ Poller는 `next_attempt_at <= now()`인 row를 생성 순서로 읽는다. 조�
 발행 후 RabbitMQ Publisher Confirm을 받은 경우에만 `PUBLISHED`로 바꾼다. 실패하면
 `1초 * 2^(attempts-1)` 지수 Backoff를 적용하며 기본 최대 지연은 1분이다.
 
+## 완료 이벤트 정리
+
+`PUBLISHED` 이벤트는 기본 7일 동안 보존한 뒤 1시간 간격으로 정리한다. 한 번의
+Transaction에서 오래된 순서로 최대 1,000건만 삭제해 대량 삭제가 DB를 오래 점유하지
+않도록 한다. 정리 Query도 `FOR UPDATE SKIP LOCKED`를 사용하므로 여러 인스턴스가
+동시에 실행될 때 이미 선택된 row를 기다리지 않는다. `PENDING` 이벤트와 보존 기간이
+지나지 않은 완료 이벤트는 삭제 대상이 아니다.
+
 ## 전달 의미
 
 Outbox는 at-least-once 전달이다. 발행 성공 직후 DB 커밋 전에 프로세스가 중단되면
@@ -47,5 +55,8 @@ Outbox는 at-least-once 전달이다. 발행 성공 직후 DB 커밋 전에 프�
 | `WAITFLOW_NOTIFICATION_OUTBOX_POLL_INTERVAL` | `1s` | Poll 간격 |
 | `WAITFLOW_NOTIFICATION_OUTBOX_RETRY_BASE_DELAY` | `1s` | 첫 재시도 지연 |
 | `WAITFLOW_NOTIFICATION_OUTBOX_RETRY_MAX_DELAY` | `1m` | 최대 재시도 지연 |
+| `WAITFLOW_NOTIFICATION_OUTBOX_RETENTION` | `7d` | 완료 이벤트 보존 기간 |
+| `WAITFLOW_NOTIFICATION_OUTBOX_CLEANUP_INTERVAL` | `1h` | 완료 이벤트 정리 간격 |
+| `WAITFLOW_NOTIFICATION_OUTBOX_CLEANUP_BATCH_SIZE` | `1000` | 한 번에 삭제할 최대 건수 |
 
-현재 `PUBLISHED` row 정리 정책과 PENDING 적체 알람은 운영 단계의 후속 과제다.
+현재 `PENDING` 적체 알람과 자동 DLQ 재처리는 운영 단계의 후속 과제다.

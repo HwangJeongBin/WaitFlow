@@ -82,7 +82,8 @@ Transaction에서 `RESERVED`로 전환된다. Slot이 다시 가득 차면 같�
 시뮬레이션하고 상태를 `NOTIFIED`로 변경한다. 기본값은 기존 동기 실행이며,
 `WAITFLOW_NOTIFICATION_MQ_ENABLED=true`로 설정하면 Transactional Outbox를 거쳐
 RabbitMQ로 발행·소비한다. Broker 장애 시 이벤트를 `PENDING`으로 보존하고 재시도하며,
-소비 실패는 3회 재시도한 뒤 DLQ로 이동한다. 상세 구조와 전달 보장 경계는
+소비 실패는 3회 재시도한 뒤 DLQ로 이동한다. 발행 완료 이벤트는 기본 7일 보존 후
+제한된 배치로 정리한다. 상세 구조와 전달 보장 경계는
 [`docs/ASYNC_NOTIFICATION.md`](docs/ASYNC_NOTIFICATION.md)에 기록한다.
 
 알림 대상 조회는 Slot 지정 대기와 조건 대기를 각각 최대 100건 조회한 뒤 생성 순서로

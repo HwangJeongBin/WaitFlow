@@ -30,6 +30,7 @@ import org.springframework.http.HttpEntity;
 import org.springframework.http.HttpMethod;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
+import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.test.context.jdbc.Sql;
 import org.springframework.transaction.support.TransactionTemplate;
 import org.testcontainers.containers.PostgreSQLContainer;
@@ -44,6 +45,8 @@ import org.testcontainers.junit.jupiter.Testcontainers;
         "waitflow.notification.outbox.scheduling-enabled=false",
         "waitflow.notification.outbox.retry-base-delay=10ms",
         "waitflow.notification.outbox.retry-max-delay=20ms",
+        "waitflow.notification.outbox.retention=1d",
+        "waitflow.notification.outbox.cleanup-batch-size=1",
         "waitflow.cache.slot.enabled=false",
         "spring.rabbitmq.listener.simple.auto-startup=false"
     }
@@ -71,6 +74,12 @@ class NotificationOutboxIntegrationTest {
 
     @Autowired
     private NotificationOutboxRepository outboxRepository;
+
+    @Autowired
+    private NotificationOutboxCleanupService cleanupService;
+
+    @Autowired
+    private JdbcTemplate jdbcTemplate;
 
     @Autowired
     private ReservationRepository reservationRepository;
@@ -141,6 +150,37 @@ class NotificationOutboxIntegrationTest {
         assertThat(outboxRepository.count()).isZero();
     }
 
+    @Test
+    void deletesOnlyExpiredPublishedEventsInBoundedBatches() {
+        long firstExpiredId = savePublishedEvent();
+        long secondExpiredId = savePublishedEvent();
+        long recentPublishedId = savePublishedEvent();
+        long pendingId = outboxRepository.saveAndFlush(NotificationOutboxEvent.vacancy(1L))
+            .getId();
+        jdbcTemplate.update(
+            """
+            UPDATE notification_outbox
+            SET published_at = CURRENT_TIMESTAMP - INTERVAL '2 days'
+            WHERE id IN (?, ?)
+            """,
+            firstExpiredId,
+            secondExpiredId
+        );
+
+        assertThat(cleanupService.deleteExpiredPublished()).isEqualTo(1);
+        assertThat(outboxRepository.count()).isEqualTo(3);
+        assertThat(countExpiredPublished()).isEqualTo(1);
+        assertThat(outboxRepository.existsById(recentPublishedId)).isTrue();
+        assertThat(outboxRepository.existsById(pendingId)).isTrue();
+
+        assertThat(cleanupService.deleteExpiredPublished()).isEqualTo(1);
+        assertThat(cleanupService.deleteExpiredPublished()).isZero();
+        assertThat(outboxRepository.count()).isEqualTo(2);
+        assertThat(countExpiredPublished()).isZero();
+        assertThat(outboxRepository.existsById(recentPublishedId)).isTrue();
+        assertThat(outboxRepository.existsById(pendingId)).isTrue();
+    }
+
     private ReservationResponse reserve(long userId) {
         ResponseEntity<ReservationResponse> response = restTemplate.postForEntity(
             "/api/v1/slots/1/reservations",
@@ -165,6 +205,25 @@ class NotificationOutboxIntegrationTest {
     private NotificationOutboxEvent onlyOutboxEvent() {
         assertThat(outboxRepository.findAll()).hasSize(1);
         return outboxRepository.findAll().getFirst();
+    }
+
+    private long savePublishedEvent() {
+        NotificationOutboxEvent event = NotificationOutboxEvent.vacancy(1L);
+        event.markPublished();
+        return outboxRepository.saveAndFlush(event).getId();
+    }
+
+    private long countExpiredPublished() {
+        Long count = jdbcTemplate.queryForObject(
+            """
+            SELECT COUNT(*)
+            FROM notification_outbox
+            WHERE status = 'PUBLISHED'
+              AND published_at < CURRENT_TIMESTAMP - INTERVAL '1 day'
+            """,
+            Long.class
+        );
+        return count == null ? 0 : count;
     }
 
     @TestConfiguration(proxyBeanMethods = false)

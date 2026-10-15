@@ -198,3 +198,7 @@ CREATE INDEX IF NOT EXISTS idx_notification_outbox_pending
     ON notification_outbox (next_attempt_at, created_at, id)
     WHERE status = 'PENDING';
 
+CREATE INDEX IF NOT EXISTS idx_notification_outbox_published_cleanup
+    ON notification_outbox (published_at, id)
+    WHERE status = 'PUBLISHED';
+

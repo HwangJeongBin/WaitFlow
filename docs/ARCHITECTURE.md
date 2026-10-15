@@ -113,7 +113,7 @@ Transaction, 배포·관측 복잡도를 추가하지만 독립 확장 이점은
 ## 현재 한계
 
 - Redis Hold는 capacity를 보장하는 좌석 Hold가 아니라 예약 시도권이다.
-- `PUBLISHED` Outbox row의 보존 기간과 정리 작업은 아직 없다.
+- `PENDING` Outbox 적체에 대한 자동 알람은 아직 없다.
 - DLQ 확인과 재처리는 RabbitMQ Management UI를 이용하는 수동 운영 절차다.
 - 공개 배포를 위한 인증, Actuator 접근 제어, Grafana 비밀번호 정책이 없다.
 - 성능 수치는 로컬 단일 장비 결과이며 운영 성능 보장이 아니다.
