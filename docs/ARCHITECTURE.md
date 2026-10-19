@@ -73,7 +73,9 @@ Reservation CANCELED + Slot count 감소 + Outbox PENDING
 ```
 
 Outbox 전달 의미는 at-least-once다. 발행 성공과 `PUBLISHED` 커밋 사이의 장애는 중복
-메시지를 만들 수 있으므로 Consumer는 `WAITING` 행만 갱신해 멱등성을 확보한다.
+메시지를 만들 수 있으므로 Consumer는 UUID Event ID를 PostgreSQL Inbox에 원자적으로
+선점한다. 같은 Event는 한 번만 후보를 선정하고, 같은 Slot의 서로 다른 Event는
+transaction advisory lock으로 직렬화한다.
 
 ## 데이터와 인프라의 권한
 

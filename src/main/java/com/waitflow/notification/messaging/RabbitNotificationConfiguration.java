@@ -1,11 +1,15 @@
 package com.waitflow.notification.messaging;
 
+import com.fasterxml.jackson.databind.ObjectMapper;
 import java.util.Map;
 import org.springframework.amqp.core.Binding;
 import org.springframework.amqp.core.BindingBuilder;
 import org.springframework.amqp.core.DirectExchange;
 import org.springframework.amqp.core.Queue;
 import org.springframework.amqp.core.QueueBuilder;
+import org.springframework.amqp.support.converter.DefaultJackson2JavaTypeMapper;
+import org.springframework.amqp.support.converter.Jackson2JsonMessageConverter;
+import org.springframework.amqp.support.converter.MessageConverter;
 import org.springframework.boot.autoconfigure.condition.ConditionalOnProperty;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
@@ -20,6 +24,15 @@ public class RabbitNotificationConfiguration {
     public static final String DEAD_LETTER_EXCHANGE = "waitflow.notification.dlx";
     public static final String DEAD_LETTER_QUEUE = "waitflow.notification.vacancy.dlq";
     public static final String DEAD_LETTER_ROUTING_KEY = "vacancy.failed";
+
+    @Bean
+    MessageConverter vacancyNotificationMessageConverter(ObjectMapper objectMapper) {
+        Jackson2JsonMessageConverter converter = new Jackson2JsonMessageConverter(objectMapper);
+        DefaultJackson2JavaTypeMapper typeMapper = new DefaultJackson2JavaTypeMapper();
+        typeMapper.addTrustedPackages(VacancyNotificationMessage.class.getPackageName());
+        converter.setJavaTypeMapper(typeMapper);
+        return converter;
+    }
 
     @Bean
     DirectExchange vacancyExchange() {

@@ -9,13 +9,13 @@ class ReservationCanceledEventListenerTest {
 
     @Test
     void containsNotificationFailureAfterReservationCommit() {
-        VacancyNotificationDispatcher notificationDispatcher = slotId -> {
+        VacancyNotificationDispatcher notificationDispatcher = message -> {
             throw new RuntimeException("simulated notification failure");
         };
         ReservationCanceledEventListener listener =
             new ReservationCanceledEventListener(notificationDispatcher);
 
-        assertThatCode(() -> listener.handle(new ReservationCanceledEvent(1L)))
+        assertThatCode(() -> listener.handle(ReservationCanceledEvent.create(1L)))
             .doesNotThrowAnyException();
     }
 }

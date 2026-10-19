@@ -32,8 +32,10 @@ RabbitMQ Consumer
 
 Consumer에서 예외가 발생하면 500ms 간격을 시작으로 최대 3회 재시도한다. 이후에도
 실패한 메시지는 `waitflow.notification.dlx` exchange를 거쳐
-`waitflow.notification.vacancy.dlq`에 보관한다. 이미 `NOTIFIED`인 행은 조회 대상에서
-제외되므로 같은 슬롯 메시지가 중복 소비돼도 상태 변경은 멱등적이다.
+`waitflow.notification.vacancy.dlq`에 보관한다. Consumer는 UUID Event ID를
+`notification_inbox`에 먼저 저장한다. 같은 Event ID의 순차·동시 중복은 Inbox primary
+key로 한 번만 후보 선정까지 진행한다. 같은 Slot의 서로 다른 Event는 PostgreSQL
+transaction advisory lock으로 직렬화한다.
 
 DLQ 재처리는 기본 비활성화된 `notificationdlq` Actuator Endpoint로 운영자가 소량씩
 실행한다. 원래 Queue 재발행이 Confirm된 뒤에만 DLQ 메시지를 ACK한다. 상세 확인 및
@@ -58,7 +60,7 @@ Broker가 중단돼도 예약 취소와 `PENDING` Outbox row는 같은 DB Transa
 
 다만 RabbitMQ 발행은 성공했지만 `PUBLISHED` 상태 커밋 전에 프로세스가 중단되면 같은
 이벤트가 다시 발행될 수 있다. 따라서 전달 의미는 exactly-once가 아니라
-at-least-once다. Consumer의 `WAITING` 조건 갱신이 중복 전달의 부작용을 막는다.
+at-least-once다. Consumer Inbox가 같은 Event의 중복 전달 부작용을 막는다.
 
 구현 세부사항과 운영 설정은
 [`TRANSACTIONAL_OUTBOX.md`](TRANSACTIONAL_OUTBOX.md)에 기록한다.

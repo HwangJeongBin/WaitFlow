@@ -1,5 +1,6 @@
 package com.waitflow.notification.outbox;
 
+import com.waitflow.notification.messaging.VacancyNotificationMessage;
 import com.waitflow.notification.service.VacancyNotificationDispatcher;
 import java.time.Duration;
 import java.util.List;
@@ -43,7 +44,12 @@ public class NotificationOutboxPublisher {
         List<NotificationOutboxEvent> events = outboxRepository.findDueForUpdate(batchSize);
         for (NotificationOutboxEvent event : events) {
             try {
-                notificationDispatcher.dispatch(event.getSlotId());
+                notificationDispatcher.dispatch(new VacancyNotificationMessage(
+                    VacancyNotificationMessage.CURRENT_VERSION,
+                    event.getEventId(),
+                    event.getSlotId(),
+                    event.getOccurredAt()
+                ));
                 event.markPublished();
             } catch (RuntimeException exception) {
                 Duration retryDelay = retryDelay(event.getAttempts() + 1);

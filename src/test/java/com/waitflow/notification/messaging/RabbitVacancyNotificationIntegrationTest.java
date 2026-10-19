@@ -9,7 +9,10 @@ import com.waitflow.waitlist.domain.WaitlistStatus;
 import com.waitflow.waitlist.repository.WaitlistRepository;
 import java.time.Duration;
 import java.time.Instant;
+import java.time.OffsetDateTime;
+import java.time.ZoneOffset;
 import java.util.Map;
+import java.util.UUID;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.context.SpringBootTest;
@@ -41,6 +44,7 @@ import org.testcontainers.junit.jupiter.Testcontainers;
 )
 @DirtiesContext(classMode = DirtiesContext.ClassMode.AFTER_CLASS)
 @Sql(statements = {
+    "DELETE FROM notification_inbox",
     "DELETE FROM reservation_idempotency_keys",
     "DELETE FROM waitlists",
     "DELETE FROM reservations",
@@ -110,7 +114,12 @@ class RabbitVacancyNotificationIntegrationTest {
             operations.convertAndSend(
                 RabbitNotificationConfiguration.DEAD_LETTER_EXCHANGE,
                 RabbitNotificationConfiguration.DEAD_LETTER_ROUTING_KEY,
-                "1"
+                new VacancyNotificationMessage(
+                    VacancyNotificationMessage.CURRENT_VERSION,
+                    UUID.randomUUID(),
+                    1L,
+                    OffsetDateTime.now(ZoneOffset.UTC)
+                )
             );
             operations.waitForConfirmsOrDie(5_000);
             return null;

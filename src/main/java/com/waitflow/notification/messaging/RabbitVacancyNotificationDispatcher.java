@@ -16,12 +16,19 @@ public class RabbitVacancyNotificationDispatcher implements VacancyNotificationD
     }
 
     @Override
-    public void dispatch(long slotId) {
+    public void dispatch(VacancyNotificationMessage message) {
+        message.requireSupportedVersion();
         rabbitTemplate.invoke(operations -> {
             operations.convertAndSend(
                 RabbitNotificationConfiguration.VACANCY_EXCHANGE,
                 RabbitNotificationConfiguration.VACANCY_ROUTING_KEY,
-                Long.toString(slotId)
+                message,
+                amqpMessage -> {
+                    amqpMessage.getMessageProperties().setMessageId(
+                        message.eventId().toString()
+                    );
+                    return amqpMessage;
+                }
             );
             operations.waitForConfirmsOrDie(5_000);
             return null;

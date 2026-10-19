@@ -1,5 +1,6 @@
 package com.waitflow.notification.service;
 
+import com.waitflow.notification.messaging.VacancyNotificationMessage;
 import org.springframework.boot.autoconfigure.condition.ConditionalOnProperty;
 import org.springframework.stereotype.Component;
 
@@ -18,7 +19,8 @@ public class SynchronousVacancyNotificationDispatcher implements VacancyNotifica
     }
 
     @Override
-    public void dispatch(long slotId) {
-        notificationService.notifyWaitingUsers(slotId);
+    public void dispatch(VacancyNotificationMessage message) {
+        message.requireSupportedVersion();
+        notificationService.notifyWaitingUsers(message.eventId(), message.slotId());
     }
 }

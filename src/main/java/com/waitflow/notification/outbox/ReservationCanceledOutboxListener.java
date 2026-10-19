@@ -18,6 +18,10 @@ public class ReservationCanceledOutboxListener {
 
     @TransactionalEventListener(phase = TransactionPhase.BEFORE_COMMIT)
     public void handle(ReservationCanceledEvent event) {
-        outboxRepository.save(NotificationOutboxEvent.vacancy(event.slotId()));
+        outboxRepository.save(NotificationOutboxEvent.vacancy(
+            event.eventId(),
+            event.slotId(),
+            event.occurredAt()
+        ));
     }
 }

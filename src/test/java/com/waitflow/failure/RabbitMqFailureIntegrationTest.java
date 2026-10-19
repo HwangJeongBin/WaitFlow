@@ -41,6 +41,7 @@ import org.testcontainers.junit.jupiter.Testcontainers;
 )
 @DirtiesContext(classMode = DirtiesContext.ClassMode.AFTER_CLASS)
 @Sql(statements = {
+    "DELETE FROM notification_inbox",
     "DELETE FROM reservation_idempotency_keys",
     "DELETE FROM waitlists",
     "DELETE FROM reservations",
@@ -114,6 +115,8 @@ class RabbitMqFailureIntegrationTest {
         assertThat(outboxRepository.findAll()).singleElement().satisfies(event -> {
             assertThat(event.getStatus()).isEqualTo(NotificationOutboxStatus.PENDING);
             assertThat(event.getSlotId()).isEqualTo(1L);
+            assertThat(event.getEventId()).isNotNull();
+            assertThat(event.getOccurredAt()).isNotNull();
         });
     }
 }

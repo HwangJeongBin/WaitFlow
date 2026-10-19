@@ -1,5 +1,6 @@
 package com.waitflow.notification.service;
 
+import com.waitflow.notification.messaging.VacancyNotificationMessage;
 import com.waitflow.reservation.event.ReservationCanceledEvent;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
@@ -28,7 +29,7 @@ public class ReservationCanceledEventListener {
     @TransactionalEventListener(phase = TransactionPhase.AFTER_COMMIT)
     public void handle(ReservationCanceledEvent event) {
         try {
-            notificationDispatcher.dispatch(event.slotId());
+            notificationDispatcher.dispatch(VacancyNotificationMessage.from(event));
         } catch (RuntimeException exception) {
             log.error(
                 "Vacancy notification dispatch failed after reservation cancellation: slotId={}",

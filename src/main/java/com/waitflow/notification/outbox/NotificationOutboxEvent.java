@@ -12,6 +12,7 @@ import jakarta.persistence.Table;
 import java.time.Duration;
 import java.time.OffsetDateTime;
 import java.time.ZoneOffset;
+import java.util.UUID;
 
 @Entity
 @Table(name = "notification_outbox")
@@ -22,6 +23,9 @@ public class NotificationOutboxEvent {
     @Id
     @GeneratedValue(strategy = GenerationType.IDENTITY)
     private Long id;
+
+    @Column(name = "event_id", nullable = false, unique = true)
+    private UUID eventId;
 
     @Column(name = "event_type", nullable = false, length = 50)
     private String eventType;
@@ -42,6 +46,9 @@ public class NotificationOutboxEvent {
     @Column(name = "created_at", nullable = false, updatable = false)
     private OffsetDateTime createdAt;
 
+    @Column(name = "occurred_at", nullable = false, updatable = false)
+    private OffsetDateTime occurredAt;
+
     @Column(name = "published_at")
     private OffsetDateTime publishedAt;
 
@@ -51,14 +58,24 @@ public class NotificationOutboxEvent {
     protected NotificationOutboxEvent() {
     }
 
-    private NotificationOutboxEvent(long slotId) {
+    private NotificationOutboxEvent(
+        UUID eventId,
+        long slotId,
+        OffsetDateTime occurredAt
+    ) {
+        this.eventId = eventId;
         this.eventType = VACANCY_EVENT;
         this.slotId = slotId;
+        this.occurredAt = occurredAt;
         this.status = NotificationOutboxStatus.PENDING;
     }
 
-    public static NotificationOutboxEvent vacancy(long slotId) {
-        return new NotificationOutboxEvent(slotId);
+    public static NotificationOutboxEvent vacancy(
+        UUID eventId,
+        long slotId,
+        OffsetDateTime occurredAt
+    ) {
+        return new NotificationOutboxEvent(eventId, slotId, occurredAt);
     }
 
     @PrePersist
@@ -98,8 +115,16 @@ public class NotificationOutboxEvent {
         return id;
     }
 
+    public UUID getEventId() {
+        return eventId;
+    }
+
     public Long getSlotId() {
         return slotId;
+    }
+
+    public OffsetDateTime getOccurredAt() {
+        return occurredAt;
     }
 
     public NotificationOutboxStatus getStatus() {

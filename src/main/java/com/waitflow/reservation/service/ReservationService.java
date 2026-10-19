@@ -135,7 +135,7 @@ public class ReservationService {
         Slot slot = getSlot(reservation.getSlotId());
         reservation.cancel();
         slot.cancelReservation();
-        eventPublisher.publishEvent(new ReservationCanceledEvent(slot.getId()));
+        eventPublisher.publishEvent(ReservationCanceledEvent.create(slot.getId()));
     }
 
     private Slot getSlot(long slotId) {

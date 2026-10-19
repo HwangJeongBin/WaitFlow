@@ -295,6 +295,7 @@ Broker 복구 뒤 Poller가 Publisher Confirm을 받을 때까지 재시도하�
 - [RabbitMQ 비동기 빈자리 알림](docs/ASYNC_NOTIFICATION.md)
 - [DLQ 확인 및 안전한 재처리](docs/DLQ_OPERATIONS.md)
 - [Database Migration 운영 규칙](docs/DATABASE_MIGRATIONS.md)
+- [실제 알림 전달 파이프라인 설계](docs/NOTIFICATION_DELIVERY_DESIGN.md)
 - [Transactional Outbox](docs/TRANSACTIONAL_OUTBOX.md)
 - [Prometheus / Grafana 관측성](docs/OBSERVABILITY.md)
 - [조건 기반 Waitlist](docs/CONDITIONAL_WAITLIST.md)

@@ -4,6 +4,7 @@ import static org.assertj.core.api.Assertions.assertThat;
 
 import com.waitflow.notification.service.NotificationService;
 import com.waitflow.notification.service.VacancyNotificationDispatcher;
+import com.waitflow.notification.messaging.VacancyNotificationMessage;
 import com.waitflow.reservation.domain.ReservationStatus;
 import com.waitflow.reservation.dto.ReservationCreateRequest;
 import com.waitflow.reservation.dto.ReservationResponse;
@@ -15,6 +16,9 @@ import com.waitflow.waitlist.domain.WaitlistStatus;
 import com.waitflow.waitlist.repository.WaitlistRepository;
 import java.util.concurrent.atomic.AtomicBoolean;
 import java.util.concurrent.atomic.AtomicInteger;
+import java.time.OffsetDateTime;
+import java.time.ZoneOffset;
+import java.util.UUID;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
@@ -53,6 +57,7 @@ import org.testcontainers.junit.jupiter.Testcontainers;
 )
 @Import(NotificationOutboxIntegrationTest.DispatcherConfiguration.class)
 @Sql(statements = {
+    "DELETE FROM notification_inbox",
     "DELETE FROM notification_outbox",
     "DELETE FROM reservation_idempotency_keys",
     "DELETE FROM waitlists",
@@ -143,7 +148,7 @@ class NotificationOutboxIntegrationTest {
     @Test
     void doesNotStoreOutboxEventWhenPublishingTransactionRollsBack() {
         transactionTemplate.executeWithoutResult(status -> {
-            eventPublisher.publishEvent(new ReservationCanceledEvent(1L));
+            eventPublisher.publishEvent(ReservationCanceledEvent.create(1L));
             status.setRollbackOnly();
         });
 
@@ -155,7 +160,7 @@ class NotificationOutboxIntegrationTest {
         long firstExpiredId = savePublishedEvent();
         long secondExpiredId = savePublishedEvent();
         long recentPublishedId = savePublishedEvent();
-        long pendingId = outboxRepository.saveAndFlush(NotificationOutboxEvent.vacancy(1L))
+        long pendingId = outboxRepository.saveAndFlush(newOutboxEvent())
             .getId();
         jdbcTemplate.update(
             """
@@ -183,7 +188,7 @@ class NotificationOutboxIntegrationTest {
 
     @Test
     void exposesPendingBacklogMetrics() {
-        outboxRepository.saveAndFlush(NotificationOutboxEvent.vacancy(1L));
+        outboxRepository.saveAndFlush(newOutboxEvent());
 
         ResponseEntity<String> metrics = restTemplate.getForEntity(
             "/actuator/prometheus",
@@ -228,9 +233,17 @@ class NotificationOutboxIntegrationTest {
     }
 
     private long savePublishedEvent() {
-        NotificationOutboxEvent event = NotificationOutboxEvent.vacancy(1L);
+        NotificationOutboxEvent event = newOutboxEvent();
         event.markPublished();
         return outboxRepository.saveAndFlush(event).getId();
+    }
+
+    private NotificationOutboxEvent newOutboxEvent() {
+        return NotificationOutboxEvent.vacancy(
+            UUID.randomUUID(),
+            1L,
+            OffsetDateTime.now(ZoneOffset.UTC)
+        );
     }
 
     private long countExpiredPublished() {
@@ -269,12 +282,12 @@ class NotificationOutboxIntegrationTest {
         }
 
         @Override
-        public void dispatch(long slotId) {
+        public void dispatch(VacancyNotificationMessage message) {
             attempts.incrementAndGet();
             if (failing.get()) {
                 throw new IllegalStateException("simulated broker failure");
             }
-            notificationService.notifyWaitingUsers(slotId);
+            notificationService.notifyWaitingUsers(message.eventId(), message.slotId());
         }
 
         void fail() {

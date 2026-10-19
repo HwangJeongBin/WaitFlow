@@ -48,9 +48,9 @@ Prometheus Gauge로 노출한다. 기본 경보 규칙은 100건을 초과한 �
 ## 전달 의미
 
 Outbox는 at-least-once 전달이다. 발행 성공 직후 DB 커밋 전에 프로세스가 중단되면
-`PENDING` row가 남아 중복 발행될 수 있다. Consumer는 `WAITING` 상태의 대기자만
-`NOTIFIED`로 바꾸므로 같은 이벤트 재처리에도 최초 알림 시각과 Metric이 중복
-변경되지 않는다.
+`PENDING` row가 남아 중복 발행될 수 있다. Message의 UUID Event ID는 Consumer의
+`notification_inbox` primary key로 선점되므로 같은 이벤트의 순차·동시 재처리가
+Waitlist 상태와 Metric을 다시 변경하지 않는다.
 
 ## 설정
 

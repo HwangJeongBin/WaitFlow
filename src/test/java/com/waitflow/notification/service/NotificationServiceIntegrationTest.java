@@ -2,11 +2,19 @@ package com.waitflow.notification.service;
 
 import static org.assertj.core.api.Assertions.assertThat;
 
+import com.waitflow.notification.inbox.NotificationInboxRepository;
 import com.waitflow.waitlist.domain.Waitlist;
 import com.waitflow.waitlist.domain.WaitlistStatus;
 import com.waitflow.waitlist.repository.WaitlistRepository;
 import io.micrometer.core.instrument.MeterRegistry;
 import java.time.OffsetDateTime;
+import java.util.List;
+import java.util.UUID;
+import java.util.concurrent.CountDownLatch;
+import java.util.concurrent.ExecutorService;
+import java.util.concurrent.Executors;
+import java.util.concurrent.Future;
+import java.util.concurrent.TimeUnit;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.context.SpringBootTest;
@@ -20,6 +28,7 @@ import org.testcontainers.junit.jupiter.Testcontainers;
 @Testcontainers
 @SpringBootTest
 @Sql(statements = {
+    "DELETE FROM notification_inbox",
     "DELETE FROM reservation_idempotency_keys",
     "DELETE FROM waitlists",
     "DELETE FROM reservations"
@@ -45,13 +54,16 @@ class NotificationServiceIntegrationTest {
     @Autowired
     private MeterRegistry meterRegistry;
 
+    @Autowired
+    private NotificationInboxRepository inboxRepository;
+
     @Test
     void notifiesAtMostOneHundredOldestCandidatesAcrossBothWaitlistTypes() {
         insertUsers(120);
         insertConditionWaitlists(60);
         insertSlotWaitlists(60);
 
-        notificationService.notifyWaitingUsers(1L);
+        notificationService.notifyWaitingUsers(UUID.randomUUID(), 1L);
 
         assertThat(countByStatus(WaitlistStatus.NOTIFIED)).isEqualTo(100);
         assertThat(countByStatus(WaitlistStatus.WAITING)).isEqualTo(20);
@@ -72,21 +84,96 @@ class NotificationServiceIntegrationTest {
     @Test
     void ignoresDuplicateNotificationProcessingForAlreadyNotifiedWaitlist() {
         Waitlist waitlist = waitlistRepository.saveAndFlush(Waitlist.create(1L, 1L));
+        UUID eventId = UUID.randomUUID();
         double notificationsBefore = meterRegistry
             .counter("waitflow.notification.users")
             .count();
 
-        notificationService.notifyWaitingUsers(1L);
+        notificationService.notifyWaitingUsers(eventId, 1L);
         OffsetDateTime firstNotifiedAt = waitlistRepository.findById(waitlist.getId())
             .orElseThrow()
             .getNotifiedAt();
-        notificationService.notifyWaitingUsers(1L);
+        notificationService.notifyWaitingUsers(eventId, 1L);
 
         Waitlist processedTwice = waitlistRepository.findById(waitlist.getId()).orElseThrow();
         assertThat(processedTwice.getStatus()).isEqualTo(WaitlistStatus.NOTIFIED);
         assertThat(processedTwice.getNotifiedAt()).isEqualTo(firstNotifiedAt);
         assertThat(meterRegistry.counter("waitflow.notification.users").count())
             .isEqualTo(notificationsBefore + 1);
+        assertThat(inboxRepository.count()).isEqualTo(1);
+    }
+
+    @Test
+    void processesConcurrentDuplicateEventOnlyOnce() throws Exception {
+        Waitlist waitlist = waitlistRepository.saveAndFlush(Waitlist.create(1L, 1L));
+        UUID eventId = UUID.randomUUID();
+        double notificationsBefore = meterRegistry
+            .counter("waitflow.notification.users")
+            .count();
+
+        notifyConcurrently(eventId, eventId);
+
+        assertThat(waitlistRepository.findById(waitlist.getId()).orElseThrow().getStatus())
+            .isEqualTo(WaitlistStatus.NOTIFIED);
+        assertThat(inboxRepository.count()).isEqualTo(1);
+        assertThat(meterRegistry.counter("waitflow.notification.users").count())
+            .isEqualTo(notificationsBefore + 1);
+    }
+
+    @Test
+    void serializesDifferentEventsForTheSameSlot() throws Exception {
+        insertUsers(180);
+        insertSlotWaitlists(120);
+        double notificationsBefore = meterRegistry
+            .counter("waitflow.notification.users")
+            .count();
+
+        notifyConcurrently(UUID.randomUUID(), UUID.randomUUID());
+
+        assertThat(countByStatus(WaitlistStatus.NOTIFIED)).isEqualTo(120);
+        assertThat(countByStatus(WaitlistStatus.WAITING)).isZero();
+        assertThat(inboxRepository.count()).isEqualTo(2);
+        assertThat(meterRegistry.counter("waitflow.notification.users").count())
+            .isEqualTo(notificationsBefore + 120);
+    }
+
+    private void notifyConcurrently(UUID firstEventId, UUID secondEventId) throws Exception {
+        CountDownLatch ready = new CountDownLatch(2);
+        CountDownLatch start = new CountDownLatch(1);
+        ExecutorService executor = Executors.newFixedThreadPool(2);
+        try {
+            List<Future<?>> futures = List.of(
+                executor.submit(() -> notifyWhenReleased(firstEventId, ready, start)),
+                executor.submit(() -> notifyWhenReleased(secondEventId, ready, start))
+            );
+            assertThat(ready.await(5, TimeUnit.SECONDS)).isTrue();
+            start.countDown();
+            for (Future<?> future : futures) {
+                future.get(10, TimeUnit.SECONDS);
+            }
+        } finally {
+            executor.shutdownNow();
+        }
+    }
+
+    private void notifyWhenReleased(
+        UUID eventId,
+        CountDownLatch ready,
+        CountDownLatch start
+    ) {
+        ready.countDown();
+        try {
+            if (!start.await(5, TimeUnit.SECONDS)) {
+                throw new IllegalStateException("Timed out awaiting concurrent notification");
+            }
+        } catch (InterruptedException exception) {
+            Thread.currentThread().interrupt();
+            throw new IllegalStateException(
+                "Interrupted while awaiting concurrent notification",
+                exception
+            );
+        }
+        notificationService.notifyWaitingUsers(eventId, 1L);
     }
 
     private void insertUsers(int count) {

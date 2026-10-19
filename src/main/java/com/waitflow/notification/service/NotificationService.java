@@ -3,6 +3,8 @@ package com.waitflow.notification.service;
 import com.waitflow.common.metrics.WaitflowMetrics;
 import com.waitflow.common.exception.BusinessException;
 import com.waitflow.common.exception.ErrorCode;
+import com.waitflow.notification.inbox.NotificationInbox;
+import com.waitflow.notification.inbox.NotificationInboxRepository;
 import com.waitflow.slot.domain.Slot;
 import com.waitflow.slot.repository.SlotRepository;
 import com.waitflow.waitlist.domain.Waitlist;
@@ -10,6 +12,7 @@ import com.waitflow.waitlist.domain.WaitlistStatus;
 import com.waitflow.waitlist.repository.WaitlistRepository;
 import java.util.Comparator;
 import java.util.List;
+import java.util.UUID;
 import java.util.stream.Stream;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
@@ -34,19 +37,30 @@ public class NotificationService {
     private final WaitlistRepository waitlistRepository;
     private final WaitflowMetrics metrics;
     private final SlotRepository slotRepository;
+    private final NotificationInboxRepository inboxRepository;
+    private final NotificationSlotLock slotLock;
 
     public NotificationService(
         WaitlistRepository waitlistRepository,
         WaitflowMetrics metrics,
-        SlotRepository slotRepository
+        SlotRepository slotRepository,
+        NotificationInboxRepository inboxRepository,
+        NotificationSlotLock slotLock
     ) {
         this.waitlistRepository = waitlistRepository;
         this.metrics = metrics;
         this.slotRepository = slotRepository;
+        this.inboxRepository = inboxRepository;
+        this.slotLock = slotLock;
     }
 
     @Transactional(propagation = Propagation.REQUIRES_NEW)
-    public void notifyWaitingUsers(long slotId) {
+    public void notifyWaitingUsers(UUID eventId, long slotId) {
+        if (!claimEvent(eventId, slotId)) {
+            return;
+        }
+        slotLock.lock(slotId);
+
         Slot slot = slotRepository.findById(slotId)
             .orElseThrow(() -> new BusinessException(ErrorCode.SLOT_NOT_FOUND));
         List<Waitlist> slotCandidates = waitlistRepository.findSlotNotificationCandidates(
@@ -78,5 +92,21 @@ public class NotificationService {
             );
         }
         metrics.recordNotifiedUsers(waitingEntries.size());
+    }
+
+    private boolean claimEvent(UUID eventId, long slotId) {
+        if (inboxRepository.insertIfAbsent(eventId, slotId) == 1) {
+            return true;
+        }
+        NotificationInbox existing = inboxRepository.findById(eventId)
+            .orElseThrow(() -> new IllegalStateException(
+                "Notification inbox event was not created"
+            ));
+        if (!existing.getSlotId().equals(slotId)) {
+            throw new IllegalStateException(
+                "Vacancy event was reused for a different slot: " + eventId
+            );
+        }
+        return false;
     }
 }
