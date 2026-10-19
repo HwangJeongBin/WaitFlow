@@ -21,6 +21,10 @@ public class SynchronousVacancyNotificationDispatcher implements VacancyNotifica
     @Override
     public void dispatch(VacancyNotificationMessage message) {
         message.requireSupportedVersion();
-        notificationService.notifyWaitingUsers(message.eventId(), message.slotId());
+        notificationService.notifyWaitingUsers(
+            message.eventId(),
+            message.slotId(),
+            message.occurredAt()
+        );
     }
 }

@@ -18,6 +18,10 @@ public class RabbitVacancyNotificationConsumer {
     @RabbitListener(queues = RabbitNotificationConfiguration.VACANCY_QUEUE)
     public void consume(VacancyNotificationMessage message) {
         message.requireSupportedVersion();
-        notificationService.notifyWaitingUsers(message.eventId(), message.slotId());
+        notificationService.notifyWaitingUsers(
+            message.eventId(),
+            message.slotId(),
+            message.occurredAt()
+        );
     }
 }

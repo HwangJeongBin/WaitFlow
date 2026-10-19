@@ -1,8 +1,9 @@
 package com.waitflow.notification.service;
 
-import com.waitflow.common.metrics.WaitflowMetrics;
 import com.waitflow.common.exception.BusinessException;
 import com.waitflow.common.exception.ErrorCode;
+import com.waitflow.common.metrics.WaitflowMetrics;
+import com.waitflow.notification.delivery.NotificationDeliveryCreationService;
 import com.waitflow.notification.inbox.NotificationInbox;
 import com.waitflow.notification.inbox.NotificationInboxRepository;
 import com.waitflow.slot.domain.Slot;
@@ -10,6 +11,7 @@ import com.waitflow.slot.repository.SlotRepository;
 import com.waitflow.waitlist.domain.Waitlist;
 import com.waitflow.waitlist.domain.WaitlistStatus;
 import com.waitflow.waitlist.repository.WaitlistRepository;
+import java.time.OffsetDateTime;
 import java.util.Comparator;
 import java.util.List;
 import java.util.UUID;
@@ -39,23 +41,26 @@ public class NotificationService {
     private final SlotRepository slotRepository;
     private final NotificationInboxRepository inboxRepository;
     private final NotificationSlotLock slotLock;
+    private final NotificationDeliveryCreationService deliveryCreationService;
 
     public NotificationService(
         WaitlistRepository waitlistRepository,
         WaitflowMetrics metrics,
         SlotRepository slotRepository,
         NotificationInboxRepository inboxRepository,
-        NotificationSlotLock slotLock
+        NotificationSlotLock slotLock,
+        NotificationDeliveryCreationService deliveryCreationService
     ) {
         this.waitlistRepository = waitlistRepository;
         this.metrics = metrics;
         this.slotRepository = slotRepository;
         this.inboxRepository = inboxRepository;
         this.slotLock = slotLock;
+        this.deliveryCreationService = deliveryCreationService;
     }
 
     @Transactional(propagation = Propagation.REQUIRES_NEW)
-    public void notifyWaitingUsers(UUID eventId, long slotId) {
+    public void notifyWaitingUsers(UUID eventId, long slotId, OffsetDateTime occurredAt) {
         if (!claimEvent(eventId, slotId)) {
             return;
         }
@@ -91,6 +96,7 @@ public class NotificationService {
                 waitlist.getUserId()
             );
         }
+        deliveryCreationService.createPending(eventId, slotId, occurredAt, waitingEntries);
         metrics.recordNotifiedUsers(waitingEntries.size());
     }
 

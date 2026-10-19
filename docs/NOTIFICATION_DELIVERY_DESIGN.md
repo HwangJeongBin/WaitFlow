@@ -1,8 +1,8 @@
 # 실제 알림 전달 파이프라인 설계
 
-> 구현 상태 (2026-10-19): 1단계인 Event ID, JSON 메시지 계약,
-> Consumer Inbox 중복 방지, Slot 단위 직렬화까지 완료했다. 아래 Delivery Job과
-> Webhook Worker는 다음 구현 범위다.
+> 구현 상태 (2026-10-19): Event 계약과 Consumer Inbox에 이어 2단계 Delivery
+> Ledger까지 완료했다. 기능을 켜면 Waitlist `NOTIFIED` 전이와 Delivery `PENDING`
+> 생성이 원자적으로 저장된다. Lease Worker와 Webhook Provider는 다음 구현 범위다.
 
 ## 1. 목적
 
@@ -301,6 +301,7 @@ Inbox row는 Consumer의 영구 idempotency 근거이므로 Outbox cleanup과 �
 | `next_attempt_at` | TIMESTAMPTZ | NOT NULL | 다음 Claim 가능 시각 |
 | `claim_token` | UUID | PROCESSING에서만 값 존재 | 오래된 Worker 결과 차단 |
 | `lease_until` | TIMESTAMPTZ | PROCESSING에서만 값 존재 | Worker 장애 회수 시각 |
+| `occurred_at` | TIMESTAMPTZ | NOT NULL | Webhook에 전달할 Event 발생 시각 snapshot |
 | `created_at` | TIMESTAMPTZ | NOT NULL | 작업 생성 시각 |
 | `sent_at` | TIMESTAMPTZ | SENT에서만 값 존재 | 전달 성공 시각 |
 | `failed_at` | TIMESTAMPTZ | FAILED에서만 값 존재 | 최종 실패 시각 |
@@ -724,5 +725,5 @@ Worker 결과는 자신이 보유한 claimToken으로만 반영한다.
 - 외부 전달 의미: at-least-once
 - Provider 중복 방지 계약: `Idempotency-Key`
 
-첫 구현은 Commit 1 범위부터 시작한다. 이 단계만으로 현재 알려진 동시 중복 Consumer
-경계를 먼저 닫을 수 있고, 이후 Delivery 상태와 Webhook을 안전하게 올릴 기반이 된다.
+Commit 1과 Commit 2까지 구현되어 Consumer 중복 경계와 Delivery 원자 저장 경계가
+닫혔다. 다음 구현은 Commit 3의 Lease Worker와 Webhook Provider다.

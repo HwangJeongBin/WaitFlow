@@ -87,6 +87,11 @@ RabbitMQ로 발행·소비한다. Broker 장애 시 이벤트를 `PENDING`으로
 제한된 배치로 정리한다. 상세 구조와 전달 보장 경계는
 [`docs/ASYNC_NOTIFICATION.md`](docs/ASYNC_NOTIFICATION.md)에 기록한다.
 
+`WAITFLOW_NOTIFICATION_DELIVERY_ENABLED=true`를 추가하면 알림 대상으로 선정된
+Waitlist의 `NOTIFIED` 전이와 수신자별 `PENDING` Delivery 작업을 같은 PostgreSQL
+Transaction에 저장한다. 기본값은 `false`이며, 현재 단계에서는 Delivery Ledger까지만
+구현되어 실제 Webhook 전송은 수행하지 않는다.
+
 알림 대상 조회는 Slot 지정 대기와 조건 대기를 각각 최대 100건 조회한 뒤 생성 순서로
 병합해 가장 오래된 100건만 처리한다. 기존 `OR` 운영 Query는 100만 행에서 Seq Scan과
 Sort로 238.809ms가 걸렸지만, 분리 후 두 Index Scan의 합계는 0.329ms였다. 실제 Query와

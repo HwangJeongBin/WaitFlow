@@ -287,7 +287,11 @@ class NotificationOutboxIntegrationTest {
             if (failing.get()) {
                 throw new IllegalStateException("simulated broker failure");
             }
-            notificationService.notifyWaitingUsers(message.eventId(), message.slotId());
+            notificationService.notifyWaitingUsers(
+                message.eventId(),
+                message.slotId(),
+                message.occurredAt()
+            );
         }
 
         void fail() {

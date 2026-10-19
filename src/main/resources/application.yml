@@ -82,6 +82,8 @@ waitflow:
     hold-ttl: ${WAITFLOW_RESERVATION_HOLD_TTL:30s}
   notification:
     mq-enabled: ${WAITFLOW_NOTIFICATION_MQ_ENABLED:false}
+    delivery:
+      enabled: ${WAITFLOW_NOTIFICATION_DELIVERY_ENABLED:false}
     outbox:
       scheduling-enabled: ${WAITFLOW_NOTIFICATION_OUTBOX_SCHEDULING_ENABLED:true}
       batch-size: ${WAITFLOW_NOTIFICATION_OUTBOX_BATCH_SIZE:100}

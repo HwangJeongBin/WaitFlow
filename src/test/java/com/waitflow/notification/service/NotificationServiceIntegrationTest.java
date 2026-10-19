@@ -1,7 +1,11 @@
 package com.waitflow.notification.service;
 
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
+import com.waitflow.notification.delivery.NotificationDelivery;
+import com.waitflow.notification.delivery.NotificationDeliveryRepository;
+import com.waitflow.notification.delivery.NotificationDeliveryStatus;
 import com.waitflow.notification.inbox.NotificationInboxRepository;
 import com.waitflow.waitlist.domain.Waitlist;
 import com.waitflow.waitlist.domain.WaitlistStatus;
@@ -19,6 +23,7 @@ import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.boot.testcontainers.service.connection.ServiceConnection;
+import org.springframework.dao.DataIntegrityViolationException;
 import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.test.context.jdbc.Sql;
 import org.testcontainers.containers.PostgreSQLContainer;
@@ -26,8 +31,9 @@ import org.testcontainers.junit.jupiter.Container;
 import org.testcontainers.junit.jupiter.Testcontainers;
 
 @Testcontainers
-@SpringBootTest
+@SpringBootTest(properties = "waitflow.notification.delivery.enabled=true")
 @Sql(statements = {
+    "DELETE FROM notification_deliveries",
     "DELETE FROM notification_inbox",
     "DELETE FROM reservation_idempotency_keys",
     "DELETE FROM waitlists",
@@ -36,6 +42,9 @@ import org.testcontainers.junit.jupiter.Testcontainers;
 class NotificationServiceIntegrationTest {
 
     private static final long FIRST_USER_ID = 20_001L;
+    private static final OffsetDateTime OCCURRED_AT = OffsetDateTime.parse(
+        "2026-10-19T04:30:00Z"
+    );
 
     @Container
     @ServiceConnection
@@ -57,13 +66,16 @@ class NotificationServiceIntegrationTest {
     @Autowired
     private NotificationInboxRepository inboxRepository;
 
+    @Autowired
+    private NotificationDeliveryRepository deliveryRepository;
+
     @Test
     void notifiesAtMostOneHundredOldestCandidatesAcrossBothWaitlistTypes() {
         insertUsers(120);
         insertConditionWaitlists(60);
         insertSlotWaitlists(60);
 
-        notificationService.notifyWaitingUsers(UUID.randomUUID(), 1L);
+        notificationService.notifyWaitingUsers(UUID.randomUUID(), 1L, OCCURRED_AT);
 
         assertThat(countByStatus(WaitlistStatus.NOTIFIED)).isEqualTo(100);
         assertThat(countByStatus(WaitlistStatus.WAITING)).isEqualTo(20);
@@ -79,6 +91,8 @@ class NotificationServiceIntegrationTest {
             WHERE waitlist_type = 'SLOT'
               AND status = 'NOTIFIED'
             """, Integer.class)).isEqualTo(40);
+        assertThat(deliveryRepository.countByStatus(NotificationDeliveryStatus.PENDING))
+            .isEqualTo(100);
     }
 
     @Test
@@ -89,11 +103,11 @@ class NotificationServiceIntegrationTest {
             .counter("waitflow.notification.users")
             .count();
 
-        notificationService.notifyWaitingUsers(eventId, 1L);
+        notificationService.notifyWaitingUsers(eventId, 1L, OCCURRED_AT);
         OffsetDateTime firstNotifiedAt = waitlistRepository.findById(waitlist.getId())
             .orElseThrow()
             .getNotifiedAt();
-        notificationService.notifyWaitingUsers(eventId, 1L);
+        notificationService.notifyWaitingUsers(eventId, 1L, OCCURRED_AT);
 
         Waitlist processedTwice = waitlistRepository.findById(waitlist.getId()).orElseThrow();
         assertThat(processedTwice.getStatus()).isEqualTo(WaitlistStatus.NOTIFIED);
@@ -101,6 +115,7 @@ class NotificationServiceIntegrationTest {
         assertThat(meterRegistry.counter("waitflow.notification.users").count())
             .isEqualTo(notificationsBefore + 1);
         assertThat(inboxRepository.count()).isEqualTo(1);
+        assertThat(deliveryRepository.count()).isEqualTo(1);
     }
 
     @Test
@@ -116,6 +131,7 @@ class NotificationServiceIntegrationTest {
         assertThat(waitlistRepository.findById(waitlist.getId()).orElseThrow().getStatus())
             .isEqualTo(WaitlistStatus.NOTIFIED);
         assertThat(inboxRepository.count()).isEqualTo(1);
+        assertThat(deliveryRepository.count()).isEqualTo(1);
         assertThat(meterRegistry.counter("waitflow.notification.users").count())
             .isEqualTo(notificationsBefore + 1);
     }
@@ -133,8 +149,33 @@ class NotificationServiceIntegrationTest {
         assertThat(countByStatus(WaitlistStatus.NOTIFIED)).isEqualTo(120);
         assertThat(countByStatus(WaitlistStatus.WAITING)).isZero();
         assertThat(inboxRepository.count()).isEqualTo(2);
+        assertThat(deliveryRepository.count()).isEqualTo(120);
         assertThat(meterRegistry.counter("waitflow.notification.users").count())
             .isEqualTo(notificationsBefore + 120);
+    }
+
+    @Test
+    void rollsBackWaitlistAndInboxWhenDeliveryCreationFails() {
+        Waitlist waitlist = waitlistRepository.saveAndFlush(Waitlist.create(1L, 1L));
+        UUID eventId = UUID.randomUUID();
+        deliveryRepository.saveAndFlush(NotificationDelivery.pending(
+            eventId,
+            waitlist.getId(),
+            waitlist.getUserId(),
+            1L,
+            OCCURRED_AT
+        ));
+
+        assertThatThrownBy(() -> notificationService.notifyWaitingUsers(
+            eventId,
+            1L,
+            OCCURRED_AT
+        )).isInstanceOf(DataIntegrityViolationException.class);
+
+        assertThat(waitlistRepository.findById(waitlist.getId()).orElseThrow().getStatus())
+            .isEqualTo(WaitlistStatus.WAITING);
+        assertThat(inboxRepository.findById(eventId)).isEmpty();
+        assertThat(deliveryRepository.count()).isEqualTo(1);
     }
 
     private void notifyConcurrently(UUID firstEventId, UUID secondEventId) throws Exception {
@@ -173,7 +214,7 @@ class NotificationServiceIntegrationTest {
                 exception
             );
         }
-        notificationService.notifyWaitingUsers(eventId, 1L);
+        notificationService.notifyWaitingUsers(eventId, 1L, OCCURRED_AT);
     }
 
     private void insertUsers(int count) {
