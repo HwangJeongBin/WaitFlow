@@ -3,6 +3,8 @@ package com.waitflow.notification.delivery;
 import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
+import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.ArgumentMatchers.eq;
 
 import java.time.OffsetDateTime;
 import java.util.List;
@@ -21,11 +23,15 @@ class NotificationDeliveryJobTest {
         NotificationDeliveryRecoveryService.class
     );
     private final NotificationProvider provider = mock(NotificationProvider.class);
+    private final NotificationDeliveryMetrics metrics = mock(
+        NotificationDeliveryMetrics.class
+    );
     private final NotificationDeliveryJob job = new NotificationDeliveryJob(
         claimService,
         resultService,
         recoveryService,
-        provider
+        provider,
+        metrics
     );
 
     @Test
@@ -39,6 +45,11 @@ class NotificationDeliveryJobTest {
         verify(recoveryService).recoverExpired();
         verify(provider).send(delivery);
         verify(resultService).markSent(delivery);
+        verify(metrics).recordAttempt(
+            eq(NotificationDeliveryResult.SENT),
+            eq("none"),
+            any()
+        );
     }
 
     @Test
@@ -59,6 +70,11 @@ class NotificationDeliveryJobTest {
         job.processPending();
 
         verify(resultService).recordFailure(delivery, true, "server unavailable");
+        verify(metrics).recordAttempt(
+            eq(NotificationDeliveryResult.RETRY_SCHEDULED),
+            eq("http_5xx"),
+            any()
+        );
     }
 
     private ClaimedNotificationDelivery claimed() {

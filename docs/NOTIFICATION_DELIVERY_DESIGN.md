@@ -1,8 +1,7 @@
 # 실제 알림 전달 파이프라인 설계
 
-> 구현 상태 (2026-10-19): Event 계약, Consumer Inbox, Delivery Ledger에 이어
-> 3단계 Lease Worker와 Webhook Provider까지 완료했다. 다음 범위는 Delivery Metric,
-> Dashboard, Alert와 RabbitMQ를 포함한 전체 E2E다.
+> 구현 상태 (2026-10-19): Event 계약, Consumer Inbox, Delivery Ledger, Lease Worker,
+> Webhook Provider, 관측성과 전체 E2E까지 네 단계 구현을 완료했다.
 
 ## 1. 목적
 
@@ -728,5 +727,5 @@ Worker 결과는 자신이 보유한 claimToken으로만 반영한다.
 - 외부 전달 의미: at-least-once
 - Provider 중복 방지 계약: `Idempotency-Key`
 
-Commit 1부터 Commit 3까지 구현되어 Consumer 중복, Delivery 원자 저장, 외부 전달과
-Worker 장애 회수 경계가 닫혔다. 다음 구현은 Commit 4의 관측성과 전체 E2E다.
+Commit 1부터 Commit 4까지 구현되어 Consumer 중복, Delivery 원자 저장, 외부 전달,
+Worker 장애 회수, 적체·실패 관측과 전체 E2E 경계가 닫혔다.

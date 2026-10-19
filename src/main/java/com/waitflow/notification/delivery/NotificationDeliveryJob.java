@@ -1,5 +1,6 @@
 package com.waitflow.notification.delivery;
 
+import java.time.Duration;
 import java.util.List;
 import java.util.concurrent.Callable;
 import java.util.concurrent.ExecutionException;
@@ -29,17 +30,20 @@ public class NotificationDeliveryJob {
     private final NotificationDeliveryResultService resultService;
     private final NotificationDeliveryRecoveryService recoveryService;
     private final NotificationProvider notificationProvider;
+    private final NotificationDeliveryMetrics metrics;
 
     public NotificationDeliveryJob(
         NotificationDeliveryClaimService claimService,
         NotificationDeliveryResultService resultService,
         NotificationDeliveryRecoveryService recoveryService,
-        NotificationProvider notificationProvider
+        NotificationProvider notificationProvider,
+        NotificationDeliveryMetrics metrics
     ) {
         this.claimService = claimService;
         this.resultService = resultService;
         this.recoveryService = recoveryService;
         this.notificationProvider = notificationProvider;
+        this.metrics = metrics;
     }
 
     @Scheduled(fixedDelayString = "${waitflow.notification.delivery.poll-interval:1s}")
@@ -83,6 +87,7 @@ public class NotificationDeliveryJob {
     }
 
     private void deliver(ClaimedNotificationDelivery delivery) {
+        long startedAt = System.nanoTime();
         try {
             notificationProvider.send(delivery);
         } catch (NotificationProviderException exception) {
@@ -90,15 +95,27 @@ public class NotificationDeliveryJob {
                 delivery,
                 exception.isRetryable(),
                 exception.getMessage(),
-                exception.getReason()
+                exception.getReason(),
+                startedAt
             );
             return;
         } catch (RuntimeException exception) {
-            recordFailure(delivery, true, exception.getMessage(), "internal");
+            recordFailure(delivery, true, exception.getMessage(), "internal", startedAt);
             return;
         }
 
-        NotificationDeliveryResult result = resultService.markSent(delivery);
+        NotificationDeliveryResult result;
+        try {
+            result = resultService.markSent(delivery);
+        } catch (RuntimeException exception) {
+            metrics.recordAttempt(
+                NotificationDeliveryResult.STALE,
+                "internal",
+                elapsed(startedAt)
+            );
+            throw exception;
+        }
+        metrics.recordAttempt(result, "none", elapsed(startedAt));
         if (result == NotificationDeliveryResult.STALE) {
             log.warn(
                 "Ignored stale notification delivery success: deliveryId={}",
@@ -111,13 +128,21 @@ public class NotificationDeliveryJob {
         ClaimedNotificationDelivery delivery,
         boolean retryable,
         String error,
-        String reason
+        String reason,
+        long startedAt
     ) {
-        NotificationDeliveryResult result = resultService.recordFailure(
-            delivery,
-            retryable,
-            error
-        );
+        NotificationDeliveryResult result;
+        try {
+            result = resultService.recordFailure(delivery, retryable, error);
+        } catch (RuntimeException exception) {
+            metrics.recordAttempt(
+                NotificationDeliveryResult.STALE,
+                "internal",
+                elapsed(startedAt)
+            );
+            throw exception;
+        }
+        metrics.recordAttempt(result, reason, elapsed(startedAt));
         log.warn(
             "Notification delivery failed: deliveryId={}, attempt={}, reason={}, result={}",
             delivery.id(),
@@ -125,5 +150,9 @@ public class NotificationDeliveryJob {
             reason,
             result
         );
+    }
+
+    private Duration elapsed(long startedAt) {
+        return Duration.ofNanos(System.nanoTime() - startedAt);
     }
 }

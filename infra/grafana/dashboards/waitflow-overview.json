@@ -117,6 +117,52 @@
       ],
       "title": "Oldest pending Outbox age",
       "type": "timeseries"
+    },
+    {
+      "datasource": { "type": "prometheus", "uid": "prometheus" },
+      "fieldConfig": { "defaults": { "unit": "short", "min": 0 }, "overrides": [] },
+      "gridPos": { "h": 8, "w": 12, "x": 0, "y": 40 },
+      "id": 11,
+      "targets": [
+        { "expr": "waitflow_notification_delivery_pending{application=\"waitflow\"}", "legendFormat": "pending", "refId": "A" },
+        { "expr": "waitflow_notification_delivery_processing{application=\"waitflow\"}", "legendFormat": "processing", "refId": "B" },
+        { "expr": "waitflow_notification_delivery_expired{application=\"waitflow\"}", "legendFormat": "expired lease", "refId": "C" }
+      ],
+      "title": "Notification delivery jobs",
+      "type": "timeseries"
+    },
+    {
+      "datasource": { "type": "prometheus", "uid": "prometheus" },
+      "fieldConfig": { "defaults": { "unit": "s", "min": 0 }, "overrides": [] },
+      "gridPos": { "h": 8, "w": 12, "x": 12, "y": 40 },
+      "id": 12,
+      "targets": [
+        { "expr": "waitflow_notification_delivery_oldest_pending_age_seconds{application=\"waitflow\"}", "legendFormat": "oldest age", "refId": "A" }
+      ],
+      "title": "Oldest pending Delivery age",
+      "type": "timeseries"
+    },
+    {
+      "datasource": { "type": "prometheus", "uid": "prometheus" },
+      "fieldConfig": { "defaults": { "unit": "ops", "min": 0 }, "overrides": [] },
+      "gridPos": { "h": 8, "w": 12, "x": 0, "y": 48 },
+      "id": 13,
+      "targets": [
+        { "expr": "sum(increase(waitflow_notification_delivery_attempts_total{application=\"waitflow\"}[5m])) by (outcome, reason)", "legendFormat": "{{outcome}} / {{reason}}", "refId": "A" }
+      ],
+      "title": "Notification delivery attempts (5m)",
+      "type": "timeseries"
+    },
+    {
+      "datasource": { "type": "prometheus", "uid": "prometheus" },
+      "fieldConfig": { "defaults": { "unit": "s", "min": 0 }, "overrides": [] },
+      "gridPos": { "h": 8, "w": 12, "x": 12, "y": 48 },
+      "id": 14,
+      "targets": [
+        { "expr": "histogram_quantile(0.95, sum(rate(waitflow_notification_delivery_duration_seconds_bucket{application=\"waitflow\"}[5m])) by (le, outcome))", "legendFormat": "{{outcome}}", "refId": "A" }
+      ],
+      "title": "Notification delivery p95 latency",
+      "type": "timeseries"
     }
   ],
   "refresh": "5s",
@@ -128,6 +174,6 @@
   "timezone": "browser",
   "title": "WaitFlow Overview",
   "uid": "waitflow-overview",
-  "version": 1,
+  "version": 2,
   "weekStart": ""
 }

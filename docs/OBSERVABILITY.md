@@ -2,9 +2,9 @@
 
 ## 목적
 
-k6 Spike 실험 중 애플리케이션 처리량과 지연시간뿐 아니라 예약 결과, DB Connection,
-JVM 상태를 함께 관찰한다. Spring Boot Actuator와 Micrometer가 Prometheus 형식으로
-지표를 노출하고, Docker Compose의 Prometheus가 5초마다 수집한다.
+k6 Spike 실험 중 애플리케이션 처리량과 지연시간뿐 아니라 예약 결과, 알림 Delivery,
+DB Connection, JVM 상태를 함께 관찰한다. Spring Boot Actuator와 Micrometer가
+Prometheus 형식으로 지표를 노출하고, Docker Compose의 Prometheus가 5초마다 수집한다.
 
 ## 실행
 
@@ -68,6 +68,19 @@ MQ 모드에서는 Outbox 적체 상태를 Gauge로 노출한다.
 Gauge 조회 중 DB 장애가 발생하면 HTTP 요청 처리에는 영향을 주지 않고 해당 표본을
 `NaN`으로 노출한다. MQ 모드가 비활성화된 경우에는 두 지표를 등록하지 않는다.
 
+실제 Webhook Delivery가 활성화되면 다음 지표를 추가로 노출한다.
+
+- `waitflow_notification_delivery_attempts_total{outcome,reason}`: Provider 호출 결과
+- `waitflow_notification_delivery_duration_seconds_*{outcome}`: Provider 호출과 결과 반영 시간
+- `waitflow_notification_delivery_pending`: 현재 `PENDING` 작업 수
+- `waitflow_notification_delivery_processing`: 현재 `PROCESSING` 작업 수
+- `waitflow_notification_delivery_expired`: lease가 만료된 `PROCESSING` 작업 수
+- `waitflow_notification_delivery_oldest_pending_age_seconds`: 가장 오래된 적체 시간
+
+`outcome`은 `sent`, `retry`, `failed`, `stale`로 제한한다. `reason`도 `none`,
+`timeout`, `connection`, `http_4xx`, `http_5xx`, `http_other`, `internal`처럼 제한된
+값만 사용한다. Delivery 기능이 비활성화되면 이 지표들은 등록하지 않는다.
+
 Slot ID나 User ID처럼 값의 종류가 계속 증가하는 데이터는 Metric Tag에 넣지 않는다.
 이는 Prometheus 시계열 Cardinality가 무제한으로 증가하는 것을 막기 위한 정책이다.
 
@@ -81,6 +94,10 @@ Slot ID나 User ID처럼 값의 종류가 계속 증가하는 데이터는 Metri
 - Slot Cache get p95 latency (`hit`, `miss`, `fallback` 구분)
 - Outbox `PENDING` 이벤트 수
 - 가장 오래된 Outbox `PENDING` 이벤트의 경과 시간
+- Delivery `PENDING`·`PROCESSING`·만료 Lease 수
+- 가장 오래된 Delivery `PENDING` 작업의 경과 시간
+- 최근 5분 Delivery 결과와 실패 원인
+- Delivery Provider 호출 p95 지연시간
 - 활성/최대 DB Connection
 - JVM Heap 사용량
 
@@ -95,6 +112,10 @@ Prometheus는 `infra/prometheus/rules/waitflow-alerts.yml`을 자동으로 읽�
 | --- | --- | --- | --- |
 | `WaitflowOutboxPendingBacklog` | `PENDING > 100` | 10분 | 발행 처리량보다 유입량이 계속 많음 |
 | `WaitflowOutboxOldestPendingTooOld` | 가장 오래된 이벤트가 5분 초과 | 5분 | Broker 또는 Poller가 장시간 정체됨 |
+| `WaitflowNotificationDeliveryBacklog` | Delivery `PENDING > 100` | 10분 | Worker 처리량보다 유입량이 많음 |
+| `WaitflowNotificationDeliveryOldestPendingTooOld` | 가장 오래된 Delivery가 5분 초과 | 5분 | Worker 또는 Provider가 장시간 정체됨 |
+| `WaitflowNotificationDeliveryLeaseExpired` | 만료 Lease가 1개 이상 | 1분 | Worker 중단 또는 비정상 지연 발생 |
+| `WaitflowNotificationDeliveryFailed` | 최근 5분 `FAILED` 증가 | 5분 | 영구 실패 또는 최대 재시도 도달 |
 
 Prometheus는 경보를 `alertmanager:9093`으로 전달한다. Alertmanager는 같은
 `application`, `component`의 Critical 경보가 활성화되면 Warning 경보를 억제하고,
@@ -152,6 +173,7 @@ Invoke-RestMethod `
 
 ## 운영 범위
 
-MVP에서는 로컬 성능 실험과 Outbox 장애 감지에 필요한 수집·시각화·경보 전달까지
+MVP에서는 로컬 성능 실험과 Outbox·Webhook Delivery 장애 감지에 필요한
+수집·시각화·경보 전달까지
 제공한다. 외부 공개 환경에서는 Actuator 접근 제어, Grafana 기본 비밀번호 변경,
 Webhook Secret 순환, Receiver 가용성 및 Metric 장기 보관을 별도로 설계해야 한다.

@@ -44,6 +44,10 @@ spring:
   sql:
     init:
       mode: never
+  task:
+    scheduling:
+      pool:
+        size: ${WAITFLOW_SCHEDULING_POOL_SIZE:2}
 
 springdoc:
   swagger-ui:

@@ -46,7 +46,8 @@ transaction advisory lock으로 직렬화한다.
 
 실제 Webhook 전달은 별도 기능 플래그로 활성화한다. Worker는 claim token이 일치하는
 결과만 반영하고, 만료된 lease를 회수한다. 외부 효과는 at-least-once이며 동일 Delivery의
-재호출에는 같은 `Idempotency-Key`를 사용한다.
+재호출에는 같은 `Idempotency-Key`를 사용한다. Outbox Poller와 Delivery Worker가 서로를
+막지 않도록 Spring Scheduler pool 기본 크기는 2다.
 
 DLQ 재처리는 기본 비활성화된 `notificationdlq` Actuator Endpoint로 운영자가 소량씩
 실행한다. 원래 Queue 재발행이 Confirm된 뒤에만 DLQ 메시지를 ACK한다. 상세 확인 및
@@ -87,5 +88,6 @@ at-least-once다. Consumer Inbox가 같은 Event의 중복 전달 부작용을 �
 - `NotificationServiceIntegrationTest`: 중복 소비의 멱등성
 - `NotificationDeliveryWorkerIntegrationTest`: Claim/결과 Transaction과 만료 lease 회수
 - `WebhookNotificationProviderTest`: HTTP 계약과 2xx/4xx/5xx/timeout 분류
+- `RabbitVacancyNotificationIntegrationTest`: 취소부터 RabbitMQ와 실제 로컬 Webhook까지 E2E
 
 전체 장애 시나리오는 [`FAILURE_TESTS.md`](FAILURE_TESTS.md)에 기록한다.

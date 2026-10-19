@@ -20,3 +20,45 @@ groups:
         annotations:
           summary: WaitFlow notification Outbox delivery is stalled
           description: The oldest pending notification event is over 5 minutes old.
+
+  - name: waitflow-notification-delivery
+    rules:
+      - alert: WaitflowNotificationDeliveryBacklog
+        expr: waitflow_notification_delivery_pending{application="waitflow"} > 100
+        for: 10m
+        labels:
+          severity: warning
+          component: notification-delivery
+        annotations:
+          summary: WaitFlow notification delivery backlog is large
+          description: More than 100 webhook deliveries have remained pending for 10 minutes.
+
+      - alert: WaitflowNotificationDeliveryOldestPendingTooOld
+        expr: waitflow_notification_delivery_oldest_pending_age_seconds{application="waitflow"} > 300
+        for: 5m
+        labels:
+          severity: critical
+          component: notification-delivery
+        annotations:
+          summary: WaitFlow webhook delivery is stalled
+          description: The oldest pending webhook delivery is over 5 minutes old.
+
+      - alert: WaitflowNotificationDeliveryLeaseExpired
+        expr: waitflow_notification_delivery_expired{application="waitflow"} > 0
+        for: 1m
+        labels:
+          severity: warning
+          component: notification-delivery
+        annotations:
+          summary: WaitFlow notification worker lease expired
+          description: At least one processing delivery has an expired worker lease.
+
+      - alert: WaitflowNotificationDeliveryFailed
+        expr: increase(waitflow_notification_delivery_attempts_total{application="waitflow",outcome="failed"}[5m]) > 0
+        for: 5m
+        labels:
+          severity: warning
+          component: notification-delivery
+        annotations:
+          summary: WaitFlow webhook delivery reached FAILED
+          description: One or more webhook deliveries permanently failed in the last 5 minutes.

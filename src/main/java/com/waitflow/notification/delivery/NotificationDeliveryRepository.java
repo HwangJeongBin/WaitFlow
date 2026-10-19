@@ -2,6 +2,7 @@ package com.waitflow.notification.delivery;
 
 import java.time.OffsetDateTime;
 import java.util.List;
+import java.util.Optional;
 import java.util.UUID;
 import org.springframework.data.jpa.repository.JpaRepository;
 import org.springframework.data.jpa.repository.Modifying;
@@ -12,6 +13,25 @@ public interface NotificationDeliveryRepository
     extends JpaRepository<NotificationDelivery, Long> {
 
     long countByStatus(NotificationDeliveryStatus status);
+
+    List<NotificationDelivery> findByWaitlistIdOrderByCreatedAtDesc(long waitlistId);
+
+    @Query("""
+        SELECT MIN(delivery.createdAt)
+        FROM NotificationDelivery delivery
+        WHERE delivery.status = :status
+        """)
+    Optional<OffsetDateTime> findOldestCreatedAtByStatus(
+        @Param("status") NotificationDeliveryStatus status
+    );
+
+    @Query(value = """
+        SELECT count(*)
+        FROM notification_deliveries
+        WHERE status = 'PROCESSING'
+          AND lease_until <= CURRENT_TIMESTAMP
+        """, nativeQuery = true)
+    long countExpiredProcessing();
 
     @Query(value = """
         SELECT *
