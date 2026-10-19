@@ -70,6 +70,36 @@ class NotificationDeliveryTest {
         )).isInstanceOf(IllegalStateException.class);
     }
 
+    @Test
+    void recoversAnExpiredLeaseForRetry() {
+        NotificationDelivery delivery = delivery();
+        delivery.claim(UUID.randomUUID(), OCCURRED_AT.minusSeconds(1));
+
+        NotificationDeliveryStatus recovered = delivery.recoverExpired(OCCURRED_AT, 5);
+
+        assertThat(recovered).isEqualTo(NotificationDeliveryStatus.PENDING);
+        assertThat(delivery.getNextAttemptAt()).isEqualTo(OCCURRED_AT);
+        assertThat(delivery.getClaimToken()).isNull();
+        assertThat(delivery.getLastError()).contains("lease expired");
+    }
+
+    @Test
+    void failsAnExpiredLeaseAtTheMaximumAttempt() {
+        NotificationDelivery delivery = delivery();
+        for (int attempt = 1; attempt <= 5; attempt++) {
+            UUID token = UUID.randomUUID();
+            delivery.claim(token, OCCURRED_AT.minusSeconds(1));
+            if (attempt < 5) {
+                delivery.scheduleRetry(token, OCCURRED_AT, "retry");
+            }
+        }
+
+        NotificationDeliveryStatus recovered = delivery.recoverExpired(OCCURRED_AT, 5);
+
+        assertThat(recovered).isEqualTo(NotificationDeliveryStatus.FAILED);
+        assertThat(delivery.getFailedAt()).isEqualTo(OCCURRED_AT);
+    }
+
     private NotificationDelivery delivery() {
         return NotificationDelivery.pending(
             UUID.randomUUID(),

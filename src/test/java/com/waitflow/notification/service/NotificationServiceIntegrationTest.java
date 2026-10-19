@@ -31,7 +31,10 @@ import org.testcontainers.junit.jupiter.Container;
 import org.testcontainers.junit.jupiter.Testcontainers;
 
 @Testcontainers
-@SpringBootTest(properties = "waitflow.notification.delivery.enabled=true")
+@SpringBootTest(properties = {
+    "waitflow.notification.delivery.enabled=true",
+    "waitflow.notification.delivery.scheduling-enabled=false"
+})
 @Sql(statements = {
     "DELETE FROM notification_deliveries",
     "DELETE FROM notification_inbox",

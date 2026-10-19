@@ -167,6 +167,26 @@ public class NotificationDelivery {
         clearClaim();
     }
 
+    public NotificationDeliveryStatus recoverExpired(
+        OffsetDateTime now,
+        int maxAttempts
+    ) {
+        requireStatus(NotificationDeliveryStatus.PROCESSING);
+        if (now == null || leaseUntil == null || leaseUntil.isAfter(now)) {
+            throw new IllegalStateException("Notification delivery lease has not expired");
+        }
+        lastError = "Notification delivery lease expired";
+        if (attempts >= maxAttempts) {
+            status = NotificationDeliveryStatus.FAILED;
+            failedAt = now;
+        } else {
+            status = NotificationDeliveryStatus.PENDING;
+            nextAttemptAt = now;
+        }
+        clearClaim();
+        return status;
+    }
+
     private void requireStatus(NotificationDeliveryStatus expected) {
         if (status != expected) {
             throw new IllegalStateException(

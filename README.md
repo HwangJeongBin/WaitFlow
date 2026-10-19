@@ -89,8 +89,9 @@ RabbitMQ로 발행·소비한다. Broker 장애 시 이벤트를 `PENDING`으로
 
 `WAITFLOW_NOTIFICATION_DELIVERY_ENABLED=true`를 추가하면 알림 대상으로 선정된
 Waitlist의 `NOTIFIED` 전이와 수신자별 `PENDING` Delivery 작업을 같은 PostgreSQL
-Transaction에 저장한다. 기본값은 `false`이며, 현재 단계에서는 Delivery Ledger까지만
-구현되어 실제 Webhook 전송은 수행하지 않는다.
+Transaction에 저장한다. Lease Worker가 DB Transaction 밖에서 Webhook을 호출하고,
+2xx는 `SENT`, 일시 오류는 지수 Backoff 재시도, 영구 오류나 최대 시도 도달은 `FAILED`로
+기록한다. 기본값은 `false`다.
 
 알림 대상 조회는 Slot 지정 대기와 조건 대기를 각각 최대 100건 조회한 뒤 생성 순서로
 병합해 가장 오래된 100건만 처리한다. 기존 `OR` 운영 Query는 100만 행에서 Seq Scan과
@@ -111,6 +112,14 @@ RabbitMQ 비동기 알림까지 활성화하려면 다음과 같이 실행한다
 ```shell
 docker compose up -d postgres redis rabbitmq
 WAITFLOW_NOTIFICATION_MQ_ENABLED=true ./mvnw spring-boot:run
+```
+
+실제 Webhook 전달까지 활성화하려면 수신 URL을 함께 설정한다.
+
+```shell
+WAITFLOW_NOTIFICATION_DELIVERY_ENABLED=true \
+WAITFLOW_NOTIFICATION_WEBHOOK_URL=https://receiver.example/waitflow \
+./mvnw spring-boot:run
 ```
 
 Windows PowerShell에서는 `./mvnw.cmd spring-boot:run`을 사용한다.

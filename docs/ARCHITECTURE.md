@@ -71,6 +71,9 @@ Reservation CANCELED + Slot count 감소 + Outbox PENDING
                                       v
                               WAITING -> NOTIFIED
                                       + Delivery PENDING
+                                              |
+                                              v
+                                    Lease Worker -> Webhook
 ```
 
 Outbox 전달 의미는 at-least-once다. 발행 성공과 `PUBLISHED` 커밋 사이의 장애는 중복
@@ -81,8 +84,10 @@ transaction advisory lock으로 직렬화한다.
 `WAITFLOW_NOTIFICATION_DELIVERY_ENABLED=true`이면 선정된 Waitlist를 `NOTIFIED`로
 변경하는 Transaction 안에서 수신자별 Delivery Ledger도 `PENDING`으로 생성한다.
 Event·Waitlist·Channel 조합의 unique constraint가 중복 작업을 방어하며, Claim token과
-lease를 포함한 상태 constraint가 이후 Worker의 안전한 실행 기반이 된다. 외부 Webhook
-호출 Worker는 다음 구현 단계다.
+lease를 포함한 Worker가 `PENDING` 작업을 짧은 Transaction에서 선점한다. HTTP 호출은
+Transaction 밖에서 실행하고, 결과는 token이 일치할 때만 `SENT`, 재시도 또는 `FAILED`로
+반영한다. 만료 lease는 회수하며 Webhook에는 Delivery ID 기반 `Idempotency-Key`를
+전달한다.
 
 ## 데이터와 인프라의 권한
 

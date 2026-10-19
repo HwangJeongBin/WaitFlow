@@ -1,8 +1,8 @@
 # 실제 알림 전달 파이프라인 설계
 
-> 구현 상태 (2026-10-19): Event 계약과 Consumer Inbox에 이어 2단계 Delivery
-> Ledger까지 완료했다. 기능을 켜면 Waitlist `NOTIFIED` 전이와 Delivery `PENDING`
-> 생성이 원자적으로 저장된다. Lease Worker와 Webhook Provider는 다음 구현 범위다.
+> 구현 상태 (2026-10-19): Event 계약, Consumer Inbox, Delivery Ledger에 이어
+> 3단계 Lease Worker와 Webhook Provider까지 완료했다. 다음 범위는 Delivery Metric,
+> Dashboard, Alert와 RabbitMQ를 포함한 전체 E2E다.
 
 ## 1. 목적
 
@@ -191,6 +191,8 @@ Worker는 다음 세 단계로 나눈다.
 ```
 
 Provider 지연 동안 row lock이나 DB Connection을 유지하지 않는다.
+Claim한 배치는 Java 21 virtual thread로 병렬 호출해 앞선 느린 요청 때문에 뒤쪽 작업의
+lease가 호출 시작 전에 만료되지 않도록 한다.
 
 ### 4.7 Claim Token과 Lease를 사용한다
 
@@ -412,6 +414,7 @@ token은 환경변수로 받으며 로그에 출력하지 않는다.
 
 ```text
 WAITFLOW_NOTIFICATION_DELIVERY_ENABLED=false
+WAITFLOW_NOTIFICATION_DELIVERY_SCHEDULING_ENABLED=true
 WAITFLOW_NOTIFICATION_WEBHOOK_URL=
 WAITFLOW_NOTIFICATION_WEBHOOK_TOKEN=
 ```
@@ -725,5 +728,5 @@ Worker 결과는 자신이 보유한 claimToken으로만 반영한다.
 - 외부 전달 의미: at-least-once
 - Provider 중복 방지 계약: `Idempotency-Key`
 
-Commit 1과 Commit 2까지 구현되어 Consumer 중복 경계와 Delivery 원자 저장 경계가
-닫혔다. 다음 구현은 Commit 3의 Lease Worker와 Webhook Provider다.
+Commit 1부터 Commit 3까지 구현되어 Consumer 중복, Delivery 원자 저장, 외부 전달과
+Worker 장애 회수 경계가 닫혔다. 다음 구현은 Commit 4의 관측성과 전체 E2E다.
