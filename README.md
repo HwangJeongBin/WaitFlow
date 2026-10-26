@@ -50,7 +50,7 @@ GET /api/v1/users/{userId}/waitlists
 | Redis Cache·예약 시도권 | 완료 | 무효화, fallback, TTL/확정 경쟁 검증 |
 | 비동기 알림 신뢰성 | 완료 | RabbitMQ retry/DLQ + Transactional Outbox + 중복 멱등성 |
 | 부하·장애·관측성 | 완료 | k6 반복 결과, 인프라 중단 테스트, Prometheus/Grafana |
-| 사용자 데모 Frontend | 기반 완료 | 사용자 전환, 슬롯 조회, 예약·대기 등록 및 취소 |
+| 사용자 예약 Frontend | 완료 | 서비스·달력·시간 선택, 예약 확인, 빈자리 알림, 예정/지난 내역 관리 |
 | 공개 운영 배포 | 범위 밖 | 인증, Secret 순환, 장기 Metric 보관 정책 필요 |
 
 핵심 Before/After 수치와 장애 검증 결과는
@@ -134,6 +134,12 @@ Windows PowerShell에서는 `./mvnw.cmd spring-boot:run`을 사용한다.
 
 Frontend는 별도 터미널에서 실행한다. Vite 개발 서버가 `/api` 요청을 Spring Boot로
 전달하므로 로컬 CORS 설정은 필요하지 않다.
+
+Frontend는 사용자가 서비스, 달력 날짜, 시간을 순서대로 선택하는 예약 흐름을 제공한다.
+예약 가능한 시간은 즉시 예약하고, 만석인 시간이나 아직 일정이 없는 날짜에는 빈자리
+알림을 신청할 수 있다. `내 예약`에서는 예정 예약, 활성 빈자리 알림, 지난 예약과 취소
+내역을 구분해 확인하고 각각의 활성 신청을 취소할 수 있다. 새 환경에는 Flyway가 실행
+시점 기준 앞으로 7일간의 체험 일정을 생성한다.
 
 ```shell
 cd frontend

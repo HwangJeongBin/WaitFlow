@@ -4,6 +4,7 @@ import static org.assertj.core.api.Assertions.assertThat;
 
 import com.waitflow.common.response.ErrorResponse;
 import com.waitflow.slot.dto.SlotResponse;
+import java.util.Comparator;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.context.SpringBootTest;
@@ -36,9 +37,12 @@ class SlotControllerIntegrationTest {
 
         assertThat(response.getStatusCode()).isEqualTo(HttpStatus.OK);
         assertThat(response.getBody()).isNotNull();
+        assertThat(response.getBody()).hasSizeGreaterThan(3);
+        assertThat(response.getBody())
+            .isSortedAccordingTo(Comparator.comparing(SlotResponse::startAt));
         assertThat(response.getBody())
             .extracting(SlotResponse::slotId)
-            .containsExactly(1L, 2L, 3L);
+            .startsWith(1L, 2L, 3L);
     }
 
     @Test

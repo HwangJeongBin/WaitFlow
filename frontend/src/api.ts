@@ -66,6 +66,15 @@ export const api = {
       method: 'POST',
       body: JSON.stringify({ userId }),
     }),
+  joinConditionalWaitlist: (
+    userId: number,
+    serviceName: string,
+    availableFrom: string,
+    availableUntil: string,
+  ) => request('/api/v1/waitlists/conditions', {
+    method: 'POST',
+    body: JSON.stringify({ userId, serviceName, availableFrom, availableUntil }),
+  }),
   cancelWaitlist: (waitlistId: number) =>
     request<void>(`/api/v1/waitlists/${waitlistId}`, { method: 'DELETE' }),
 }
