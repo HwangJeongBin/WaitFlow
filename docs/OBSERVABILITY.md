@@ -171,6 +171,24 @@ Invoke-RestMethod `
 테스트 후 Alertmanager UI에서 해당 경보를 Silence하거나 API에서 종료 시각을 포함한
 동일 경보를 다시 전송한다.
 
+## 로컬 실행 검증 결과
+
+2026-10-26 Docker Desktop 환경에서 애플리케이션과 관측성 Stack을 함께 실행해 다음을
+확인했다.
+
+- 전체 Maven 회귀 테스트 97개 통과, 실패·오류·건너뜀 0개
+- Prometheus의 `waitflow` scrape target `UP`
+- Prometheus rule group 2개와 alert rule 6개 로딩, 모든 rule health `ok`
+- Prometheus에서 Alertmanager 1개를 active 상태로 인식
+- Grafana Prometheus datasource와 `WaitFlow Overview` Dashboard provisioning
+- Delivery `PENDING`, `PROCESSING`, 만료 Lease, 가장 오래된 `PENDING` 경과 시간 Gauge 노출
+- 연결할 수 없는 로컬 Webhook 시나리오에서 재시도 4회와 최종 실패 1회 기록
+- 같은 시나리오의 Provider 시도 Counter 합계 5와 호출 지연 Histogram 수집
+- Database Delivery가 `attempts=5`, `FAILED`, `Webhook connection failed`로 종료
+
+이 검증의 Webhook 실패는 재시도와 최대 시도 도달을 확인하기 위해 의도적으로 만든
+로컬 장애다. 운영 Provider의 가용성이나 외부 전송 SLO를 의미하지 않는다.
+
 ## 운영 범위
 
 MVP에서는 로컬 성능 실험과 Outbox·Webhook Delivery 장애 감지에 필요한
