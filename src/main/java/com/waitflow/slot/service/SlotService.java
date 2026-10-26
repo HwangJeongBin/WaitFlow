@@ -5,6 +5,7 @@ import com.waitflow.common.exception.ErrorCode;
 import com.waitflow.slot.domain.Slot;
 import com.waitflow.slot.dto.SlotResponse;
 import com.waitflow.slot.repository.SlotRepository;
+import java.util.List;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
@@ -22,6 +23,13 @@ public class SlotService {
 
     public SlotResponse getSlot(long slotId) {
         return slotCache.get(slotId).orElseGet(() -> loadSlot(slotId));
+    }
+
+    public List<SlotResponse> getSlots() {
+        return slotRepository.findAllByOrderByStartAtAsc()
+            .stream()
+            .map(SlotResponse::from)
+            .toList();
     }
 
     private SlotResponse loadSlot(long slotId) {

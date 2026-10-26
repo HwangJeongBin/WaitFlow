@@ -2,6 +2,7 @@ package com.waitflow.slot.repository;
 
 import com.waitflow.slot.domain.Slot;
 import jakarta.persistence.LockModeType;
+import java.util.List;
 import java.util.Optional;
 import java.time.OffsetDateTime;
 import org.springframework.data.jpa.repository.JpaRepository;
@@ -11,6 +12,8 @@ import org.springframework.data.jpa.repository.Query;
 import org.springframework.data.repository.query.Param;
 
 public interface SlotRepository extends JpaRepository<Slot, Long> {
+
+    List<Slot> findAllByOrderByStartAtAsc();
 
     @Lock(LockModeType.PESSIMISTIC_WRITE)
     @Query("select slot from Slot slot where slot.id = :slotId")

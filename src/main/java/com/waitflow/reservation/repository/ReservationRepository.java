@@ -3,9 +3,12 @@ package com.waitflow.reservation.repository;
 import com.waitflow.reservation.domain.Reservation;
 import com.waitflow.reservation.domain.ReservationStatus;
 import org.springframework.data.jpa.repository.JpaRepository;
+import java.util.List;
 import java.util.Optional;
 
 public interface ReservationRepository extends JpaRepository<Reservation, Long> {
+
+    List<Reservation> findAllByUserIdOrderByCreatedAtDesc(Long userId);
 
     boolean existsByUserIdAndSlotIdAndStatus(
         Long userId,

@@ -12,18 +12,22 @@
 - Redis 7
 - RabbitMQ 4
 - Prometheus / Alertmanager / Grafana
+- React 19 / TypeScript / Vite
 - JUnit 5 / Testcontainers
 - Swagger UI
 
 현재 구현된 API:
 
 ```http
+GET /api/v1/users
+GET /api/v1/slots
 GET /api/v1/slots/{slotId}
 POST /api/v1/slots/{slotId}/reservations
 POST /api/v1/slots/{slotId}/holds
 POST /api/v1/holds/{holdId}/confirm
 DELETE /api/v1/holds/{holdId}
 DELETE /api/v1/reservations/{reservationId}
+GET /api/v1/users/{userId}/reservations
 POST /api/v1/slots/{slotId}/waitlists
 POST /api/v1/waitlists/conditions
 DELETE /api/v1/waitlists/{waitlistId}
@@ -46,6 +50,7 @@ GET /api/v1/users/{userId}/waitlists
 | Redis Cache·예약 시도권 | 완료 | 무효화, fallback, TTL/확정 경쟁 검증 |
 | 비동기 알림 신뢰성 | 완료 | RabbitMQ retry/DLQ + Transactional Outbox + 중복 멱등성 |
 | 부하·장애·관측성 | 완료 | k6 반복 결과, 인프라 중단 테스트, Prometheus/Grafana |
+| 사용자 데모 Frontend | 기반 완료 | 사용자 전환, 슬롯 조회, 예약·대기 등록 및 취소 |
 | 공개 운영 배포 | 범위 밖 | 인증, Secret 순환, 장기 Metric 보관 정책 필요 |
 
 핵심 Before/After 수치와 장애 검증 결과는
@@ -127,7 +132,17 @@ Windows PowerShell에서는 `./mvnw.cmd spring-boot:run`을 사용한다.
 전환 규칙과 새 Migration 작성 방법은
 [`docs/DATABASE_MIGRATIONS.md`](docs/DATABASE_MIGRATIONS.md)에 기록한다.
 
+Frontend는 별도 터미널에서 실행한다. Vite 개발 서버가 `/api` 요청을 Spring Boot로
+전달하므로 로컬 CORS 설정은 필요하지 않다.
+
+```shell
+cd frontend
+npm install
+npm run dev
+```
+
 - API: `http://localhost:8080`
+- Frontend: `http://localhost:5173`
 - Swagger UI: `http://localhost:8080/swagger-ui.html`
 - PostgreSQL: `localhost:5432/waitflow`
 - Redis: `localhost:6379`

@@ -1,0 +1,49 @@
+export type User = {
+  userId: number
+  name: string
+}
+
+export type Slot = {
+  slotId: number
+  serviceName: string
+  startAt: string
+  endAt: string
+  capacity: number
+  remainingCapacity: number
+  available: boolean
+}
+
+export type ReservationStatus = 'RESERVED' | 'CANCELED'
+
+export type Reservation = {
+  reservationId: number
+  slotId: number
+  userId: number
+  status: ReservationStatus
+  createdAt: string
+  canceledAt: string | null
+  serviceName: string
+  startAt: string
+  endAt: string
+}
+
+export type WaitlistStatus = 'WAITING' | 'NOTIFIED' | 'RESERVED' | 'CANCELED'
+
+export type Waitlist = {
+  waitlistId: number
+  userId: number
+  type: 'SLOT' | 'CONDITION'
+  slotId: number | null
+  serviceName: string | null
+  availableFrom: string | null
+  availableUntil: string | null
+  matchedSlotId: number | null
+  status: WaitlistStatus
+  createdAt: string
+  notifiedAt: string | null
+}
+
+export type ApiErrorBody = {
+  code: string
+  message: string
+}

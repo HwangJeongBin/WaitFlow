@@ -1,0 +1,71 @@
+import type {
+  ApiErrorBody,
+  Reservation,
+  Slot,
+  User,
+  Waitlist,
+} from './types'
+
+export class ApiError extends Error {
+  readonly status: number
+  readonly code: string
+
+  constructor(status: number, body: ApiErrorBody) {
+    super(body.message)
+    this.name = 'ApiError'
+    this.status = status
+    this.code = body.code
+  }
+}
+
+async function request<T>(path: string, init?: RequestInit): Promise<T> {
+  const response = await fetch(path, {
+    ...init,
+    headers: {
+      ...(init?.body ? { 'Content-Type': 'application/json' } : {}),
+      ...init?.headers,
+    },
+  })
+
+  if (!response.ok) {
+    let error: ApiErrorBody = {
+      code: 'NETWORK_ERROR',
+      message: '요청을 처리하지 못했습니다. 잠시 후 다시 시도해 주세요.',
+    }
+    try {
+      error = (await response.json()) as ApiErrorBody
+    } catch {
+      // Keep the user-facing fallback when the server has no JSON error body.
+    }
+    throw new ApiError(response.status, error)
+  }
+
+  if (response.status === 204) {
+    return undefined as T
+  }
+  return (await response.json()) as T
+}
+
+export const api = {
+  getUsers: () => request<User[]>('/api/v1/users'),
+  getSlots: () => request<Slot[]>('/api/v1/slots'),
+  getReservations: (userId: number) =>
+    request<Reservation[]>(`/api/v1/users/${userId}/reservations`),
+  getWaitlists: (userId: number) =>
+    request<Waitlist[]>(`/api/v1/users/${userId}/waitlists`),
+  createReservation: (slotId: number, userId: number, waitlistId?: number) =>
+    request(`/api/v1/slots/${slotId}/reservations`, {
+      method: 'POST',
+      headers: { 'Idempotency-Key': crypto.randomUUID() },
+      body: JSON.stringify({ userId, waitlistId }),
+    }),
+  cancelReservation: (reservationId: number) =>
+    request<void>(`/api/v1/reservations/${reservationId}`, { method: 'DELETE' }),
+  joinWaitlist: (slotId: number, userId: number) =>
+    request(`/api/v1/slots/${slotId}/waitlists`, {
+      method: 'POST',
+      body: JSON.stringify({ userId }),
+    }),
+  cancelWaitlist: (waitlistId: number) =>
+    request<void>(`/api/v1/waitlists/${waitlistId}`, { method: 'DELETE' }),
+}

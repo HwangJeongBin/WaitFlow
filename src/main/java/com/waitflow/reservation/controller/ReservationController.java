@@ -2,11 +2,14 @@ package com.waitflow.reservation.controller;
 
 import com.waitflow.reservation.dto.ReservationCreateRequest;
 import com.waitflow.reservation.dto.ReservationResponse;
+import com.waitflow.reservation.dto.UserReservationResponse;
 import com.waitflow.reservation.service.ReservationService;
 import jakarta.validation.Valid;
+import java.util.List;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.annotation.DeleteMapping;
+import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PathVariable;
 import org.springframework.web.bind.annotation.PostMapping;
 import org.springframework.web.bind.annotation.RequestBody;
@@ -42,6 +45,13 @@ public class ReservationController {
     public ResponseEntity<Void> cancel(@PathVariable long reservationId) {
         reservationService.cancel(reservationId);
         return ResponseEntity.noContent().build();
+    }
+
+    @GetMapping("/users/{userId}/reservations")
+    public ResponseEntity<List<UserReservationResponse>> getUserReservations(
+        @PathVariable long userId
+    ) {
+        return ResponseEntity.ok(reservationService.getUserReservations(userId));
     }
 }
 

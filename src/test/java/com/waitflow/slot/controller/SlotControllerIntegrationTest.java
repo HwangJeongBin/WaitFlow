@@ -28,6 +28,20 @@ class SlotControllerIntegrationTest {
     private TestRestTemplate restTemplate;
 
     @Test
+    void getsSlotsOrderedByStartTime() {
+        ResponseEntity<SlotResponse[]> response = restTemplate.getForEntity(
+            "/api/v1/slots",
+            SlotResponse[].class
+        );
+
+        assertThat(response.getStatusCode()).isEqualTo(HttpStatus.OK);
+        assertThat(response.getBody()).isNotNull();
+        assertThat(response.getBody())
+            .extracting(SlotResponse::slotId)
+            .containsExactly(1L, 2L, 3L);
+    }
+
+    @Test
     void getsSeededSlot() {
         ResponseEntity<SlotResponse> response = restTemplate.getForEntity(
             "/api/v1/slots/1",

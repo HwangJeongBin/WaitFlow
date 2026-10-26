@@ -7,6 +7,7 @@ import com.waitflow.reservation.domain.Reservation;
 import com.waitflow.reservation.domain.ReservationStatus;
 import com.waitflow.reservation.dto.ReservationCreateRequest;
 import com.waitflow.reservation.dto.ReservationResponse;
+import com.waitflow.reservation.dto.UserReservationResponse;
 import com.waitflow.reservation.repository.ReservationRepository;
 import com.waitflow.slot.domain.Slot;
 import com.waitflow.slot.repository.SlotRepository;
@@ -81,6 +82,37 @@ class ReservationControllerIntegrationTest {
             1L,
             ReservationStatus.RESERVED
         )).isEqualTo(1);
+    }
+
+    @Test
+    void getsUserReservationsWithSlotDetailsNewestFirst() {
+        ReservationResponse first = createReservation(1L, 1L).getBody();
+        ReservationResponse second = createReservation(2L, 1L).getBody();
+        assertThat(first).isNotNull();
+        assertThat(second).isNotNull();
+
+        ResponseEntity<UserReservationResponse[]> response = restTemplate.getForEntity(
+            "/api/v1/users/1/reservations",
+            UserReservationResponse[].class
+        );
+
+        assertThat(response.getStatusCode()).isEqualTo(HttpStatus.OK);
+        assertThat(response.getBody()).isNotNull();
+        assertThat(response.getBody())
+            .extracting(UserReservationResponse::reservationId)
+            .containsExactly(second.reservationId(), first.reservationId());
+        assertThat(response.getBody()[0].serviceName()).isEqualTo("Standard Wash");
+        assertThat(response.getBody()[0].startAt()).isNotNull();
+    }
+
+    @Test
+    void rejectsReservationLookupForUnknownUser() {
+        ResponseEntity<ErrorResponse> response = restTemplate.getForEntity(
+            "/api/v1/users/999999/reservations",
+            ErrorResponse.class
+        );
+
+        assertError(response, HttpStatus.NOT_FOUND, "USER_NOT_FOUND");
     }
 
     @Test

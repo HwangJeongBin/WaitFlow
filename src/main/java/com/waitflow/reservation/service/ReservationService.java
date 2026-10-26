@@ -6,16 +6,22 @@ import com.waitflow.common.metrics.WaitflowMetrics;
 import com.waitflow.reservation.domain.Reservation;
 import com.waitflow.reservation.dto.ReservationCreateRequest;
 import com.waitflow.reservation.dto.ReservationResponse;
+import com.waitflow.reservation.dto.UserReservationResponse;
 import com.waitflow.reservation.event.ReservationCanceledEvent;
 import com.waitflow.reservation.repository.ReservationRepository;
 import com.waitflow.slot.domain.Slot;
 import com.waitflow.slot.repository.SlotRepository;
 import com.waitflow.slot.service.SlotCache;
+import com.waitflow.user.repository.UserRepository;
 import com.waitflow.waitlist.service.WaitlistReservationService;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.context.ApplicationEventPublisher;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
+import java.util.List;
+import java.util.Map;
+import java.util.function.Function;
+import java.util.stream.Collectors;
 
 @Service
 public class ReservationService {
@@ -30,6 +36,7 @@ public class ReservationService {
     private final SlotCache slotCache;
     private final WaitflowMetrics metrics;
     private final WaitlistReservationService waitlistReservationService;
+    private final UserRepository userRepository;
     private final boolean pessimisticLockEnabled;
     private final boolean optimisticLockEnabled;
     private final boolean atomicUpdateEnabled;
@@ -45,6 +52,7 @@ public class ReservationService {
         SlotCache slotCache,
         WaitflowMetrics metrics,
         WaitlistReservationService waitlistReservationService,
+        UserRepository userRepository,
         @Value("${waitflow.reservation.pessimistic-lock-enabled:false}")
         boolean pessimisticLockEnabled,
         @Value("${waitflow.reservation.optimistic-lock-enabled:false}")
@@ -62,6 +70,7 @@ public class ReservationService {
         this.slotCache = slotCache;
         this.metrics = metrics;
         this.waitlistReservationService = waitlistReservationService;
+        this.userRepository = userRepository;
         this.pessimisticLockEnabled = pessimisticLockEnabled;
         this.optimisticLockEnabled = optimisticLockEnabled;
         this.atomicUpdateEnabled = atomicUpdateEnabled;
@@ -136,6 +145,26 @@ public class ReservationService {
         reservation.cancel();
         slot.cancelReservation();
         eventPublisher.publishEvent(ReservationCanceledEvent.create(slot.getId()));
+    }
+
+    @Transactional(readOnly = true)
+    public List<UserReservationResponse> getUserReservations(long userId) {
+        if (!userRepository.existsById(userId)) {
+            throw new BusinessException(ErrorCode.USER_NOT_FOUND);
+        }
+
+        List<Reservation> reservations = reservationRepository
+            .findAllByUserIdOrderByCreatedAtDesc(userId);
+        Map<Long, Slot> slotsById = slotRepository.findAllById(
+            reservations.stream().map(Reservation::getSlotId).distinct().toList()
+        ).stream().collect(Collectors.toMap(Slot::getId, Function.identity()));
+
+        return reservations.stream()
+            .map(reservation -> UserReservationResponse.from(
+                reservation,
+                slotsById.get(reservation.getSlotId())
+            ))
+            .toList();
     }
 
     private Slot getSlot(long slotId) {
