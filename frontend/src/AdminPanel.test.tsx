@@ -31,6 +31,7 @@ const reservation: AdminReservation = {
 
 beforeEach(() => {
   vi.spyOn(api, 'getAdminReservations').mockResolvedValue([])
+  vi.spyOn(api, 'getAdminWaitlists').mockResolvedValue([])
 })
 
 afterEach(() => {

@@ -38,6 +38,8 @@ PATCH /api/v1/admin/slots/{slotId}/capacity
 PATCH /api/v1/admin/slots/{slotId}/status
 GET /api/v1/admin/reservations
 DELETE /api/v1/admin/reservations/{reservationId}
+GET /api/v1/admin/waitlists
+DELETE /api/v1/admin/waitlists/{waitlistId}
 ```
 
 전체 구성요소의 책임, 데이터 권한, 실패 정책과 현재 한계는
@@ -57,7 +59,7 @@ DELETE /api/v1/admin/reservations/{reservationId}
 | 비동기 알림 신뢰성 | 완료 | RabbitMQ retry/DLQ + Transactional Outbox + 중복 멱등성 |
 | 부하·장애·관측성 | 완료 | k6 반복 결과, 인프라 중단 테스트, Prometheus/Grafana |
 | 사용자 예약 Frontend | 완료 | 서비스·달력·시간 선택, 예약 확인, 빈자리 알림, 예정/지난 내역 관리 |
-| 운영자 일정·예약 관리 | 완료 | 인증, 일정·정원·상태 관리, 고객 예약 조회와 운영 취소 |
+| 운영자 일정·예약·대기 관리 | 완료 | 인증, 일정 관리, 고객 예약·대기 조회와 운영 취소 |
 | 공개 운영 배포 | 범위 밖 | 외부 IdP, Secret 순환, 장기 Metric 보관 정책 필요 |
 
 핵심 Before/After 수치와 장애 검증 결과는
@@ -164,6 +166,10 @@ Frontend는 사용자가 서비스, 달력 날짜, 시간을 순서대로 선택
 정원을 복구하고 대기자 알림을 처리한다. `/api/v1/admin/**`는 인증되지 않은
 요청에 JSON `401 Unauthorized`를 반환한다. 현재 계정 저장소는 로컬 포트폴리오 데모를 위한
 In-memory 방식이며, 공개 운영에서는 외부 IdP나 별도 관리자 계정 저장소로 교체해야 한다.
+
+운영자는 최근 대기 신청 100건을 고객명·서비스·신청 유형·상태와 함께 조회할 수 있다.
+`WAITING`, `NOTIFIED` 신청은 운영 화면에서 취소할 수 있고, 이미 예약으로 전환된
+`RESERVED` 신청과 취소 이력은 변경하지 않고 보존한다.
 
 프런트엔드 자동 테스트는 Hold 생성·확정·해제·만료, 중복 클릭 방지와 API 오류 안내를
 사용자 화면 기준으로 검증한다.

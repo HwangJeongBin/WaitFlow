@@ -2,6 +2,7 @@ import type {
   ApiErrorBody,
   AdminSession,
   AdminReservation,
+  AdminWaitlist,
   Reservation,
   ReservationHold,
   Slot,
@@ -96,6 +97,10 @@ export const api = {
     adminRequest<AdminReservation[]>('/api/v1/admin/reservations'),
   cancelAdminReservation: (reservationId: number) =>
     adminRequest<void>(`/api/v1/admin/reservations/${reservationId}`, { method: 'DELETE' }),
+  getAdminWaitlists: () =>
+    adminRequest<AdminWaitlist[]>('/api/v1/admin/waitlists'),
+  cancelAdminWaitlist: (waitlistId: number) =>
+    adminRequest<void>(`/api/v1/admin/waitlists/${waitlistId}`, { method: 'DELETE' }),
   getUsers: () => request<User[]>('/api/v1/users'),
   getSlots: () => request<Slot[]>('/api/v1/slots'),
   createAdminSlot: (input: SlotCreateInput) =>

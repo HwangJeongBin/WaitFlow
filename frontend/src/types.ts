@@ -68,6 +68,12 @@ export type Waitlist = {
   notifiedAt: string | null
 }
 
+export type AdminWaitlist = Waitlist & {
+  userName: string
+  matchedStartAt: string | null
+  matchedEndAt: string | null
+}
+
 export type ApiErrorBody = {
   code: string
   message: string
