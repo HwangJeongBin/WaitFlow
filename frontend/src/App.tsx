@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useMemo, useState } from 'react'
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { ApiError, api } from './api'
 import type { Reservation, ReservationHold, Slot, User, Waitlist } from './types'
 
@@ -84,6 +84,7 @@ function App() {
   const [notice, setNotice] = useState<Notice>(null)
   const [dialog, setDialog] = useState<DialogAction>(null)
   const [holdSecondsRemaining, setHoldSecondsRemaining] = useState<number | null>(null)
+  const reservationRequestRef = useRef<number | null>(null)
 
   const loadActivity = useCallback(async (userId: number) => {
     setActivityLoading(true)
@@ -207,13 +208,14 @@ function App() {
   function waitlistFor(slotId: number) { return activeWaitlists.find((waitlist) => waitlist.slotId === slotId || waitlist.matchedSlotId === slotId) }
 
   async function beginReservation(slot: Slot) {
-    if (selectedUserId === null) return
+    if (selectedUserId === null || reservationRequestRef.current !== null) return
     const notifiedWaitlist = waitlistFor(slot.slotId)
     if (notifiedWaitlist?.status === 'NOTIFIED') {
       setDialog({ kind: 'reserve', slot })
       return
     }
 
+    reservationRequestRef.current = slot.slotId
     setActionKey(`slot-${slot.slotId}`)
     setNotice(null)
     try {
@@ -223,6 +225,7 @@ function App() {
       setNotice({ kind: 'error', message: getErrorMessage(error) })
       await refreshAll(selectedUserId).catch(() => undefined)
     } finally {
+      reservationRequestRef.current = null
       setActionKey(null)
     }
   }

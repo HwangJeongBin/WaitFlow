@@ -1,0 +1,138 @@
+import { cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react'
+import userEvent from '@testing-library/user-event'
+import { afterEach, describe, expect, it, vi } from 'vitest'
+import App from './App'
+import { ApiError, api } from './api'
+import type { ReservationHold, Slot, User } from './types'
+
+const user: User = { userId: 1, name: '테스트 사용자' }
+const slot: Slot = {
+  slotId: 101,
+  serviceName: 'Standard Wash',
+  startAt: '2099-01-10T01:00:00Z',
+  endAt: '2099-01-10T02:00:00Z',
+  capacity: 2,
+  remainingCapacity: 2,
+  available: true,
+}
+
+function hold(expiresInMs = 30_000): ReservationHold {
+  return {
+    holdId: 'hold-101',
+    slotId: slot.slotId,
+    userId: user.userId,
+    status: 'HELD',
+    expiresAt: new Date(Date.now() + expiresInMs).toISOString(),
+  }
+}
+
+function mockInitialData() {
+  vi.spyOn(api, 'getUsers').mockResolvedValue([user])
+  vi.spyOn(api, 'getSlots').mockResolvedValue([slot])
+  vi.spyOn(api, 'getReservations').mockResolvedValue([])
+  vi.spyOn(api, 'getWaitlists').mockResolvedValue([])
+}
+
+async function chooseAvailableTime() {
+  const browserUser = userEvent.setup()
+  render(<App />)
+  const timeButton = await screen.findByRole(
+    'button',
+    { name: /10:00.*2자리 남음/ },
+    { timeout: 5_000 },
+  )
+  await browserUser.click(timeButton)
+  return { browserUser, reserveButton: screen.getByRole('button', { name: '이 시간으로 예약하기' }) }
+}
+
+afterEach(() => {
+  cleanup()
+  localStorage.clear()
+  vi.restoreAllMocks()
+})
+
+describe('reservation hold flow', () => {
+  it('acquires a hold and confirms the reservation from the countdown dialog', async () => {
+    mockInitialData()
+    const createHold = vi.spyOn(api, 'createReservationHold').mockImplementation(async () => hold())
+    const confirmHold = vi.spyOn(api, 'confirmReservationHold').mockResolvedValue({
+      reservationId: 501,
+      slotId: slot.slotId,
+      userId: user.userId,
+      status: 'RESERVED',
+      createdAt: new Date().toISOString(),
+      canceledAt: null,
+      serviceName: slot.serviceName,
+      startAt: slot.startAt,
+      endAt: slot.endAt,
+    })
+
+    const { browserUser, reserveButton } = await chooseAvailableTime()
+    await browserUser.click(reserveButton)
+
+    expect(createHold).toHaveBeenCalledOnce()
+    expect(createHold).toHaveBeenCalledWith(slot.slotId, user.userId)
+    expect((await screen.findByRole('timer')).textContent).toContain('초')
+    await browserUser.click(screen.getByRole('button', { name: '예약 확정' }))
+
+    await waitFor(() => expect(confirmHold).toHaveBeenCalledWith('hold-101'))
+    expect(await screen.findByText(/예약이 완료되었습니다/)).toBeTruthy()
+    expect(screen.queryByRole('dialog')).toBeNull()
+  })
+
+  it('releases the hold when the confirmation dialog is closed', async () => {
+    mockInitialData()
+    vi.spyOn(api, 'createReservationHold').mockImplementation(async () => hold())
+    const cancelHold = vi.spyOn(api, 'cancelReservationHold').mockResolvedValue(undefined)
+
+    const { browserUser, reserveButton } = await chooseAvailableTime()
+    await browserUser.click(reserveButton)
+    await screen.findByRole('dialog')
+    await browserUser.click(screen.getByRole('button', { name: '닫기' }))
+
+    await waitFor(() => expect(cancelHold).toHaveBeenCalledWith('hold-101'))
+    expect(screen.queryByRole('dialog')).toBeNull()
+  })
+
+  it('allows only one hold request when the reservation button is clicked repeatedly', async () => {
+    mockInitialData()
+    let resolveHold: ((value: ReservationHold) => void) | undefined
+    const pendingHold = new Promise<ReservationHold>((resolve) => { resolveHold = resolve })
+    const createHold = vi.spyOn(api, 'createReservationHold').mockReturnValue(pendingHold)
+
+    const { reserveButton } = await chooseAvailableTime()
+    fireEvent.click(reserveButton)
+    fireEvent.click(reserveButton)
+
+    expect(createHold).toHaveBeenCalledOnce()
+    resolveHold?.(hold())
+    await screen.findByRole('dialog')
+  })
+
+  it('closes an expired hold and asks the user to choose a time again', async () => {
+    mockInitialData()
+    vi.spyOn(api, 'createReservationHold').mockImplementation(async () => hold(100))
+
+    const { browserUser, reserveButton } = await chooseAvailableTime()
+    await browserUser.click(reserveButton)
+    await screen.findByRole('dialog')
+
+    expect(await screen.findByText(/예약 가능 시간을 초과했어요/, {}, { timeout: 1_500 })).toBeTruthy()
+    expect(screen.queryByRole('dialog')).toBeNull()
+  })
+
+  it('shows the server error and keeps the selected time when hold acquisition fails', async () => {
+    mockInitialData()
+    vi.spyOn(api, 'createReservationHold').mockRejectedValue(new ApiError(409, {
+      code: 'HOLD_UNAVAILABLE',
+      message: '현재 생성 가능한 예약 Hold가 없습니다.',
+    }))
+
+    const { browserUser, reserveButton } = await chooseAvailableTime()
+    await browserUser.click(reserveButton)
+
+    expect(await screen.findByText('현재 생성 가능한 예약 Hold가 없습니다.')).toBeTruthy()
+    expect(screen.queryByRole('dialog')).toBeNull()
+    expect(screen.getByRole('button', { name: /10:00.*2자리 남음/ }).getAttribute('aria-pressed')).toBe('true')
+  })
+})
