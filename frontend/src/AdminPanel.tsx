@@ -4,7 +4,10 @@ import type { Slot } from './types'
 
 type Props = {
   slots: Slot[]
+  username: string
   onBack: () => void
+  onLogout: () => void
+  onUnauthorized: () => void
   onSlotsChange: () => Promise<void>
 }
 
@@ -54,7 +57,7 @@ function errorMessage(error: unknown) {
     : '요청을 처리하지 못했습니다. 잠시 후 다시 시도해 주세요.'
 }
 
-export default function AdminPanel({ slots, onBack, onSlotsChange }: Props) {
+export default function AdminPanel({ slots, username, onBack, onLogout, onUnauthorized, onSlotsChange }: Props) {
   const [serviceName, setServiceName] = useState(services[0]?.value ?? '')
   const [date, setDate] = useState(tomorrowKey)
   const [startTime, setStartTime] = useState('10:00')
@@ -84,6 +87,10 @@ export default function AdminPanel({ slots, onBack, onSlotsChange }: Props) {
       await onSlotsChange()
       setNotice({ kind: 'success', message: success })
     } catch (error) {
+      if (error instanceof ApiError && error.status === 401) {
+        onUnauthorized()
+        return
+      }
       setNotice({ kind: 'error', message: errorMessage(error) })
     } finally {
       setActionKey(null)
@@ -107,11 +114,11 @@ export default function AdminPanel({ slots, onBack, onSlotsChange }: Props) {
   return (
     <main className="admin-page" id="top">
       <section className="admin-hero">
-        <div><p className="eyebrow">운영자 데모</p><h1>예약 일정을<br />관리하세요</h1><p>새로운 시간을 열고, 정원을 조정하거나 운영이 어려운 일정을 마감할 수 있어요.</p><button type="button" className="admin-back" onClick={onBack}>← 고객 화면으로 돌아가기</button></div>
+        <div><p className="eyebrow">{username} 운영자</p><h1>예약 일정을<br />관리하세요</h1><p>새로운 시간을 열고, 정원을 조정하거나 운영이 어려운 일정을 마감할 수 있어요.</p><div className="admin-hero-actions"><button type="button" className="admin-back" onClick={onBack}>← 고객 화면</button><button type="button" className="admin-logout" onClick={onLogout}>로그아웃</button></div></div>
         <div className="admin-stats" aria-label="운영 현황"><div><span>운영 중 일정</span><strong>{openCount}</strong></div><div><span>전체 정원</span><strong>{totalCapacity}</strong></div><div><span>예약 인원</span><strong>{reservedCount}</strong></div></div>
       </section>
 
-      <div className="admin-security-note"><span aria-hidden="true">i</span><p><strong>포트폴리오용 운영자 화면입니다.</strong> 실제 배포 전에는 관리자 인증과 권한 검사가 필요합니다.</p></div>
+      <div className="admin-security-note"><span aria-hidden="true">✓</span><p><strong>운영자 인증이 적용되어 있습니다.</strong> 관리 API는 인증된 ADMIN 계정만 호출할 수 있어요.</p></div>
       {notice && <div className={`notice notice--${notice.kind}`} role="status"><span aria-hidden="true">{notice.kind === 'success' ? '✓' : '!'}</span><p>{notice.message}</p><button type="button" onClick={() => setNotice(null)} aria-label="알림 닫기">×</button></div>}
 
       <section className="admin-grid">

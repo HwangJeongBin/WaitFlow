@@ -74,6 +74,9 @@ management:
         waitflow.slot.cache.operation: true
 
 waitflow:
+  admin:
+    username: ${WAITFLOW_ADMIN_USERNAME:admin}
+    password: ${WAITFLOW_ADMIN_PASSWORD:waitflow-admin}
   cache:
     slot:
       enabled: ${WAITFLOW_SLOT_CACHE_ENABLED:true}

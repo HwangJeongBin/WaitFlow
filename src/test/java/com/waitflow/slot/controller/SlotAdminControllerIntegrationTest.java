@@ -29,6 +29,9 @@ import org.testcontainers.junit.jupiter.Testcontainers;
 @SpringBootTest(webEnvironment = SpringBootTest.WebEnvironment.RANDOM_PORT)
 class SlotAdminControllerIntegrationTest {
 
+    private static final String ADMIN_USERNAME = "admin";
+    private static final String ADMIN_PASSWORD = "waitflow-admin";
+
     @Container
     @ServiceConnection
     static final PostgreSQLContainer<?> POSTGRES =
@@ -52,7 +55,7 @@ class SlotAdminControllerIntegrationTest {
             4
         );
 
-        ResponseEntity<SlotResponse> created = restTemplate.postForEntity(
+        ResponseEntity<SlotResponse> created = adminRestTemplate().postForEntity(
             "/api/v1/admin/slots",
             createRequest,
             SlotResponse.class
@@ -81,6 +84,20 @@ class SlotAdminControllerIntegrationTest {
         assertThat(closed.getBody()).isNotNull();
         assertThat(closed.getBody().status()).isEqualTo(SlotStatus.CLOSED);
         assertThat(closed.getBody().available()).isFalse();
+    }
+
+    @Test
+    void rejectsUnauthenticatedAdminRequest() {
+        ResponseEntity<ErrorResponse> response = restTemplate.getForEntity(
+            "/api/v1/admin/session",
+            ErrorResponse.class
+        );
+
+        assertThat(response.getStatusCode()).isEqualTo(HttpStatus.UNAUTHORIZED);
+        assertThat(response.getBody()).isEqualTo(new ErrorResponse(
+            "ADMIN_AUTHENTICATION_REQUIRED",
+            "운영자 로그인이 필요합니다."
+        ));
     }
 
     @Test
@@ -113,7 +130,7 @@ class SlotAdminControllerIntegrationTest {
         Object request,
         Class<T> responseType
     ) {
-        return restTemplate.exchange(
+        return adminRestTemplate().exchange(
             "/api/v1/admin/slots/{slotId}/{action}",
             HttpMethod.PATCH,
             new HttpEntity<>(request),
@@ -121,5 +138,9 @@ class SlotAdminControllerIntegrationTest {
             slotId,
             action
         );
+    }
+
+    private TestRestTemplate adminRestTemplate() {
+        return restTemplate.withBasicAuth(ADMIN_USERNAME, ADMIN_PASSWORD);
     }
 }

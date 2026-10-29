@@ -1,7 +1,8 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { ApiError, api } from './api'
+import AdminLogin from './AdminLogin'
 import AdminPanel from './AdminPanel'
-import type { Reservation, ReservationHold, Slot, User, Waitlist } from './types'
+import type { AdminSession, Reservation, ReservationHold, Slot, User, Waitlist } from './types'
 
 type Notice = { kind: 'success' | 'error'; message: string } | null
 type DialogAction =
@@ -67,6 +68,8 @@ function scrollToSection(id: string) { document.getElementById(id)?.scrollIntoVi
 
 function App() {
   const [adminMode, setAdminMode] = useState(false)
+  const [adminSession, setAdminSession] = useState<AdminSession | null>(null)
+  const [adminChecking, setAdminChecking] = useState(false)
   const [users, setUsers] = useState<User[]>([])
   const [slots, setSlots] = useState<Slot[]>([])
   const [reservations, setReservations] = useState<Reservation[]>([])
@@ -302,12 +305,31 @@ function App() {
     window.setTimeout(() => scrollToSection(id), 0)
   }
 
+  async function openAdmin() {
+    setAdminMode(true)
+    setAdminChecking(true)
+    window.scrollTo({ top: 0, behavior: 'smooth' })
+    try {
+      setAdminSession(await api.restoreAdminSession())
+    } catch (error) {
+      setNotice({ kind: 'error', message: getErrorMessage(error) })
+      setAdminSession(null)
+    } finally {
+      setAdminChecking(false)
+    }
+  }
+
+  function logoutAdmin() {
+    api.logoutAdmin()
+    setAdminSession(null)
+  }
+
   return (
     <div className="app-shell">
       <header className="topbar">
         <a className="brand" href="#top" aria-label="WaitFlow 홈"><span className="brand-mark" aria-hidden="true"><span /><span /><span /></span><span>WaitFlow</span></a>
-        <nav aria-label="주요 메뉴">{adminMode ? <button className="mode-toggle" type="button" onClick={() => showCustomerSection('booking')}>고객 화면</button> : <><button type="button" onClick={() => scrollToSection('booking')}>예약하기</button><button type="button" onClick={() => scrollToSection('my-bookings')}>내 예약</button><button className="mode-toggle" type="button" onClick={() => { setAdminMode(true); window.scrollTo({ top: 0, behavior: 'smooth' }) }}>운영 관리</button></>}</nav>
-        {adminMode ? <span className="admin-mode-badge">운영자 데모</span> : <div className="account-picker">
+        <nav aria-label="주요 메뉴">{adminMode ? <button className="mode-toggle" type="button" onClick={() => showCustomerSection('booking')}>고객 화면</button> : <><button type="button" onClick={() => scrollToSection('booking')}>예약하기</button><button type="button" onClick={() => scrollToSection('my-bookings')}>내 예약</button><button className="mode-toggle" type="button" onClick={() => void openAdmin()}>운영 관리</button></>}</nav>
+        {adminMode ? <span className="admin-mode-badge">{adminSession ? `${adminSession.username} · ADMIN` : '운영자 로그인'}</span> : <div className="account-picker">
           <span className="avatar" aria-hidden="true">{selectedUser?.name?.slice(0, 1) ?? 'U'}</span>
           <label className="sr-only" htmlFor="demo-user">체험 사용자 선택</label>
           <select id="demo-user" value={selectedUserId ?? ''} onChange={(event) => setSelectedUserId(Number(event.target.value))} disabled={users.length === 0}>
@@ -316,7 +338,12 @@ function App() {
         </div>}
       </header>
 
-      {adminMode ? <AdminPanel slots={slots} onBack={() => showCustomerSection('booking')} onSlotsChange={refreshSlots} /> : <main id="top">
+      {adminMode ? adminChecking
+        ? <main className="admin-login-page"><div className="loading-copy">운영자 세션을 확인하는 중…</div></main>
+        : adminSession
+          ? <AdminPanel slots={slots} username={adminSession.username} onBack={() => showCustomerSection('booking')} onLogout={logoutAdmin} onUnauthorized={logoutAdmin} onSlotsChange={refreshSlots} />
+          : <AdminLogin onAuthenticated={setAdminSession} onBack={() => showCustomerSection('booking')} />
+        : <main id="top">
         <section className="welcome" aria-labelledby="welcome-title">
           <div>
             <p className="eyebrow">간편한 예약과 빈자리 알림</p>

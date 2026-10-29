@@ -51,8 +51,8 @@ GET /api/v1/users/{userId}/waitlists
 | 비동기 알림 신뢰성 | 완료 | RabbitMQ retry/DLQ + Transactional Outbox + 중복 멱등성 |
 | 부하·장애·관측성 | 완료 | k6 반복 결과, 인프라 중단 테스트, Prometheus/Grafana |
 | 사용자 예약 Frontend | 완료 | 서비스·달력·시간 선택, 예약 확인, 빈자리 알림, 예정/지난 내역 관리 |
-| 운영자 일정 관리 | 완료 | 일정 생성, 정원 변경, 마감·재오픈과 사용자 예약 차단 |
-| 공개 운영 배포 | 범위 밖 | 인증, Secret 순환, 장기 Metric 보관 정책 필요 |
+| 운영자 일정 관리 | 완료 | 인증, 일정 생성, 정원 변경, 마감·재오픈과 사용자 예약 차단 |
+| 공개 운영 배포 | 범위 밖 | 외부 IdP, Secret 순환, 장기 Metric 보관 정책 필요 |
 
 핵심 Before/After 수치와 장애 검증 결과는
 [`검증 및 성능 결과`](docs/PERFORMANCE_RESULTS.md)에 통합해 기록한다. 현재 단계는
@@ -133,6 +133,12 @@ Windows PowerShell에서는 `./mvnw.cmd spring-boot:run`을 사용한다.
 전환 규칙과 새 Migration 작성 방법은
 [`docs/DATABASE_MIGRATIONS.md`](docs/DATABASE_MIGRATIONS.md)에 기록한다.
 
+운영 화면의 로컬 데모 기본 계정은 `admin` / `waitflow-admin`이다. 관리 API는
+Spring Security HTTP Basic과 `ADMIN` 권한으로 보호되며, 실제 환경에서는 반드시
+`WAITFLOW_ADMIN_USERNAME`, `WAITFLOW_ADMIN_PASSWORD` 환경변수로 값을 교체한다.
+프런트엔드는 로그인 자격을 현재 브라우저 탭의 `sessionStorage`에만 보관하고 로그아웃 시
+즉시 삭제한다.
+
 Frontend는 별도 터미널에서 실행한다. Vite 개발 서버가 `/api` 요청을 Spring Boot로
 전달하므로 로컬 CORS 설정은 필요하지 않다.
 
@@ -144,11 +150,12 @@ Frontend는 사용자가 서비스, 달력 날짜, 시간을 순서대로 선택
 내역을 구분해 확인하고 각각의 활성 신청을 취소할 수 있다. 새 환경에는 Flyway가 실행
 시점 기준 앞으로 7일간의 체험 일정을 생성한다.
 
-상단의 `운영 관리`에서 운영자 데모 화면으로 전환할 수 있다. 운영자는 새 Slot을 만들고,
+상단의 `운영 관리`에서 운영자 로그인 화면으로 전환할 수 있다. 인증된 운영자는 새 Slot을 만들고,
 현재 예약 인원보다 작지 않은 범위에서 정원을 변경하며, 일정을 삭제하지 않고
 `OPEN/CLOSED` 상태로 마감하거나 다시 열 수 있다. 마감 상태는 직접 예약, Redis Hold,
-대기 등록과 모든 예약 동시성 전략에서 동일하게 거부된다. 관리자 인증은 공개 운영 전
-추가해야 하는 범위이며 현재 API는 로컬 포트폴리오 데모를 위한 것이다.
+대기 등록과 모든 예약 동시성 전략에서 동일하게 거부된다. `/api/v1/admin/**`는 인증되지 않은
+요청에 JSON `401 Unauthorized`를 반환한다. 현재 계정 저장소는 로컬 포트폴리오 데모를 위한
+In-memory 방식이며, 공개 운영에서는 외부 IdP나 별도 관리자 계정 저장소로 교체해야 한다.
 
 프런트엔드 자동 테스트는 Hold 생성·확정·해제·만료, 중복 클릭 방지와 API 오류 안내를
 사용자 화면 기준으로 검증한다.

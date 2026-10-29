@@ -21,6 +21,11 @@ export type SlotCreateInput = {
   capacity: number
 }
 
+export type AdminSession = {
+  username: string
+  role: 'ADMIN'
+}
+
 export type ReservationStatus = 'RESERVED' | 'CANCELED'
 
 export type Reservation = {

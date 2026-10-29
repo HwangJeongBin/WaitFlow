@@ -26,7 +26,7 @@ describe('admin schedule management', () => {
     const browserUser = userEvent.setup()
     const onSlotsChange = vi.fn().mockResolvedValue(undefined)
     const createSlot = vi.spyOn(api, 'createAdminSlot').mockResolvedValue(slot)
-    render(<AdminPanel slots={[]} onBack={vi.fn()} onSlotsChange={onSlotsChange} />)
+    render(<AdminPanel slots={[]} username="admin" onBack={vi.fn()} onLogout={vi.fn()} onUnauthorized={vi.fn()} onSlotsChange={onSlotsChange} />)
 
     await browserUser.selectOptions(screen.getByLabelText('서비스'), 'Premium Wash')
     await browserUser.clear(screen.getByLabelText('날짜'))
@@ -53,7 +53,7 @@ describe('admin schedule management', () => {
       available: false,
       status: 'CLOSED',
     })
-    render(<AdminPanel slots={[slot]} onBack={vi.fn()} onSlotsChange={onSlotsChange} />)
+    render(<AdminPanel slots={[slot]} username="admin" onBack={vi.fn()} onLogout={vi.fn()} onUnauthorized={vi.fn()} onSlotsChange={onSlotsChange} />)
 
     await browserUser.click(screen.getByRole('button', { name: '일정 마감' }))
 

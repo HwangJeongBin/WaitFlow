@@ -1,5 +1,6 @@
 import type {
   ApiErrorBody,
+  AdminSession,
   Reservation,
   ReservationHold,
   Slot,
@@ -7,6 +8,8 @@ import type {
   User,
   Waitlist,
 } from './types'
+
+const ADMIN_AUTHORIZATION_KEY = 'waitflow.admin.authorization'
 
 export class ApiError extends Error {
   readonly status: number
@@ -48,21 +51,60 @@ async function request<T>(path: string, init?: RequestInit): Promise<T> {
   return (await response.json()) as T
 }
 
+function encodeBasicAuthorization(username: string, password: string) {
+  const bytes = new TextEncoder().encode(`${username}:${password}`)
+  let binary = ''
+  bytes.forEach((byte) => { binary += String.fromCharCode(byte) })
+  return `Basic ${btoa(binary)}`
+}
+
+function adminRequest<T>(path: string, init?: RequestInit): Promise<T> {
+  const authorization = sessionStorage.getItem(ADMIN_AUTHORIZATION_KEY)
+  return request<T>(path, {
+    ...init,
+    headers: {
+      ...(authorization ? { Authorization: authorization } : {}),
+      ...init?.headers,
+    },
+  })
+}
+
 export const api = {
+  loginAdmin: async (username: string, password: string) => {
+    const authorization = encodeBasicAuthorization(username, password)
+    const session = await request<AdminSession>('/api/v1/admin/session', {
+      headers: { Authorization: authorization },
+    })
+    sessionStorage.setItem(ADMIN_AUTHORIZATION_KEY, authorization)
+    return session
+  },
+  restoreAdminSession: async () => {
+    if (!sessionStorage.getItem(ADMIN_AUTHORIZATION_KEY)) return null
+    try {
+      return await adminRequest<AdminSession>('/api/v1/admin/session')
+    } catch (error) {
+      if (error instanceof ApiError && error.status === 401) {
+        sessionStorage.removeItem(ADMIN_AUTHORIZATION_KEY)
+        return null
+      }
+      throw error
+    }
+  },
+  logoutAdmin: () => sessionStorage.removeItem(ADMIN_AUTHORIZATION_KEY),
   getUsers: () => request<User[]>('/api/v1/users'),
   getSlots: () => request<Slot[]>('/api/v1/slots'),
   createAdminSlot: (input: SlotCreateInput) =>
-    request<Slot>('/api/v1/admin/slots', {
+    adminRequest<Slot>('/api/v1/admin/slots', {
       method: 'POST',
       body: JSON.stringify(input),
     }),
   updateAdminSlotCapacity: (slotId: number, capacity: number) =>
-    request<Slot>(`/api/v1/admin/slots/${slotId}/capacity`, {
+    adminRequest<Slot>(`/api/v1/admin/slots/${slotId}/capacity`, {
       method: 'PATCH',
       body: JSON.stringify({ capacity }),
     }),
   updateAdminSlotStatus: (slotId: number, status: Slot['status']) =>
-    request<Slot>(`/api/v1/admin/slots/${slotId}/status`, {
+    adminRequest<Slot>(`/api/v1/admin/slots/${slotId}/status`, {
       method: 'PATCH',
       body: JSON.stringify({ status }),
     }),
