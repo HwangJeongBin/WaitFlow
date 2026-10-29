@@ -198,8 +198,14 @@ footer p { margin: 0; font-size: .76rem; }
 .dialog-icon--danger { color: var(--red); background: #fff0f1; }
 .dialog h2 { margin: 0; font-size: 1.35rem; letter-spacing: -.04em; }
 .dialog > p { margin: 13px 0 0; color: var(--muted); font-size: .8rem; line-height: 1.65; }
+.hold-timer { display: flex; align-items: center; justify-content: space-between; gap: 16px; margin-top: 22px; padding: 14px 16px; border-radius: 16px; color: #2469c8; background: var(--blue-soft); text-align: left; }
+.hold-timer span { display: flex; align-items: baseline; gap: 3px; white-space: nowrap; font-size: .72rem; font-weight: 800; }
+.hold-timer strong { font-size: 1.55rem; line-height: 1; letter-spacing: -.04em; }
+.hold-timer p { margin: 0; color: inherit; font-size: .72rem; font-weight: 700; }
+.hold-timer.is-urgent { color: #d64b56; background: #fff0f1; }
 .dialog-actions { display: grid; grid-template-columns: 1fr 1.4fr; gap: 9px; margin-top: 28px; }
 .dialog-actions button { min-height: 50px; border: 0; border-radius: 14px; font-size: .82rem; font-weight: 800; cursor: pointer; }
+.dialog-actions button:disabled, .dialog-close:disabled { cursor: wait; opacity: .65; }
 .dialog-secondary { color: var(--muted); background: var(--surface); }
 .dialog-primary { color: #fff; background: var(--blue); }
 .dialog-danger { color: #fff; background: var(--red); }

@@ -1,6 +1,7 @@
 import type {
   ApiErrorBody,
   Reservation,
+  ReservationHold,
   Slot,
   User,
   Waitlist,
@@ -54,11 +55,20 @@ export const api = {
   getWaitlists: (userId: number) =>
     request<Waitlist[]>(`/api/v1/users/${userId}/waitlists`),
   createReservation: (slotId: number, userId: number, waitlistId?: number) =>
-    request(`/api/v1/slots/${slotId}/reservations`, {
+    request<Reservation>(`/api/v1/slots/${slotId}/reservations`, {
       method: 'POST',
       headers: { 'Idempotency-Key': crypto.randomUUID() },
       body: JSON.stringify({ userId, waitlistId }),
     }),
+  createReservationHold: (slotId: number, userId: number) =>
+    request<ReservationHold>(`/api/v1/slots/${slotId}/holds`, {
+      method: 'POST',
+      body: JSON.stringify({ userId }),
+    }),
+  confirmReservationHold: (holdId: string) =>
+    request<Reservation>(`/api/v1/holds/${holdId}/confirm`, { method: 'POST' }),
+  cancelReservationHold: (holdId: string) =>
+    request<void>(`/api/v1/holds/${holdId}`, { method: 'DELETE' }),
   cancelReservation: (reservationId: number) =>
     request<void>(`/api/v1/reservations/${reservationId}`, { method: 'DELETE' }),
   joinWaitlist: (slotId: number, userId: number) =>

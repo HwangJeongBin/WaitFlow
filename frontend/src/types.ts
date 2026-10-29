@@ -27,6 +27,14 @@ export type Reservation = {
   endAt: string
 }
 
+export type ReservationHold = {
+  holdId: string
+  slotId: number
+  userId: number
+  status: 'HELD'
+  expiresAt: string
+}
+
 export type WaitlistStatus = 'WAITING' | 'NOTIFIED' | 'RESERVED' | 'CANCELED'
 
 export type Waitlist = {
