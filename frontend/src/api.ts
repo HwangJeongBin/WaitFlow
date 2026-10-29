@@ -3,6 +3,7 @@ import type {
   Reservation,
   ReservationHold,
   Slot,
+  SlotCreateInput,
   User,
   Waitlist,
 } from './types'
@@ -50,6 +51,21 @@ async function request<T>(path: string, init?: RequestInit): Promise<T> {
 export const api = {
   getUsers: () => request<User[]>('/api/v1/users'),
   getSlots: () => request<Slot[]>('/api/v1/slots'),
+  createAdminSlot: (input: SlotCreateInput) =>
+    request<Slot>('/api/v1/admin/slots', {
+      method: 'POST',
+      body: JSON.stringify(input),
+    }),
+  updateAdminSlotCapacity: (slotId: number, capacity: number) =>
+    request<Slot>(`/api/v1/admin/slots/${slotId}/capacity`, {
+      method: 'PATCH',
+      body: JSON.stringify({ capacity }),
+    }),
+  updateAdminSlotStatus: (slotId: number, status: Slot['status']) =>
+    request<Slot>(`/api/v1/admin/slots/${slotId}/status`, {
+      method: 'PATCH',
+      body: JSON.stringify({ status }),
+    }),
   getReservations: (userId: number) =>
     request<Reservation[]>(`/api/v1/users/${userId}/reservations`),
   getWaitlists: (userId: number) =>

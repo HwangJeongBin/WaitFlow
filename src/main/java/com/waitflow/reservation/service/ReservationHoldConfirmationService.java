@@ -50,8 +50,10 @@ public class ReservationHoldConfirmationService {
 
         int updatedRows = slotRepository.incrementReservedCountIfAvailable(hold.slotId());
         if (updatedRows == 0) {
-            if (!slotRepository.existsById(hold.slotId())) {
-                throw new BusinessException(ErrorCode.SLOT_NOT_FOUND);
+            var slot = slotRepository.findById(hold.slotId())
+                .orElseThrow(() -> new BusinessException(ErrorCode.SLOT_NOT_FOUND));
+            if (slot.isClosed()) {
+                throw new BusinessException(ErrorCode.SLOT_CLOSED);
             }
             throw new BusinessException(ErrorCode.SLOT_FULL);
         }

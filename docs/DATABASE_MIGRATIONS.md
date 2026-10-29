@@ -16,6 +16,9 @@ Hibernate는 Entity Mapping과 실제 Schema가 일치하는지만 검증한다.
 | V6 | 포트폴리오 실행용 User·Slot Seed |
 | V7 | Vacancy Event ID와 Consumer Inbox |
 | V8 | Notification Delivery Ledger와 Claim/상태 Constraint |
+| V9 | 실행 시점 기준 향후 7일 데모 Slot |
+| V10 | 서비스별 추가 시간 선택지 |
+| V11 | Slot 운영 상태와 서비스·시작 시간 중복 방지 Index |
 
 신규 Database는 V1부터 전부 실행한다. 기존 `schema.sql`로 이미 현재 Schema가 구성된
 Database는 다음과 같이 `baseline-on-migrate`를 한 번만 명시적으로 활성화한다. Flyway는
@@ -63,5 +66,5 @@ PostgreSQL DDL Migration은 가능한 한 Transaction 안에서 실행된다. Mi
 .\mvnw.cmd -Dtest=FlywayMigrationIntegrationTest test
 ```
 
-일반 Integration Test도 매번 빈 PostgreSQL Testcontainer에 V1~V8을 적용한 뒤
+일반 Integration Test도 매번 빈 PostgreSQL Testcontainer에 V1~V11을 적용한 뒤
 `ddl-auto=validate`를 통과해야 시작된다.

@@ -58,5 +58,26 @@ class SlotTest {
             Slot.create("Premium Wash", START_AT, END_AT, 0)
         );
     }
+
+    @Test
+    void closesAndReopensSlotAvailability() {
+        Slot slot = Slot.create("Premium Wash", START_AT, END_AT, 2);
+
+        slot.changeStatus(SlotStatus.CLOSED);
+        assertThat(slot.isAvailable()).isFalse();
+
+        slot.changeStatus(SlotStatus.OPEN);
+        assertThat(slot.isAvailable()).isTrue();
+    }
+
+    @Test
+    void rejectsCapacityBelowReservedCount() {
+        Slot slot = Slot.create("Premium Wash", START_AT, END_AT, 3);
+        slot.reserve();
+        slot.reserve();
+
+        assertThatIllegalStateException().isThrownBy(() -> slot.updateCapacity(1));
+        assertThat(slot.getCapacity()).isEqualTo(3);
+    }
 }
 

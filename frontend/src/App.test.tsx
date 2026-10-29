@@ -14,6 +14,7 @@ const slot: Slot = {
   capacity: 2,
   remainingCapacity: 2,
   available: true,
+  status: 'OPEN',
 }
 
 function hold(expiresInMs = 30_000): ReservationHold {

@@ -15,6 +15,11 @@ public interface SlotRepository extends JpaRepository<Slot, Long> {
 
     List<Slot> findAllByOrderByStartAtAsc();
 
+    boolean existsByServiceNameIgnoreCaseAndStartAt(
+        String serviceName,
+        OffsetDateTime startAt
+    );
+
     @Lock(LockModeType.PESSIMISTIC_WRITE)
     @Query("select slot from Slot slot where slot.id = :slotId")
     Optional<Slot> findByIdForUpdate(@Param("slotId") Long slotId);
@@ -25,6 +30,7 @@ public interface SlotRepository extends JpaRepository<Slot, Long> {
         SET reserved_count = reserved_count + 1,
             version = version + 1
         WHERE id = :slotId
+          AND status = 'OPEN'
           AND reserved_count < capacity
         """, nativeQuery = true)
     int incrementReservedCountIfAvailable(@Param("slotId") Long slotId);
@@ -33,6 +39,7 @@ public interface SlotRepository extends JpaRepository<Slot, Long> {
         select (count(slot) > 0)
         from Slot slot
         where lower(slot.serviceName) = lower(:serviceName)
+          and slot.status = com.waitflow.slot.domain.SlotStatus.OPEN
           and slot.startAt >= :availableFrom
           and slot.endAt <= :availableUntil
           and slot.reservedCount < slot.capacity

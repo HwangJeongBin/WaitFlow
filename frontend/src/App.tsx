@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { ApiError, api } from './api'
+import AdminPanel from './AdminPanel'
 import type { Reservation, ReservationHold, Slot, User, Waitlist } from './types'
 
 type Notice = { kind: 'success' | 'error'; message: string } | null
@@ -65,6 +66,7 @@ function getErrorMessage(error: unknown) {
 function scrollToSection(id: string) { document.getElementById(id)?.scrollIntoView({ behavior: 'smooth', block: 'start' }) }
 
 function App() {
+  const [adminMode, setAdminMode] = useState(false)
   const [users, setUsers] = useState<User[]>([])
   const [slots, setSlots] = useState<Slot[]>([])
   const [reservations, setReservations] = useState<Reservation[]>([])
@@ -99,6 +101,10 @@ function App() {
     const [nextSlots] = await Promise.all([api.getSlots(), loadActivity(userId)])
     setSlots(nextSlots)
   }, [loadActivity])
+
+  const refreshSlots = useCallback(async () => {
+    setSlots(await api.getSlots())
+  }, [])
 
   useEffect(() => {
     let active = true
@@ -291,21 +297,26 @@ function App() {
   const tomorrowKey = toDateKey(tomorrow)
   const tomorrowOpenCount = futureSlots.filter((slot) => toDateKey(slot.startAt) === tomorrowKey && slot.available).length
 
+  function showCustomerSection(id: string) {
+    setAdminMode(false)
+    window.setTimeout(() => scrollToSection(id), 0)
+  }
+
   return (
     <div className="app-shell">
       <header className="topbar">
         <a className="brand" href="#top" aria-label="WaitFlow 홈"><span className="brand-mark" aria-hidden="true"><span /><span /><span /></span><span>WaitFlow</span></a>
-        <nav aria-label="주요 메뉴"><button type="button" onClick={() => scrollToSection('booking')}>예약하기</button><button type="button" onClick={() => scrollToSection('my-bookings')}>내 예약</button></nav>
-        <div className="account-picker">
+        <nav aria-label="주요 메뉴">{adminMode ? <button className="mode-toggle" type="button" onClick={() => showCustomerSection('booking')}>고객 화면</button> : <><button type="button" onClick={() => scrollToSection('booking')}>예약하기</button><button type="button" onClick={() => scrollToSection('my-bookings')}>내 예약</button><button className="mode-toggle" type="button" onClick={() => { setAdminMode(true); window.scrollTo({ top: 0, behavior: 'smooth' }) }}>운영 관리</button></>}</nav>
+        {adminMode ? <span className="admin-mode-badge">운영자 데모</span> : <div className="account-picker">
           <span className="avatar" aria-hidden="true">{selectedUser?.name?.slice(0, 1) ?? 'U'}</span>
           <label className="sr-only" htmlFor="demo-user">체험 사용자 선택</label>
           <select id="demo-user" value={selectedUserId ?? ''} onChange={(event) => setSelectedUserId(Number(event.target.value))} disabled={users.length === 0}>
             {users.map((user) => <option key={user.userId} value={user.userId}>{user.name}</option>)}
           </select>
-        </div>
+        </div>}
       </header>
 
-      <main id="top">
+      {adminMode ? <AdminPanel slots={slots} onBack={() => showCustomerSection('booking')} onSlotsChange={refreshSlots} /> : <main id="top">
         <section className="welcome" aria-labelledby="welcome-title">
           <div>
             <p className="eyebrow">간편한 예약과 빈자리 알림</p>
@@ -363,7 +374,7 @@ function App() {
                   {selectedDateSlots.map((slot) => {
                     const reserved = Boolean(reservationFor(slot.slotId))
                     const waiting = Boolean(waitlistFor(slot.slotId))
-                    return <button type="button" className={`${selectedSlotId === slot.slotId ? 'is-selected' : ''} ${slot.available ? '' : 'is-full'}`} key={slot.slotId} onClick={() => setSelectedSlotId(slot.slotId)} aria-pressed={selectedSlotId === slot.slotId}><strong>{timeFormatter.format(new Date(slot.startAt))}</strong><span>{reserved ? '예약 완료' : waiting ? '대기 중' : slot.available ? `${slot.remainingCapacity}자리 남음` : '현재 만석'}</span></button>
+                    return <button type="button" className={`${selectedSlotId === slot.slotId ? 'is-selected' : ''} ${slot.available ? '' : 'is-full'}`} key={slot.slotId} onClick={() => setSelectedSlotId(slot.slotId)} aria-pressed={selectedSlotId === slot.slotId}><strong>{timeFormatter.format(new Date(slot.startAt))}</strong><span>{reserved ? '예약 완료' : waiting ? '대기 중' : slot.status === 'CLOSED' ? '운영 마감' : slot.available ? `${slot.remainingCapacity}자리 남음` : '현재 만석'}</span></button>
                   })}
                 </div> : <div className="no-times"><span aria-hidden="true">○</span><strong>선택한 날짜에는 등록된 시간이 없어요</strong><p>원하시면 이 날짜에 새 일정이 열릴 때 알려드릴게요.</p><button type="button" disabled={!selectedService || !selectedDate || actionKey !== null} onClick={() => setDialog({ kind: 'condition', serviceName: selectedService, dateKey: selectedDate })}>빈자리 알림 신청</button></div>}
               </section>
@@ -376,8 +387,8 @@ function App() {
                 const reservation = reservationFor(selectedSlot.slotId)
                 const waitlist = waitlistFor(selectedSlot.slotId)
                 const notified = waitlist?.status === 'NOTIFIED'
-                const disabled = Boolean(reservation || (waitlist && !notified) || actionKey)
-                return <button className="summary-action" type="button" disabled={disabled} onClick={() => selectedSlot.available || notified ? void beginReservation(selectedSlot) : setDialog({ kind: 'wait', slot: selectedSlot })}>{reservation ? '이미 예약한 시간이에요' : waitlist && !notified ? '빈자리 알림을 기다리는 중' : actionKey === `slot-${selectedSlot.slotId}` ? '시간 확보 중…' : selectedSlot.available || notified ? '이 시간으로 예약하기' : '이 시간 빈자리 알림받기'}</button>
+                const disabled = Boolean(reservation || (waitlist && !notified) || actionKey || selectedSlot.status === 'CLOSED')
+                return <button className="summary-action" type="button" disabled={disabled} onClick={() => selectedSlot.available || notified ? void beginReservation(selectedSlot) : setDialog({ kind: 'wait', slot: selectedSlot })}>{reservation ? '이미 예약한 시간이에요' : waitlist && !notified ? '빈자리 알림을 기다리는 중' : selectedSlot.status === 'CLOSED' ? '운영 마감된 시간이에요' : actionKey === `slot-${selectedSlot.slotId}` ? '시간 확보 중…' : selectedSlot.available || notified ? '이 시간으로 예약하기' : '이 시간 빈자리 알림받기'}</button>
               })() : <button className="summary-action" type="button" disabled>시간을 선택해 주세요</button>}
               <p className="summary-note">예약을 시작하면 선택한 시간을 잠시 확보해요. 체험 화면에서는 결제하지 않아요.</p>
             </aside>
@@ -405,7 +416,7 @@ function App() {
 
           {historyItems.length > 0 && <div className="history-block"><button type="button" className="history-toggle" aria-expanded={historyOpen} onClick={() => setHistoryOpen((open) => !open)}>지난 예약 및 취소 내역 <span>{historyItems.length}</span><i aria-hidden="true">{historyOpen ? '⌃' : '⌄'}</i></button>{historyOpen && historyItems.map((reservation) => <div className="history-item" key={reservation.reservationId}><div><strong>{getService(reservation.serviceName).name}</strong><span>{formatDate(reservation.startAt)} · {formatTimeRange(reservation.startAt, reservation.endAt)}</span></div><span>{reservation.status === 'CANCELED' ? '취소됨' : '이용 완료'}</span></div>)}</div>}
         </section>
-      </main>
+      </main>}
 
       <footer><div className="brand brand--footer"><span className="brand-mark" aria-hidden="true"><span /><span /><span /></span><span>WaitFlow</span></div><p>원하는 시간은 예약하고, 빈자리는 기다리지 말고 알림받으세요.</p></footer>
 

@@ -50,6 +50,9 @@ public class ReservationCreationService {
         )) {
             throw new BusinessException(ErrorCode.ALREADY_RESERVED);
         }
+        if (slot.isClosed()) {
+            throw new BusinessException(ErrorCode.SLOT_CLOSED);
+        }
         if (!slot.isAvailable()) {
             throw new BusinessException(ErrorCode.SLOT_FULL);
         }

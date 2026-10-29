@@ -6,6 +6,12 @@ public enum ErrorCode {
     INVALID_REQUEST(HttpStatus.BAD_REQUEST, "요청 값이 올바르지 않습니다."),
     USER_NOT_FOUND(HttpStatus.NOT_FOUND, "사용자를 찾을 수 없습니다."),
     SLOT_NOT_FOUND(HttpStatus.NOT_FOUND, "예약 슬롯을 찾을 수 없습니다."),
+    SLOT_ALREADY_EXISTS(HttpStatus.CONFLICT, "같은 서비스와 시작 시간의 일정이 이미 있습니다."),
+    SLOT_CLOSED(HttpStatus.CONFLICT, "운영자가 마감한 예약 시간입니다."),
+    SLOT_CAPACITY_BELOW_RESERVED(
+        HttpStatus.CONFLICT,
+        "정원을 현재 예약 인원보다 작게 변경할 수 없습니다."
+    ),
     SLOT_FULL(HttpStatus.CONFLICT, "이미 예약이 완료된 시간입니다."),
     ALREADY_RESERVED(HttpStatus.CONFLICT, "이미 예약한 시간입니다."),
     INVALID_IDEMPOTENCY_KEY(HttpStatus.BAD_REQUEST, "Idempotency-Key가 올바르지 않습니다."),

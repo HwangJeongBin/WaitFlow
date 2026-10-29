@@ -64,6 +64,9 @@ public class ReservationHoldService {
 
         Slot slot = slotRepository.findById(slotId)
             .orElseThrow(() -> new BusinessException(ErrorCode.SLOT_NOT_FOUND));
+        if (slot.isClosed()) {
+            throw new BusinessException(ErrorCode.SLOT_CLOSED);
+        }
         int remainingCapacity = slot.getRemainingCapacity();
         if (remainingCapacity == 0) {
             throw new BusinessException(ErrorCode.SLOT_FULL);

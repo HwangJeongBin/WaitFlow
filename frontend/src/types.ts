@@ -11,6 +11,14 @@ export type Slot = {
   capacity: number
   remainingCapacity: number
   available: boolean
+  status: 'OPEN' | 'CLOSED'
+}
+
+export type SlotCreateInput = {
+  serviceName: string
+  startAt: string
+  endAt: string
+  capacity: number
 }
 
 export type ReservationStatus = 'RESERVED' | 'CANCELED'

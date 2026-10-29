@@ -5,6 +5,8 @@ import jakarta.persistence.Entity;
 import jakarta.persistence.GeneratedValue;
 import jakarta.persistence.GenerationType;
 import jakarta.persistence.Id;
+import jakarta.persistence.EnumType;
+import jakarta.persistence.Enumerated;
 import jakarta.persistence.PrePersist;
 import jakarta.persistence.Table;
 import java.time.OffsetDateTime;
@@ -33,6 +35,10 @@ public class Slot {
     @Column(name = "reserved_count", nullable = false)
     private int reservedCount;
 
+    @Enumerated(EnumType.STRING)
+    @Column(nullable = false, length = 20)
+    private SlotStatus status;
+
     @Column(nullable = false)
     private long version;
 
@@ -49,6 +55,7 @@ public class Slot {
         this.endAt = endAt;
         this.capacity = capacity;
         this.reservedCount = 0;
+        this.status = SlotStatus.OPEN;
         this.version = 0;
     }
 
@@ -83,7 +90,28 @@ public class Slot {
     }
 
     public boolean isAvailable() {
-        return reservedCount < capacity;
+        return status == SlotStatus.OPEN && reservedCount < capacity;
+    }
+
+    public void updateCapacity(int capacity) {
+        if (capacity <= 0) {
+            throw new IllegalArgumentException("Slot capacity must be positive");
+        }
+        if (capacity < reservedCount) {
+            throw new IllegalStateException("Slot capacity cannot be below reserved count");
+        }
+        this.capacity = capacity;
+    }
+
+    public void changeStatus(SlotStatus status) {
+        if (status == null) {
+            throw new IllegalArgumentException("Slot status must not be null");
+        }
+        this.status = status;
+    }
+
+    public boolean isClosed() {
+        return status == SlotStatus.CLOSED;
     }
 
     public int getRemainingCapacity() {
@@ -129,6 +157,10 @@ public class Slot {
 
     public int getReservedCount() {
         return reservedCount;
+    }
+
+    public SlotStatus getStatus() {
+        return status;
     }
 
     public long getVersion() {
