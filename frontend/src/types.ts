@@ -40,6 +40,10 @@ export type Reservation = {
   endAt: string
 }
 
+export type AdminReservation = Reservation & {
+  userName: string
+}
+
 export type ReservationHold = {
   holdId: string
   slotId: number

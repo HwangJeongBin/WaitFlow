@@ -32,6 +32,12 @@ POST /api/v1/slots/{slotId}/waitlists
 POST /api/v1/waitlists/conditions
 DELETE /api/v1/waitlists/{waitlistId}
 GET /api/v1/users/{userId}/waitlists
+GET /api/v1/admin/session
+POST /api/v1/admin/slots
+PATCH /api/v1/admin/slots/{slotId}/capacity
+PATCH /api/v1/admin/slots/{slotId}/status
+GET /api/v1/admin/reservations
+DELETE /api/v1/admin/reservations/{reservationId}
 ```
 
 전체 구성요소의 책임, 데이터 권한, 실패 정책과 현재 한계는
@@ -51,7 +57,7 @@ GET /api/v1/users/{userId}/waitlists
 | 비동기 알림 신뢰성 | 완료 | RabbitMQ retry/DLQ + Transactional Outbox + 중복 멱등성 |
 | 부하·장애·관측성 | 완료 | k6 반복 결과, 인프라 중단 테스트, Prometheus/Grafana |
 | 사용자 예약 Frontend | 완료 | 서비스·달력·시간 선택, 예약 확인, 빈자리 알림, 예정/지난 내역 관리 |
-| 운영자 일정 관리 | 완료 | 인증, 일정 생성, 정원 변경, 마감·재오픈과 사용자 예약 차단 |
+| 운영자 일정·예약 관리 | 완료 | 인증, 일정·정원·상태 관리, 고객 예약 조회와 운영 취소 |
 | 공개 운영 배포 | 범위 밖 | 외부 IdP, Secret 순환, 장기 Metric 보관 정책 필요 |
 
 핵심 Before/After 수치와 장애 검증 결과는
@@ -153,7 +159,9 @@ Frontend는 사용자가 서비스, 달력 날짜, 시간을 순서대로 선택
 상단의 `운영 관리`에서 운영자 로그인 화면으로 전환할 수 있다. 인증된 운영자는 새 Slot을 만들고,
 현재 예약 인원보다 작지 않은 범위에서 정원을 변경하며, 일정을 삭제하지 않고
 `OPEN/CLOSED` 상태로 마감하거나 다시 열 수 있다. 마감 상태는 직접 예약, Redis Hold,
-대기 등록과 모든 예약 동시성 전략에서 동일하게 거부된다. `/api/v1/admin/**`는 인증되지 않은
+대기 등록과 모든 예약 동시성 전략에서 동일하게 거부된다. 운영 화면은 최근 예약 100건을
+고객명·서비스·상태와 함께 조회하며, 운영자가 예약을 취소해도 사용자 취소와 같은 Transaction에서
+정원을 복구하고 대기자 알림을 처리한다. `/api/v1/admin/**`는 인증되지 않은
 요청에 JSON `401 Unauthorized`를 반환한다. 현재 계정 저장소는 로컬 포트폴리오 데모를 위한
 In-memory 방식이며, 공개 운영에서는 외부 IdP나 별도 관리자 계정 저장소로 교체해야 한다.
 

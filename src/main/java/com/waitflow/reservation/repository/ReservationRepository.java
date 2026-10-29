@@ -10,6 +10,8 @@ public interface ReservationRepository extends JpaRepository<Reservation, Long> 
 
     List<Reservation> findAllByUserIdOrderByCreatedAtDesc(Long userId);
 
+    List<Reservation> findFirst100ByOrderByCreatedAtDesc();
+
     boolean existsByUserIdAndSlotIdAndStatus(
         Long userId,
         Long slotId,

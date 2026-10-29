@@ -1,9 +1,9 @@
 import { cleanup, render, screen, waitFor } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
-import { afterEach, describe, expect, it, vi } from 'vitest'
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import AdminPanel from './AdminPanel'
 import { api } from './api'
-import type { Slot } from './types'
+import type { AdminReservation, Slot } from './types'
 
 const slot: Slot = {
   slotId: 201,
@@ -15,6 +15,23 @@ const slot: Slot = {
   available: true,
   status: 'OPEN',
 }
+
+const reservation: AdminReservation = {
+  reservationId: 301,
+  slotId: slot.slotId,
+  userId: 7,
+  userName: '김고객',
+  status: 'RESERVED',
+  createdAt: '2099-03-01T01:00:00Z',
+  canceledAt: null,
+  serviceName: slot.serviceName,
+  startAt: slot.startAt,
+  endAt: slot.endAt,
+}
+
+beforeEach(() => {
+  vi.spyOn(api, 'getAdminReservations').mockResolvedValue([])
+})
 
 afterEach(() => {
   cleanup()
@@ -60,5 +77,22 @@ describe('admin schedule management', () => {
     await waitFor(() => expect(updateStatus).toHaveBeenCalledWith(slot.slotId, 'CLOSED'))
     expect(onSlotsChange).toHaveBeenCalledOnce()
     expect(await screen.findByText('일정을 마감했습니다.')).toBeTruthy()
+  })
+
+  it('shows a customer reservation and cancels it after confirmation', async () => {
+    const browserUser = userEvent.setup()
+    vi.mocked(api.getAdminReservations).mockResolvedValue([reservation])
+    const cancelReservation = vi.spyOn(api, 'cancelAdminReservation').mockResolvedValue(undefined)
+    const onSlotsChange = vi.fn().mockResolvedValue(undefined)
+    render(<AdminPanel slots={[slot]} username="admin" onBack={vi.fn()} onLogout={vi.fn()} onUnauthorized={vi.fn()} onSlotsChange={onSlotsChange} />)
+
+    expect(await screen.findByText('김고객')).toBeTruthy()
+    await browserUser.click(screen.getByRole('button', { name: '예약 취소' }))
+    expect(await screen.findByRole('dialog')).toBeTruthy()
+    await browserUser.click(screen.getByRole('button', { name: '예약 취소하기' }))
+
+    await waitFor(() => expect(cancelReservation).toHaveBeenCalledWith(reservation.reservationId))
+    expect(onSlotsChange).toHaveBeenCalledOnce()
+    expect(await screen.findByText('김고객님의 예약을 취소했습니다.')).toBeTruthy()
   })
 })

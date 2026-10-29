@@ -1,6 +1,7 @@
 import type {
   ApiErrorBody,
   AdminSession,
+  AdminReservation,
   Reservation,
   ReservationHold,
   Slot,
@@ -91,6 +92,10 @@ export const api = {
     }
   },
   logoutAdmin: () => sessionStorage.removeItem(ADMIN_AUTHORIZATION_KEY),
+  getAdminReservations: () =>
+    adminRequest<AdminReservation[]>('/api/v1/admin/reservations'),
+  cancelAdminReservation: (reservationId: number) =>
+    adminRequest<void>(`/api/v1/admin/reservations/${reservationId}`, { method: 'DELETE' }),
   getUsers: () => request<User[]>('/api/v1/users'),
   getSlots: () => request<Slot[]>('/api/v1/slots'),
   createAdminSlot: (input: SlotCreateInput) =>

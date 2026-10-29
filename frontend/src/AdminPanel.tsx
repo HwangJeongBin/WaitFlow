@@ -1,6 +1,6 @@
-import { useMemo, useState } from 'react'
+import { useEffect, useMemo, useState } from 'react'
 import { ApiError, api } from './api'
-import type { Slot } from './types'
+import type { AdminReservation, Slot } from './types'
 
 type Props = {
   slots: Slot[]
@@ -66,6 +66,11 @@ export default function AdminPanel({ slots, username, onBack, onLogout, onUnauth
   const [capacityDrafts, setCapacityDrafts] = useState<Record<number, number>>({})
   const [actionKey, setActionKey] = useState<string | null>(null)
   const [notice, setNotice] = useState<AdminNotice>(null)
+  const [reservations, setReservations] = useState<AdminReservation[]>([])
+  const [reservationsLoading, setReservationsLoading] = useState(true)
+  const [reservationFilter, setReservationFilter] = useState<'ACTIVE' | 'CANCELED'>('ACTIVE')
+  const [reservationQuery, setReservationQuery] = useState('')
+  const [cancelCandidate, setCancelCandidate] = useState<AdminReservation | null>(null)
 
   const upcomingSlots = useMemo(() => slots
     .filter((slot) => new Date(slot.endAt).getTime() > Date.now())
@@ -78,6 +83,42 @@ export default function AdminPanel({ slots, username, onBack, onLogout, onUnauth
     (sum, slot) => sum + (slot.capacity - slot.remainingCapacity),
     0,
   )
+
+  const filteredReservations = useMemo(() => {
+    const query = reservationQuery.trim().toLocaleLowerCase()
+    return reservations.filter((reservation) => {
+      const matchesStatus = reservationFilter === 'ACTIVE'
+        ? reservation.status === 'RESERVED'
+        : reservation.status === 'CANCELED'
+      const matchesQuery = !query || [
+        reservation.userName,
+        reservation.serviceName,
+        String(reservation.reservationId),
+      ].some((value) => value.toLocaleLowerCase().includes(query))
+      return matchesStatus && matchesQuery
+    })
+  }, [reservationFilter, reservationQuery, reservations])
+
+  async function loadReservations() {
+    setReservationsLoading(true)
+    try {
+      setReservations(await api.getAdminReservations())
+    } catch (error) {
+      if (error instanceof ApiError && error.status === 401) {
+        onUnauthorized()
+        return
+      }
+      setNotice({ kind: 'error', message: errorMessage(error) })
+    } finally {
+      setReservationsLoading(false)
+    }
+  }
+
+  useEffect(() => {
+    void loadReservations()
+    // Authentication callbacks are stable for the lifetime of this mounted panel.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [])
 
   async function runAction(key: string, action: () => Promise<unknown>, success: string) {
     setActionKey(key)
@@ -109,6 +150,27 @@ export default function AdminPanel({ slots, username, onBack, onLogout, onUnauth
       endAt: `${date}T${endTime}:00+09:00`,
       capacity,
     }), '새 예약 일정을 등록했습니다.')
+  }
+
+  async function cancelReservation() {
+    if (!cancelCandidate) return
+    const reservationId = cancelCandidate.reservationId
+    setActionKey(`reservation-${reservationId}`)
+    setNotice(null)
+    try {
+      await api.cancelAdminReservation(reservationId)
+      await Promise.all([onSlotsChange(), loadReservations()])
+      setCancelCandidate(null)
+      setNotice({ kind: 'success', message: `${cancelCandidate.userName}님의 예약을 취소했습니다.` })
+    } catch (error) {
+      if (error instanceof ApiError && error.status === 401) {
+        onUnauthorized()
+        return
+      }
+      setNotice({ kind: 'error', message: errorMessage(error) })
+    } finally {
+      setActionKey(null)
+    }
   }
 
   return (
@@ -147,6 +209,26 @@ export default function AdminPanel({ slots, username, onBack, onLogout, onUnauth
           </div>
         </section>
       </section>
+
+      <section className="admin-reservations-card" aria-labelledby="admin-reservations-title">
+        <div className="section-title section-title--row"><div><span>예약 관리</span><h2 id="admin-reservations-title">고객 예약 현황</h2><p>최근 100건의 예약을 확인하고 필요한 경우 취소할 수 있어요.</p></div><button className="refresh-button" type="button" disabled={reservationsLoading || actionKey !== null} onClick={() => void loadReservations()}>↻ 새로고침</button></div>
+        <div className="admin-reservation-tools">
+          <div className="admin-reservation-tabs" role="tablist" aria-label="예약 상태"><button type="button" role="tab" aria-selected={reservationFilter === 'ACTIVE'} className={reservationFilter === 'ACTIVE' ? 'is-selected' : ''} onClick={() => setReservationFilter('ACTIVE')}>예약 확정 <span>{reservations.filter((item) => item.status === 'RESERVED').length}</span></button><button type="button" role="tab" aria-selected={reservationFilter === 'CANCELED'} className={reservationFilter === 'CANCELED' ? 'is-selected' : ''} onClick={() => setReservationFilter('CANCELED')}>취소 내역 <span>{reservations.filter((item) => item.status === 'CANCELED').length}</span></button></div>
+          <label className="admin-reservation-search"><span className="sr-only">예약 검색</span><input type="search" placeholder="고객명, 서비스, 예약번호 검색" value={reservationQuery} onChange={(event) => setReservationQuery(event.target.value)} /></label>
+        </div>
+        <div className="admin-reservation-list" aria-busy={reservationsLoading}>
+          {reservationsLoading && <div className="loading-copy">예약 현황을 불러오는 중…</div>}
+          {!reservationsLoading && filteredReservations.length === 0 && <div className="empty-row">조건에 맞는 예약이 없습니다.</div>}
+          {!reservationsLoading && filteredReservations.map((reservation) => <article className="admin-reservation-item" key={reservation.reservationId}>
+            <div className="admin-reservation-date"><strong>{new Date(reservation.startAt).getDate()}</strong><span>{new Intl.DateTimeFormat('ko-KR', { month: 'short', timeZone: 'Asia/Seoul' }).format(new Date(reservation.startAt))}</span></div>
+            <div className="admin-reservation-customer"><span className={`status-chip ${reservation.status === 'RESERVED' ? 'status-chip--reserved' : ''}`}>{reservation.status === 'RESERVED' ? '예약 확정' : '취소됨'}</span><h3>{reservation.userName}</h3><p>예약번호 #{reservation.reservationId} · {serviceLabel(reservation.serviceName)}</p></div>
+            <div className="admin-reservation-time"><strong>{dateFormatter.format(new Date(reservation.startAt))}</strong><span>{timeFormatter.format(new Date(reservation.startAt))}–{timeFormatter.format(new Date(reservation.endAt))}</span></div>
+            {reservation.status === 'RESERVED' ? <button className="admin-reservation-cancel" type="button" disabled={actionKey !== null} onClick={() => setCancelCandidate(reservation)}>예약 취소</button> : <span className="admin-reservation-canceled-at">{reservation.canceledAt ? `${dateFormatter.format(new Date(reservation.canceledAt))} 취소` : '취소 완료'}</span>}
+          </article>)}
+        </div>
+      </section>
+
+      {cancelCandidate && <div className="dialog-backdrop" role="presentation"><section className="dialog" role="dialog" aria-modal="true" aria-labelledby="admin-cancel-title"><button className="dialog-close" type="button" aria-label="닫기" disabled={actionKey !== null} onClick={() => setCancelCandidate(null)}>×</button><span className="dialog-icon dialog-icon--danger" aria-hidden="true">!</span><h2 id="admin-cancel-title">이 예약을 취소할까요?</h2><p>{cancelCandidate.userName}님의 {serviceLabel(cancelCandidate.serviceName)} 예약입니다. 취소된 자리는 다음 대기자에게 안내돼요.</p><div className="dialog-actions"><button type="button" className="dialog-secondary" disabled={actionKey !== null} onClick={() => setCancelCandidate(null)}>돌아가기</button><button type="button" className="dialog-danger" disabled={actionKey !== null} onClick={() => void cancelReservation()}>{actionKey ? '취소 중…' : '예약 취소하기'}</button></div></section></div>}
     </main>
   )
 }
