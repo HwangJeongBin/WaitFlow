@@ -1,6 +1,58 @@
 name: waitflow
 
 services:
+  backend:
+    profiles: ["app"]
+    build:
+      context: .
+      dockerfile: Dockerfile
+    container_name: waitflow-backend
+    environment:
+      WAITFLOW_DB_URL: jdbc:postgresql://postgres:5432/waitflow
+      WAITFLOW_DB_USERNAME: waitflow
+      WAITFLOW_DB_PASSWORD: waitflow
+      WAITFLOW_REDIS_HOST: redis
+      WAITFLOW_REDIS_PORT: 6379
+      WAITFLOW_RABBITMQ_HOST: rabbitmq
+      WAITFLOW_RABBITMQ_PORT: 5672
+      WAITFLOW_RABBITMQ_USERNAME: waitflow
+      WAITFLOW_RABBITMQ_PASSWORD: waitflow
+      WAITFLOW_NOTIFICATION_MQ_ENABLED: "true"
+      WAITFLOW_ADMIN_USERNAME: ${WAITFLOW_ADMIN_USERNAME:-admin}
+      WAITFLOW_ADMIN_PASSWORD: ${WAITFLOW_ADMIN_PASSWORD:-waitflow-admin}
+    ports:
+      - "${WAITFLOW_BACKEND_PORT:-8080}:8080"
+    depends_on:
+      postgres:
+        condition: service_healthy
+      redis:
+        condition: service_healthy
+      rabbitmq:
+        condition: service_healthy
+    healthcheck:
+      test: ["CMD-SHELL", "wget -qO- http://localhost:8080/actuator/health | grep -q '\"status\":\"UP\"'"]
+      interval: 5s
+      timeout: 3s
+      retries: 20
+      start_period: 30s
+
+  frontend:
+    profiles: ["app"]
+    build:
+      context: ./frontend
+      dockerfile: Dockerfile
+    container_name: waitflow-frontend
+    ports:
+      - "${WAITFLOW_FRONTEND_PORT:-5173}:80"
+    depends_on:
+      backend:
+        condition: service_healthy
+    healthcheck:
+      test: ["CMD", "wget", "-qO-", "http://127.0.0.1/health"]
+      interval: 5s
+      timeout: 3s
+      retries: 10
+
   postgres:
     image: postgres:17-alpine
     container_name: waitflow-postgres

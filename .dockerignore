@@ -1,0 +1,11 @@
+.git
+.github
+.idea
+.vscode
+docs
+frontend
+infra
+load-tests
+target
+.env
+*.log

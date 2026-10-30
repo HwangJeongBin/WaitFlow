@@ -64,6 +64,7 @@ GET /api/v1/admin/analytics
 | 사용자 예약 Frontend | 완료 | 서비스·달력·시간 선택, 예약 확인, 빈자리 알림, 예정/지난 내역 관리 |
 | 운영자 일정·예약·대기·분석 | 완료 | 인증, 운영 관리, 예약 가동률과 대기 전환율 조회 |
 | 자동 CI | 완료 | GitHub Actions에서 Backend 전체 검증과 Frontend 테스트·빌드 수행 |
+| 컨테이너 Full-stack 데모 | 완료 | App Profile 하나로 Frontend·Backend·필수 인프라 기동 |
 | 공개 운영 배포 | 범위 밖 | 외부 IdP, Secret 순환, 장기 Metric 보관 정책 필요 |
 
 핵심 Before/After 수치와 장애 검증 결과는
@@ -123,6 +124,25 @@ Sort로 238.809ms가 걸렸지만, 분리 후 두 Index Scan의 합계는 0.329m
 기록한다.
 
 ## 로컬 실행 준비
+
+리뷰어가 전체 화면과 API를 가장 빠르게 확인하려면 App Profile로 실행한다. Backend와
+Frontend Image를 빌드하고 PostgreSQL, Redis, RabbitMQ까지 함께 시작한다.
+
+```shell
+docker compose --profile app up --build -d
+```
+
+- Frontend: `http://localhost:5173`
+- API와 Swagger UI: `http://localhost:8080`, `http://localhost:8080/swagger-ui.html`
+- 운영 화면 데모 계정: `admin` / `waitflow-admin`
+
+컨테이너를 중지할 때는 데이터 Volume을 보존하는 다음 명령을 사용한다.
+
+```shell
+docker compose --profile app down
+```
+
+소스 코드를 직접 실행하며 개발하려면 아래 절차를 사용한다.
 
 ```shell
 docker compose up -d postgres redis
