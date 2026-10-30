@@ -58,3 +58,40 @@ jobs:
 
       - name: Build frontend
         run: npm run build
+
+  container-smoke:
+    name: Container smoke
+    needs: [backend, frontend]
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    env:
+      COMPOSE_PROGRESS: plain
+
+    steps:
+      - name: Check out repository
+        uses: actions/checkout@v7
+
+      - name: Validate Compose model
+        run: docker compose --profile app config > /dev/null
+
+      - name: Build and start full stack
+        run: docker compose --profile app up --build --wait --wait-timeout 240
+
+      - name: Verify frontend and API proxy
+        run: |
+          curl --fail --silent --show-error --retry 5 --retry-connrefused \
+            http://localhost:5173/health
+          curl --fail --silent --show-error --retry 5 --retry-connrefused \
+            http://localhost:5173/api/v1/slots | grep -q '"slotId"'
+          curl --fail --silent --show-error --user admin:waitflow-admin \
+            http://localhost:5173/api/v1/admin/session | grep -q '"username":"admin"'
+
+      - name: Show container diagnostics
+        if: failure()
+        run: |
+          docker compose --profile app ps
+          docker compose --profile app logs --no-color --tail=200
+
+      - name: Stop full stack
+        if: always()
+        run: docker compose --profile app down --volumes --remove-orphans
