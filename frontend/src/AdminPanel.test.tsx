@@ -59,6 +59,7 @@ describe('admin schedule management', () => {
     const browserUser = userEvent.setup()
     const onSlotsChange = vi.fn().mockResolvedValue(undefined)
     const createSlot = vi.spyOn(api, 'createAdminSlot').mockResolvedValue(slot)
+    const getAnalytics = vi.mocked(api.getAdminAnalytics)
     render(<AdminPanel slots={[]} username="admin" onBack={vi.fn()} onLogout={vi.fn()} onUnauthorized={vi.fn()} onSlotsChange={onSlotsChange} />)
 
     await browserUser.selectOptions(screen.getByLabelText('서비스'), 'Premium Wash')
@@ -75,6 +76,7 @@ describe('admin schedule management', () => {
       capacity: 4,
     }))
     expect(onSlotsChange).toHaveBeenCalledOnce()
+    await waitFor(() => expect(getAnalytics).toHaveBeenCalledTimes(2))
     expect(await screen.findByText('새 예약 일정을 등록했습니다.')).toBeTruthy()
   })
 

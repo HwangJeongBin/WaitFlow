@@ -37,9 +37,28 @@ public interface WaitlistRepository extends JpaRepository<Waitlist, Long> {
 
     List<Waitlist> findFirst100ByOrderByCreatedAtDesc();
 
-    long countByStatus(WaitlistStatus status);
-
-    long countByStatusIn(Collection<WaitlistStatus> statuses);
+    @Query("""
+        select coalesce(sum(case
+            when waitlist.status in (
+              com.waitflow.waitlist.domain.WaitlistStatus.WAITING,
+              com.waitflow.waitlist.domain.WaitlistStatus.NOTIFIED
+            ) then 1 else 0
+          end), 0) as activeWaitlists,
+          coalesce(sum(case
+            when waitlist.status = com.waitflow.waitlist.domain.WaitlistStatus.NOTIFIED
+            then 1 else 0
+          end), 0) as notifiedWaitlists,
+          coalesce(sum(case
+            when waitlist.status = com.waitflow.waitlist.domain.WaitlistStatus.RESERVED
+            then 1 else 0
+          end), 0) as convertedWaitlists,
+          coalesce(sum(case
+            when waitlist.status = com.waitflow.waitlist.domain.WaitlistStatus.CANCELED
+            then 1 else 0
+          end), 0) as canceledWaitlists
+        from Waitlist waitlist
+        """)
+    WaitlistAnalyticsProjection summarizeStatuses();
 
     List<Waitlist> findAllBySlotIdAndStatusOrderByCreatedAtAsc(
         Long slotId,

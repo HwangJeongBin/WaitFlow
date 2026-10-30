@@ -40,6 +40,7 @@ GET /api/v1/admin/reservations
 DELETE /api/v1/admin/reservations/{reservationId}
 GET /api/v1/admin/waitlists
 DELETE /api/v1/admin/waitlists/{waitlistId}
+GET /api/v1/admin/analytics
 ```
 
 전체 구성요소의 책임, 데이터 권한, 실패 정책과 현재 한계는
@@ -59,7 +60,7 @@ DELETE /api/v1/admin/waitlists/{waitlistId}
 | 비동기 알림 신뢰성 | 완료 | RabbitMQ retry/DLQ + Transactional Outbox + 중복 멱등성 |
 | 부하·장애·관측성 | 완료 | k6 반복 결과, 인프라 중단 테스트, Prometheus/Grafana |
 | 사용자 예약 Frontend | 완료 | 서비스·달력·시간 선택, 예약 확인, 빈자리 알림, 예정/지난 내역 관리 |
-| 운영자 일정·예약·대기 관리 | 완료 | 인증, 일정 관리, 고객 예약·대기 조회와 운영 취소 |
+| 운영자 일정·예약·대기·분석 | 완료 | 인증, 운영 관리, 예약 가동률과 대기 전환율 조회 |
 | 공개 운영 배포 | 범위 밖 | 외부 IdP, Secret 순환, 장기 Metric 보관 정책 필요 |
 
 핵심 Before/After 수치와 장애 검증 결과는

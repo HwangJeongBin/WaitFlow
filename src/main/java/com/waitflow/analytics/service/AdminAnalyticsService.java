@@ -4,13 +4,12 @@ import com.waitflow.analytics.dto.AdminAnalyticsResponse;
 import com.waitflow.reservation.repository.ReservationRepository;
 import com.waitflow.slot.repository.SlotAnalyticsProjection;
 import com.waitflow.slot.repository.SlotRepository;
-import com.waitflow.waitlist.domain.WaitlistStatus;
+import com.waitflow.waitlist.repository.WaitlistAnalyticsProjection;
 import com.waitflow.waitlist.repository.WaitlistRepository;
 import java.math.BigDecimal;
 import java.math.RoundingMode;
 import java.time.OffsetDateTime;
 import java.time.ZoneOffset;
-import java.util.List;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
@@ -35,9 +34,9 @@ public class AdminAnalyticsService {
     public AdminAnalyticsResponse getSummary() {
         OffsetDateTime now = OffsetDateTime.now(ZoneOffset.UTC);
         SlotAnalyticsProjection slots = slotRepository.summarizeUpcoming(now);
-        long notified = waitlistRepository.countByStatus(WaitlistStatus.NOTIFIED);
-        long converted = waitlistRepository.countByStatus(WaitlistStatus.RESERVED);
-        long canceled = waitlistRepository.countByStatus(WaitlistStatus.CANCELED);
+        WaitlistAnalyticsProjection waitlists = waitlistRepository.summarizeStatuses();
+        long converted = waitlists.getConvertedWaitlists();
+        long canceled = waitlists.getCanceledWaitlists();
         long resolved = converted + canceled;
 
         return new AdminAnalyticsResponse(
@@ -48,11 +47,8 @@ public class AdminAnalyticsService {
             slots.getReservedSeats(),
             percentage(slots.getReservedSeats(), slots.getTotalCapacity()),
             reservationRepository.countUpcomingActive(now),
-            waitlistRepository.countByStatusIn(List.of(
-                WaitlistStatus.WAITING,
-                WaitlistStatus.NOTIFIED
-            )),
-            notified,
+            waitlists.getActiveWaitlists(),
+            waitlists.getNotifiedWaitlists(),
             converted,
             canceled,
             resolved,

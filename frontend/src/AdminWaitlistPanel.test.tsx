@@ -32,7 +32,8 @@ describe('admin waitlist management', () => {
     const browserUser = userEvent.setup()
     vi.spyOn(api, 'getAdminWaitlists').mockResolvedValue([waitlist])
     const cancelWaitlist = vi.spyOn(api, 'cancelAdminWaitlist').mockResolvedValue(undefined)
-    render(<AdminWaitlistPanel onUnauthorized={vi.fn()} />)
+    const onChange = vi.fn()
+    render(<AdminWaitlistPanel onUnauthorized={vi.fn()} onChange={onChange} />)
 
     expect(await screen.findByText('이대기')).toBeTruthy()
     await browserUser.click(screen.getByRole('button', { name: '대기 취소' }))
@@ -40,6 +41,7 @@ describe('admin waitlist management', () => {
     await browserUser.click(screen.getByRole('button', { name: '대기 취소하기' }))
 
     await waitFor(() => expect(cancelWaitlist).toHaveBeenCalledWith(waitlist.waitlistId))
+    expect(onChange).toHaveBeenCalledOnce()
     expect(await screen.findByText('이대기님의 대기 신청을 취소했습니다.')).toBeTruthy()
   })
 })

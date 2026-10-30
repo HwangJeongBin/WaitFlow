@@ -9,7 +9,7 @@ import com.waitflow.analytics.dto.AdminAnalyticsResponse;
 import com.waitflow.reservation.repository.ReservationRepository;
 import com.waitflow.slot.repository.SlotAnalyticsProjection;
 import com.waitflow.slot.repository.SlotRepository;
-import com.waitflow.waitlist.domain.WaitlistStatus;
+import com.waitflow.waitlist.repository.WaitlistAnalyticsProjection;
 import com.waitflow.waitlist.repository.WaitlistRepository;
 import org.junit.jupiter.api.Test;
 
@@ -21,16 +21,18 @@ class AdminAnalyticsServiceTest {
         ReservationRepository reservationRepository = mock(ReservationRepository.class);
         WaitlistRepository waitlistRepository = mock(WaitlistRepository.class);
         SlotAnalyticsProjection slots = mock(SlotAnalyticsProjection.class);
+        WaitlistAnalyticsProjection waitlists = mock(WaitlistAnalyticsProjection.class);
         when(slots.getUpcomingSlots()).thenReturn(8L);
         when(slots.getOpenSlots()).thenReturn(6L);
         when(slots.getTotalCapacity()).thenReturn(20L);
         when(slots.getReservedSeats()).thenReturn(9L);
         when(slotRepository.summarizeUpcoming(any())).thenReturn(slots);
         when(reservationRepository.countUpcomingActive(any())).thenReturn(9L);
-        when(waitlistRepository.countByStatusIn(any())).thenReturn(7L);
-        when(waitlistRepository.countByStatus(WaitlistStatus.NOTIFIED)).thenReturn(2L);
-        when(waitlistRepository.countByStatus(WaitlistStatus.RESERVED)).thenReturn(6L);
-        when(waitlistRepository.countByStatus(WaitlistStatus.CANCELED)).thenReturn(2L);
+        when(waitlists.getActiveWaitlists()).thenReturn(7L);
+        when(waitlists.getNotifiedWaitlists()).thenReturn(2L);
+        when(waitlists.getConvertedWaitlists()).thenReturn(6L);
+        when(waitlists.getCanceledWaitlists()).thenReturn(2L);
+        when(waitlistRepository.summarizeStatuses()).thenReturn(waitlists);
         AdminAnalyticsService service = new AdminAnalyticsService(
             slotRepository,
             reservationRepository,
@@ -55,7 +57,9 @@ class AdminAnalyticsServiceTest {
         ReservationRepository reservationRepository = mock(ReservationRepository.class);
         WaitlistRepository waitlistRepository = mock(WaitlistRepository.class);
         SlotAnalyticsProjection slots = mock(SlotAnalyticsProjection.class);
+        WaitlistAnalyticsProjection waitlists = mock(WaitlistAnalyticsProjection.class);
         when(slotRepository.summarizeUpcoming(any())).thenReturn(slots);
+        when(waitlistRepository.summarizeStatuses()).thenReturn(waitlists);
         AdminAnalyticsService service = new AdminAnalyticsService(
             slotRepository,
             reservationRepository,

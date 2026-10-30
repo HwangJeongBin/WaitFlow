@@ -37,6 +37,7 @@
 
 ### 관측과 검증
 
+- [운영 Analytics](OPERATIONAL_ANALYTICS.md)
 - [Prometheus / Grafana 관측성](OBSERVABILITY.md)
 - [검증 및 성능 결과](PERFORMANCE_RESULTS.md)
 - [핵심 예약 여정 E2E](E2E_TEST.md)
