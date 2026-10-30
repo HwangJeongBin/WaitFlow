@@ -1,5 +1,7 @@
 # WaitFlow
 
+[![CI](https://github.com/HwangJeongBin/-/actions/workflows/ci.yml/badge.svg)](https://github.com/HwangJeongBin/-/actions/workflows/ci.yml)
+
 예약 취소로 생긴 슬롯을 대기 사용자에게 알리고, 동일 슬롯에 요청이 집중되는 상황의 데이터 정합성과 성능을 실험하는 Spring Boot 프로젝트다.
 
 ## 기술 구성
@@ -61,12 +63,17 @@ GET /api/v1/admin/analytics
 | 부하·장애·관측성 | 완료 | k6 반복 결과, 인프라 중단 테스트, Prometheus/Grafana |
 | 사용자 예약 Frontend | 완료 | 서비스·달력·시간 선택, 예약 확인, 빈자리 알림, 예정/지난 내역 관리 |
 | 운영자 일정·예약·대기·분석 | 완료 | 인증, 운영 관리, 예약 가동률과 대기 전환율 조회 |
+| 자동 CI | 완료 | GitHub Actions에서 Backend 전체 검증과 Frontend 테스트·빌드 수행 |
 | 공개 운영 배포 | 범위 밖 | 외부 IdP, Secret 순환, 장기 Metric 보관 정책 필요 |
 
 핵심 Before/After 수치와 장애 검증 결과는
 [`검증 및 성능 결과`](docs/PERFORMANCE_RESULTS.md)에 통합해 기록한다. 현재 단계는
 포트폴리오 MVP와 설계 검증이 완료된 상태이며, 남은 항목은 제품 기능보다 배포 대상에
 맞춘 운영 고도화다.
+
+Push와 Pull Request에서는 [GitHub Actions CI](.github/workflows/ci.yml)가 Backend와
+Frontend를 독립적으로 검증한다. Backend Job은 Testcontainers를 포함한 Maven 전체
+검증을, Frontend Job은 Lockfile 기반 설치 후 테스트와 Production build를 수행한다.
 
 예약 생성은 선택적인 `Idempotency-Key` 헤더를 지원한다. 같은 키와 같은 요청의
 재전송은 최초 생성된 예약 응답을 반환하며, 다른 요청에 같은 키를 재사용하면
