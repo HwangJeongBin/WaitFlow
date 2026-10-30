@@ -4,6 +4,7 @@ import type { AdminWaitlist } from './types'
 
 type Props = {
   onUnauthorized: () => void
+  onChange?: () => void
 }
 
 const ACTIVE_STATUSES = new Set(['WAITING', 'NOTIFIED'])
@@ -37,7 +38,7 @@ function scheduleLabel(waitlist: AdminWaitlist) {
   return `${dateFormatter.format(new Date(startAt))} · ${timeFormatter.format(new Date(startAt))}–${timeFormatter.format(new Date(endAt))}`
 }
 
-export default function AdminWaitlistPanel({ onUnauthorized }: Props) {
+export default function AdminWaitlistPanel({ onUnauthorized, onChange }: Props) {
   const [waitlists, setWaitlists] = useState<AdminWaitlist[]>([])
   const [loading, setLoading] = useState(true)
   const [filter, setFilter] = useState<'ACTIVE' | 'HISTORY'>('ACTIVE')
@@ -88,6 +89,7 @@ export default function AdminWaitlistPanel({ onUnauthorized }: Props) {
     try {
       await api.cancelAdminWaitlist(cancelCandidate.waitlistId)
       await loadWaitlists()
+      onChange?.()
       setNotice({ kind: 'success', message: `${cancelCandidate.userName}님의 대기 신청을 취소했습니다.` })
       setCancelCandidate(null)
     } catch (error) {

@@ -1,5 +1,6 @@
 import { useEffect, useMemo, useState } from 'react'
 import { ApiError, api } from './api'
+import AdminAnalyticsPanel from './AdminAnalyticsPanel'
 import AdminWaitlistPanel from './AdminWaitlistPanel'
 import type { AdminReservation, Slot } from './types'
 
@@ -72,19 +73,11 @@ export default function AdminPanel({ slots, username, onBack, onLogout, onUnauth
   const [reservationFilter, setReservationFilter] = useState<'ACTIVE' | 'CANCELED'>('ACTIVE')
   const [reservationQuery, setReservationQuery] = useState('')
   const [cancelCandidate, setCancelCandidate] = useState<AdminReservation | null>(null)
+  const [analyticsVersion, setAnalyticsVersion] = useState(0)
 
   const upcomingSlots = useMemo(() => slots
     .filter((slot) => new Date(slot.endAt).getTime() > Date.now())
     .sort((left, right) => new Date(left.startAt).getTime() - new Date(right.startAt).getTime()), [slots])
-  const openCount = upcomingSlots.filter((slot) => slot.status === 'OPEN').length
-  const totalCapacity = upcomingSlots
-    .filter((slot) => slot.status === 'OPEN')
-    .reduce((sum, slot) => sum + slot.capacity, 0)
-  const reservedCount = upcomingSlots.reduce(
-    (sum, slot) => sum + (slot.capacity - slot.remainingCapacity),
-    0,
-  )
-
   const filteredReservations = useMemo(() => {
     const query = reservationQuery.trim().toLocaleLowerCase()
     return reservations.filter((reservation) => {
@@ -127,6 +120,7 @@ export default function AdminPanel({ slots, username, onBack, onLogout, onUnauth
     try {
       await action()
       await onSlotsChange()
+      setAnalyticsVersion((version) => version + 1)
       setNotice({ kind: 'success', message: success })
     } catch (error) {
       if (error instanceof ApiError && error.status === 401) {
@@ -161,6 +155,7 @@ export default function AdminPanel({ slots, username, onBack, onLogout, onUnauth
     try {
       await api.cancelAdminReservation(reservationId)
       await Promise.all([onSlotsChange(), loadReservations()])
+      setAnalyticsVersion((version) => version + 1)
       setCancelCandidate(null)
       setNotice({ kind: 'success', message: `${cancelCandidate.userName}님의 예약을 취소했습니다.` })
     } catch (error) {
@@ -178,7 +173,7 @@ export default function AdminPanel({ slots, username, onBack, onLogout, onUnauth
     <main className="admin-page" id="top">
       <section className="admin-hero">
         <div><p className="eyebrow">{username} 운영자</p><h1>예약 일정을<br />관리하세요</h1><p>새로운 시간을 열고, 정원을 조정하거나 운영이 어려운 일정을 마감할 수 있어요.</p><div className="admin-hero-actions"><button type="button" className="admin-back" onClick={onBack}>← 고객 화면</button><button type="button" className="admin-logout" onClick={onLogout}>로그아웃</button></div></div>
-        <div className="admin-stats" aria-label="운영 현황"><div><span>운영 중 일정</span><strong>{openCount}</strong></div><div><span>전체 정원</span><strong>{totalCapacity}</strong></div><div><span>예약 인원</span><strong>{reservedCount}</strong></div></div>
+        <AdminAnalyticsPanel onUnauthorized={onUnauthorized} refreshKey={analyticsVersion} />
       </section>
 
       <div className="admin-security-note"><span aria-hidden="true">✓</span><p><strong>운영자 인증이 적용되어 있습니다.</strong> 관리 API는 인증된 ADMIN 계정만 호출할 수 있어요.</p></div>
@@ -229,7 +224,7 @@ export default function AdminPanel({ slots, username, onBack, onLogout, onUnauth
         </div>
       </section>
 
-      <AdminWaitlistPanel onUnauthorized={onUnauthorized} />
+      <AdminWaitlistPanel onUnauthorized={onUnauthorized} onChange={() => setAnalyticsVersion((version) => version + 1)} />
 
       {cancelCandidate && <div className="dialog-backdrop" role="presentation"><section className="dialog" role="dialog" aria-modal="true" aria-labelledby="admin-cancel-title"><button className="dialog-close" type="button" aria-label="닫기" disabled={actionKey !== null} onClick={() => setCancelCandidate(null)}>×</button><span className="dialog-icon dialog-icon--danger" aria-hidden="true">!</span><h2 id="admin-cancel-title">이 예약을 취소할까요?</h2><p>{cancelCandidate.userName}님의 {serviceLabel(cancelCandidate.serviceName)} 예약입니다. 취소된 자리는 다음 대기자에게 안내돼요.</p><div className="dialog-actions"><button type="button" className="dialog-secondary" disabled={actionKey !== null} onClick={() => setCancelCandidate(null)}>돌아가기</button><button type="button" className="dialog-danger" disabled={actionKey !== null} onClick={() => void cancelReservation()}>{actionKey ? '취소 중…' : '예약 취소하기'}</button></div></section></div>}
     </main>

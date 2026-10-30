@@ -357,24 +357,16 @@ Broker 복구 뒤 Poller가 Publisher Confirm을 받을 때까지 재시도하�
 
 ## 문서
 
-- [아키텍처와 현재 한계](docs/ARCHITECTURE.md)
-- [검증 및 성능 결과](docs/PERFORMANCE_RESULTS.md)
-- [성능 실험 프로토콜](docs/experiments/EXPERIMENT_PROTOCOL.md)
-- [2026-10-15 k6 반복 측정 결과](docs/experiments/K6_REPEATED_RESULTS_2026-10-15.md)
-- [데이터 분석](docs/DATA_ANALYSIS.md)
-- [핵심 예약 여정 E2E 테스트](docs/E2E_TEST.md)
-- [장애 및 경계 테스트](docs/FAILURE_TESTS.md)
-- [예약 생성 Idempotency](docs/IDEMPOTENCY.md)
-- [Redis TTL 예약 Hold](docs/RESERVATION_HOLD.md)
-- [RabbitMQ 비동기 빈자리 알림](docs/ASYNC_NOTIFICATION.md)
-- [DLQ 확인 및 안전한 재처리](docs/DLQ_OPERATIONS.md)
-- [Database Migration 운영 규칙](docs/DATABASE_MIGRATIONS.md)
-- [실제 알림 전달 파이프라인 설계](docs/NOTIFICATION_DELIVERY_DESIGN.md)
-- [Transactional Outbox](docs/TRANSACTIONAL_OUTBOX.md)
-- [Prometheus / Grafana 관측성](docs/OBSERVABILITY.md)
-- [조건 기반 Waitlist](docs/CONDITIONAL_WAITLIST.md)
-- [Waitlist 재예약 연결](docs/WAITLIST_RESERVATION.md)
-- [ADR 001: 기본 예약 동시성 전략](docs/decisions/001-default-reservation-concurrency-strategy.md)
-- [ADR 002: PostgreSQL Source of Truth와 Redis 경계](docs/decisions/002-postgresql-source-of-truth.md)
-- [ADR 003: 빈자리 알림 전달과 Transactional Outbox](docs/decisions/003-vacancy-notification-delivery.md)
-- [ADR 004: Flyway 기반 Versioned Database Migration](docs/decisions/004-versioned-database-migrations.md)
+전체 문서는 [문서 안내](docs/README.md)에서 주제와 읽기 순서별로 찾을 수 있다.
+
+처음 확인할 문서:
+
+1. [아키텍처와 현재 한계](docs/ARCHITECTURE.md)
+2. [검증 및 성능 결과](docs/PERFORMANCE_RESULTS.md)
+3. [핵심 예약 여정 E2E 테스트](docs/E2E_TEST.md)
+4. [장애 및 경계 테스트](docs/FAILURE_TESTS.md)
+5. [Architecture Decision Records](docs/README.md#architecture-decision-records)
+
+새 작업의 계획과 결과를 남길 때는 [경량 작업 흐름](docs/WORKFLOW.md)을 사용한다. 작은
+변경에는 별도 보고서를 만들지 않고, 중간 이상 규모 작업만 하나의 작업 문서에서 계획과
+실제 결과를 함께 관리한다.

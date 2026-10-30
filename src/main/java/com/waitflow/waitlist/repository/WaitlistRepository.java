@@ -37,6 +37,10 @@ public interface WaitlistRepository extends JpaRepository<Waitlist, Long> {
 
     List<Waitlist> findFirst100ByOrderByCreatedAtDesc();
 
+    long countByStatus(WaitlistStatus status);
+
+    long countByStatusIn(Collection<WaitlistStatus> statuses);
+
     List<Waitlist> findAllBySlotIdAndStatusOrderByCreatedAtAsc(
         Long slotId,
         WaitlistStatus status

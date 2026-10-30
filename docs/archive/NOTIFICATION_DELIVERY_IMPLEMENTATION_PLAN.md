@@ -1,5 +1,10 @@
 # 실제 알림 전달 파이프라인 설계
 
+> **보관 문서**: 실제 알림 전달 기능의 구현 전 설계와 단계별 계획을 보존한다. 현재 운영
+> 동작은 [비동기 알림](../ASYNC_NOTIFICATION.md),
+> [Transactional Outbox](../TRANSACTIONAL_OUTBOX.md),
+> [관측성](../OBSERVABILITY.md)을 우선한다.
+>
 > 구현 상태 (2026-10-19): Event 계약, Consumer Inbox, Delivery Ledger, Lease Worker,
 > Webhook Provider, 관측성과 전체 E2E까지 네 단계 구현을 완료했다.
 

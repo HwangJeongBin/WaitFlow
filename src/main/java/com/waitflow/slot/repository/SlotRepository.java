@@ -49,5 +49,24 @@ public interface SlotRepository extends JpaRepository<Slot, Long> {
         @Param("availableFrom") OffsetDateTime availableFrom,
         @Param("availableUntil") OffsetDateTime availableUntil
     );
+
+    @Query("""
+        select count(slot) as upcomingSlots,
+          coalesce(sum(case
+            when slot.status = com.waitflow.slot.domain.SlotStatus.OPEN then 1
+            else 0
+          end), 0) as openSlots,
+          coalesce(sum(case
+            when slot.status = com.waitflow.slot.domain.SlotStatus.OPEN then slot.capacity
+            else 0
+          end), 0) as totalCapacity,
+          coalesce(sum(case
+            when slot.status = com.waitflow.slot.domain.SlotStatus.OPEN then slot.reservedCount
+            else 0
+          end), 0) as reservedSeats
+        from Slot slot
+        where slot.endAt > :now
+        """)
+    SlotAnalyticsProjection summarizeUpcoming(@Param("now") OffsetDateTime now);
 }
 

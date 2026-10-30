@@ -1,6 +1,7 @@
 import type {
   ApiErrorBody,
   AdminSession,
+  AdminAnalytics,
   AdminReservation,
   AdminWaitlist,
   Reservation,
@@ -95,6 +96,8 @@ export const api = {
   logoutAdmin: () => sessionStorage.removeItem(ADMIN_AUTHORIZATION_KEY),
   getAdminReservations: () =>
     adminRequest<AdminReservation[]>('/api/v1/admin/reservations'),
+  getAdminAnalytics: () =>
+    adminRequest<AdminAnalytics>('/api/v1/admin/analytics'),
   cancelAdminReservation: (reservationId: number) =>
     adminRequest<void>(`/api/v1/admin/reservations/${reservationId}`, { method: 'DELETE' }),
   getAdminWaitlists: () =>

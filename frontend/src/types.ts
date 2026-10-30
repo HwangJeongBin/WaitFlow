@@ -74,6 +74,22 @@ export type AdminWaitlist = Waitlist & {
   matchedEndAt: string | null
 }
 
+export type AdminAnalytics = {
+  generatedAt: string
+  upcomingSlots: number
+  openSlots: number
+  totalCapacity: number
+  reservedSeats: number
+  occupancyRate: number
+  activeReservations: number
+  activeWaitlists: number
+  notifiedWaitlists: number
+  convertedWaitlists: number
+  canceledWaitlists: number
+  resolvedWaitlists: number
+  waitlistConversionRate: number
+}
+
 export type ApiErrorBody = {
   code: string
   message: string
