@@ -1,5 +1,6 @@
 import { useEffect, useMemo, useState } from 'react'
 import { ApiError, api } from './api'
+import AccessibleDialog from './AccessibleDialog'
 import type { AdminWaitlist } from './types'
 
 type Props = {
@@ -121,6 +122,6 @@ export default function AdminWaitlistPanel({ onUnauthorized, onChange }: Props) 
       </article>)}
     </div>
 
-    {cancelCandidate && <div className="dialog-backdrop" role="presentation"><section className="dialog" role="dialog" aria-modal="true" aria-labelledby="admin-waitlist-cancel-title"><button className="dialog-close" type="button" aria-label="닫기" disabled={actionId !== null} onClick={() => setCancelCandidate(null)}>×</button><span className="dialog-icon dialog-icon--danger" aria-hidden="true">!</span><h2 id="admin-waitlist-cancel-title">이 대기 신청을 취소할까요?</h2><p>{cancelCandidate.userName}님의 {cancelCandidate.serviceName ?? '빈자리 알림'} 신청입니다. 취소 후에는 빈자리가 생겨도 알림을 받을 수 없어요.</p><div className="dialog-actions"><button type="button" className="dialog-secondary" disabled={actionId !== null} onClick={() => setCancelCandidate(null)}>돌아가기</button><button type="button" className="dialog-danger" disabled={actionId !== null} onClick={() => void cancelWaitlist()}>{actionId !== null ? '취소 중…' : '대기 취소하기'}</button></div></section></div>}
+    {cancelCandidate && <AccessibleDialog labelledBy="admin-waitlist-cancel-title" busy={actionId !== null} onClose={() => setCancelCandidate(null)}><span className="dialog-icon dialog-icon--danger" aria-hidden="true">!</span><h2 id="admin-waitlist-cancel-title">이 대기 신청을 취소할까요?</h2><p>{cancelCandidate.userName}님의 {cancelCandidate.serviceName ?? '빈자리 알림'} 신청입니다. 취소 후에는 빈자리가 생겨도 알림을 받을 수 없어요.</p><div className="dialog-actions"><button type="button" className="dialog-secondary" disabled={actionId !== null} onClick={() => setCancelCandidate(null)}>돌아가기</button><button type="button" className="dialog-danger" disabled={actionId !== null} onClick={() => void cancelWaitlist()}>{actionId !== null ? '취소 중…' : '대기 취소하기'}</button></div></AccessibleDialog>}
   </section>
 }

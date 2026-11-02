@@ -1,6 +1,6 @@
 # Mobile UX and Accessibility
 
-> **상태**: 계획  
+> **상태**: 구현 중
 > **관련 Issue**: 없음
 
 ## 문제
@@ -164,7 +164,7 @@ Mobile Test도 별도 Browser Engine을 설치하지 않고 Chromium Device Emul
 - [ ] 예약 선택과 실행 상태가 360px 화면에서 수평 Scroll 없이 표시된다.
 - [ ] 운영 일정·예약·대기·분석 화면이 360px에서 수평 Scroll 없이 표시된다.
 - [ ] 핵심 모바일 Button의 터치 높이가 최소 44px다.
-- [ ] 모든 확인 Dialog가 Focus 이동·순환·복원과 `Escape` 종료를 지원한다.
+- [x] 모든 확인 Dialog가 Focus 이동·순환·복원과 `Escape` 종료를 지원한다.
 - [ ] Pixel 5 고객·운영 Browser E2E가 반복 실행 가능하게 통과한다.
 - [ ] 기존 Desktop E2E와 Frontend 단위 테스트·Production Build가 통과한다.
 - [ ] `git diff --check`가 통과하고 변경 범위가 문서와 일치한다.
@@ -197,20 +197,29 @@ npm run test:e2e
 
 ### 변경 결과
 
-- 구현 후 기록한다.
+- `frontend/src/AccessibleDialog.tsx`: 닫기 Button, Focus 이동·순환·복원, `Escape`,
+  Backdrop 종료와 Body Scroll 잠금을 공통 경계로 구현
+- `frontend/src/AccessibleDialog.test.tsx`: Keyboard·Focus·Scroll과 처리 중 종료 차단 계약 검증
+- `frontend/src/App.tsx`: 예약·대기·취소 Dialog를 공통 Component로 전환
+- `frontend/src/AdminPanel.tsx`: 운영 예약 취소 Dialog를 공통 Component로 전환
+- `frontend/src/AdminWaitlistPanel.tsx`: 운영 대기 취소 Dialog를 공통 Component로 전환
+- 모바일 Navigation과 Layout, Mobile E2E는 다음 구현 단계에서 진행
 
 ### 검증 결과
 
 | 항목 | 명령 또는 방법 | 결과 |
 | --- | --- | --- |
-| 관련 테스트 | `npm test` | 구현 후 기록 |
-| Desktop·Mobile E2E | `npm run test:e2e` | 구현 후 기록 |
-| Production Build | `npm run build` | 구현 후 기록 |
-| Diff 검토 | `git diff --check` | 구현 후 기록 |
+| Frontend 전체 테스트 | `npm test` | 6개 파일, 15개 통과 |
+| Desktop E2E | `npm run test:e2e` | 운영자·예약 2개 통과, 11.5초 |
+| Mobile E2E | `npm run test:e2e` | 다음 단계에서 추가 |
+| Production Build | `npm run build` | 35개 Module, 성공 |
+| Diff 검토 | `git diff --check` | 최종 검토 후 기록 |
 
 ### 계획 대비 차이
 
-구현 후 기록한다.
+전체 테스트와 Production Build를 동시에 실행했을 때 기존 Hold 단위 테스트 한 건이 5초 제한을
+넘겼다. 같은 관련 테스트와 전체 테스트를 단독 실행하면 모두 통과해 기능 회귀가 아닌 로컬 자원
+경합으로 확인했으며, 검증 결과에는 단독 전체 회귀 수치를 기록했다.
 
 ### 알려진 한계와 후속 후보
 
