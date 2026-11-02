@@ -61,7 +61,7 @@ GET /api/v1/admin/analytics
 | Redis Cache·예약 시도권 | 완료 | 무효화, fallback, TTL/확정 경쟁 검증 |
 | 비동기 알림 신뢰성 | 완료 | RabbitMQ retry/DLQ + Transactional Outbox + 중복 멱등성 |
 | 부하·장애·관측성 | 완료 | k6 반복 결과, 인프라 중단 테스트, Prometheus/Grafana |
-| 사용자 예약 Frontend | 완료 | 서비스·달력·시간 선택, 예약 확인, 빈자리 알림, 예정/지난 내역 관리 |
+| 사용자 예약 Frontend | 완료 | 단위 테스트와 Playwright 실제 예약 여정 E2E 검증 |
 | 운영자 일정·예약·대기·분석 | 완료 | 인증, 운영 관리, 예약 가동률과 대기 전환율 조회 |
 | 자동 CI | 완료 | Backend·Frontend 검증 후 Full-stack Container Smoke 수행 |
 | 컨테이너 Full-stack 데모 | 완료 | App Profile 하나로 Frontend·Backend·필수 인프라 기동 |
@@ -76,7 +76,8 @@ Push와 Pull Request에서는 [GitHub Actions CI](.github/workflows/ci.yml)가 B
 Frontend를 독립적으로 검증한다. Backend Job은 Testcontainers를 포함한 Maven 전체
 검증을, Frontend Job은 Lockfile 기반 설치 후 테스트와 Production build를 수행한다.
 두 Job이 통과하면 Container Smoke Job이 Full-stack을 실제 기동해 Healthcheck, 사용자 API와
-Basic 인증 운영 API의 Nginx Proxy 경로를 검증한다.
+Basic 인증 운영 API의 Nginx Proxy 경로를 검증한다. 이어서 Chromium에서 서비스·시간 선택,
+Hold 확인, 예약 확정과 내 예약 표시까지 실제 사용자 여정을 실행한다.
 
 예약 생성은 선택적인 `Idempotency-Key` 헤더를 지원한다. 같은 키와 같은 요청의
 재전송은 최초 생성된 예약 응답을 반환하며, 다른 요청에 같은 키를 재사용하면
