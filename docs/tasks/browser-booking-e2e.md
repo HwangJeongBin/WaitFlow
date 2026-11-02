@@ -82,4 +82,5 @@ E2E의 Runner 경계를 분리했다.
 
 - 현재 Browser E2E는 핵심 예약 성공 여정, 운영자 조회와 Pixel 5·360px 고객·운영 여정을 검증한다.
 - CI의 실제 Linux Chromium 결과와 실패 Artifact 업로드는 Commit·Push 후 확인해야 한다.
-- 운영자 변경 작업, 다른 Browser Engine과 Visual Snapshot은 사용자 가치가 큰 회귀가 발견될 때 추가한다.
+- 운영 일정 생성·취소 작업, 다른 Browser Engine과 Visual Snapshot은 안전한 정리 경계가
+  마련되거나 사용자 가치가 큰 회귀가 발견될 때 추가한다.

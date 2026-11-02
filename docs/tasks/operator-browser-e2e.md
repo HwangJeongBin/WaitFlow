@@ -76,6 +76,8 @@ npm run build
 
 ### 알려진 한계와 후속 후보
 
-- 운영자의 일정 생성·정원 변경·상태 변경처럼 데이터를 수정하는 여정은 아직 Browser E2E 범위 밖이다.
-- 현재 Browser E2E는 Chromium Desktop만 검증하며 Mobile Viewport와 시각적 회귀는 포함하지 않는다.
+- 운영자의 정원·상태 변경은 별도 가역적 Browser E2E로 검증하며 일정 생성 성공과 예약·대기
+  취소는 아직 Browser E2E 범위 밖이다.
+- 현재 Browser E2E는 Chromium Desktop과 Pixel 5·360px Viewport를 검증하며 시각적 Snapshot
+  회귀는 포함하지 않는다.
 - CI의 실제 Linux Chromium 결과와 실패 Artifact 업로드는 Commit·Push 후 확인해야 한다.
