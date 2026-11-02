@@ -80,6 +80,6 @@ E2E의 Runner 경계를 분리했다.
 
 ### 알려진 한계와 후속 후보
 
-- 현재 Browser E2E는 핵심 예약 성공 여정과 Chromium Desktop만 검증한다.
+- 현재 Browser E2E는 핵심 예약 성공 여정과 운영자 조회 여정, Chromium Desktop을 검증한다.
 - CI의 실제 Linux Chromium 결과와 실패 Artifact 업로드는 Commit·Push 후 확인해야 한다.
-- 운영자 Browser E2E와 Mobile Viewport는 사용자 가치가 큰 회귀가 발견될 때 추가한다.
+- 운영자 변경 작업과 Mobile Viewport는 사용자 가치가 큰 회귀가 발견될 때 추가한다.

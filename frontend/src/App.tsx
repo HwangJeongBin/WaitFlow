@@ -91,6 +91,12 @@ function App() {
   const [holdSecondsRemaining, setHoldSecondsRemaining] = useState<number | null>(null)
   const reservationRequestRef = useRef<number | null>(null)
 
+  useEffect(() => {
+    if (window.location.hash === '#admin') {
+      void openAdmin()
+    }
+  }, [])
+
   const loadActivity = useCallback(async (userId: number) => {
     setActivityLoading(true)
     try {
@@ -302,10 +308,12 @@ function App() {
 
   function showCustomerSection(id: string) {
     setAdminMode(false)
+    window.history.replaceState(null, '', `#${id}`)
     window.setTimeout(() => scrollToSection(id), 0)
   }
 
   async function openAdmin() {
+    window.history.replaceState(null, '', '#admin')
     setAdminMode(true)
     setAdminChecking(true)
     window.scrollTo({ top: 0, behavior: 'smooth' })
