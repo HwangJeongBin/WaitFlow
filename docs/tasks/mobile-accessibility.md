@@ -160,13 +160,13 @@ Mobile Test도 별도 Browser Engine을 설치하지 않고 Chromium Device Emul
 
 ## 완료 조건
 
-- [ ] 고객 화면에서 모바일 주요 Navigation으로 예약·내 예약 사이를 이동할 수 있다.
+- [x] 고객 화면에서 모바일 주요 Navigation으로 예약·내 예약 사이를 이동할 수 있다.
 - [ ] 예약 선택과 실행 상태가 360px 화면에서 수평 Scroll 없이 표시된다.
 - [ ] 운영 일정·예약·대기·분석 화면이 360px에서 수평 Scroll 없이 표시된다.
 - [ ] 핵심 모바일 Button의 터치 높이가 최소 44px다.
 - [x] 모든 확인 Dialog가 Focus 이동·순환·복원과 `Escape` 종료를 지원한다.
 - [ ] Pixel 5 고객·운영 Browser E2E가 반복 실행 가능하게 통과한다.
-- [ ] 기존 Desktop E2E와 Frontend 단위 테스트·Production Build가 통과한다.
+- [x] 기존 Desktop E2E와 Frontend 단위 테스트·Production Build가 통과한다.
 - [ ] `git diff --check`가 통과하고 변경 범위가 문서와 일치한다.
 
 ## 검증 계획
@@ -203,14 +203,17 @@ npm run test:e2e
 - `frontend/src/App.tsx`: 예약·대기·취소 Dialog를 공통 Component로 전환
 - `frontend/src/AdminPanel.tsx`: 운영 예약 취소 Dialog를 공통 Component로 전환
 - `frontend/src/AdminWaitlistPanel.tsx`: 운영 대기 취소 Dialog를 공통 Component로 전환
-- 모바일 Navigation과 Layout, Mobile E2E는 다음 구현 단계에서 진행
+- `frontend/src/App.tsx`: 고객용 모바일 주요 Navigation과 예약 Sticky Action을 추가하고 Desktop과
+  실행 상태 계산을 공유
+- `frontend/src/styles.css`: Safe area를 반영한 하단 Navigation과 예약 Action Bar Visual 추가
+- 모바일 세부 Layout과 Mobile E2E는 다음 구현 단계에서 진행
 
 ### 검증 결과
 
 | 항목 | 명령 또는 방법 | 결과 |
 | --- | --- | --- |
-| Frontend 전체 테스트 | `npm test` | 6개 파일, 15개 통과 |
-| Desktop E2E | `npm run test:e2e` | 운영자·예약 2개 통과, 11.5초 |
+| Frontend 전체 테스트 | `npm test` | 6개 파일, 16개 통과 |
+| Desktop E2E | `npm run test:e2e` | 운영자·예약 2개 통과, 4.3초 |
 | Mobile E2E | `npm run test:e2e` | 다음 단계에서 추가 |
 | Production Build | `npm run build` | 35개 Module, 성공 |
 | Diff 검토 | `git diff --check` | 최종 검토 후 기록 |
@@ -220,6 +223,10 @@ npm run test:e2e
 전체 테스트와 Production Build를 동시에 실행했을 때 기존 Hold 단위 테스트 한 건이 5초 제한을
 넘겼다. 같은 관련 테스트와 전체 테스트를 단독 실행하면 모두 통과해 기능 회귀가 아닌 로컬 자원
 경합으로 확인했으며, 검증 결과에는 단독 전체 회귀 수치를 기록했다.
+
+모바일 Navigation 단계의 수동 Preview에서는 앱 내 Browser 제어 연결을 사용할 수 없어 390px
+Screenshot 검토를 보류했다. Layout·Overflow의 Browser 검증은 다음 단계의 Pixel 5 E2E로
+자동화해 보완한다.
 
 ### 알려진 한계와 후속 후보
 

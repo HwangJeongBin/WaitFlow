@@ -1,4 +1,4 @@
-import { cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react'
+import { cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import App from './App'
@@ -49,7 +49,26 @@ async function chooseAvailableTime() {
 afterEach(() => {
   cleanup()
   localStorage.clear()
+  window.history.replaceState(null, '', '/')
   vi.restoreAllMocks()
+})
+
+describe('mobile customer navigation', () => {
+  it('keeps booking and reservation history reachable through the mobile menu', async () => {
+    mockInitialData()
+    const browserUser = userEvent.setup()
+    Element.prototype.scrollIntoView = vi.fn()
+    render(<App />)
+    const navigation = await screen.findByRole('navigation', { name: '모바일 주요 메뉴' })
+
+    await browserUser.click(within(navigation).getByRole('button', { name: '내 예약' }))
+    expect(window.location.hash).toBe('#my-bookings')
+    expect(navigation.querySelector('[aria-current="page"]')?.textContent).toContain('내 예약')
+
+    await browserUser.click(within(navigation).getByRole('button', { name: '예약' }))
+    expect(window.location.hash).toBe('#booking')
+    expect(navigation.querySelector('[aria-current="page"]')?.textContent).toContain('예약')
+  })
 })
 
 describe('reservation hold flow', () => {

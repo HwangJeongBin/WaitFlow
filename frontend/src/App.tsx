@@ -6,6 +6,7 @@ import AdminPanel from './AdminPanel'
 import type { AdminSession, Reservation, ReservationHold, Slot, User, Waitlist } from './types'
 
 type Notice = { kind: 'success' | 'error'; message: string } | null
+type CustomerSection = 'booking' | 'my-bookings'
 type DialogAction =
   | { kind: 'reserve' | 'wait'; slot: Slot }
   | { kind: 'hold'; slot: Slot; hold: ReservationHold }
@@ -90,6 +91,8 @@ function App() {
   const [notice, setNotice] = useState<Notice>(null)
   const [dialog, setDialog] = useState<DialogAction>(null)
   const [holdSecondsRemaining, setHoldSecondsRemaining] = useState<number | null>(null)
+  const [customerSection, setCustomerSection] = useState<CustomerSection>(() => window.location.hash === '#my-bookings' ? 'my-bookings' : 'booking')
+  const [bookingInView, setBookingInView] = useState(() => window.location.hash === '#booking')
   const reservationRequestRef = useRef<number | null>(null)
 
   useEffect(() => {
@@ -97,6 +100,22 @@ function App() {
       void openAdmin()
     }
   }, [])
+
+  useEffect(() => {
+    if (adminMode) {
+      setBookingInView(false)
+      return
+    }
+    if (typeof IntersectionObserver === 'undefined') return
+    const bookingSection = document.getElementById('booking')
+    if (!bookingSection) return
+
+    const observer = new IntersectionObserver(([entry]) => {
+      setBookingInView(entry?.isIntersecting ?? false)
+    }, { threshold: 0.01 })
+    observer.observe(bookingSection)
+    return () => observer.disconnect()
+  }, [adminMode])
 
   const loadActivity = useCallback(async (userId: number) => {
     setActivityLoading(true)
@@ -223,6 +242,24 @@ function App() {
   function reservationFor(slotId: number) { return activeReservations.find((reservation) => reservation.slotId === slotId) }
   function waitlistFor(slotId: number) { return activeWaitlists.find((waitlist) => waitlist.slotId === slotId || waitlist.matchedSlotId === slotId) }
 
+  const selectedSlotReservation = selectedSlot ? reservationFor(selectedSlot.slotId) : undefined
+  const selectedSlotWaitlist = selectedSlot ? waitlistFor(selectedSlot.slotId) : undefined
+  const selectedSlotNotified = selectedSlotWaitlist?.status === 'NOTIFIED'
+  const selectedSlotActionDisabled = !selectedSlot || Boolean(selectedSlotReservation || (selectedSlotWaitlist && !selectedSlotNotified) || actionKey || selectedSlot.status === 'CLOSED')
+  const selectedSlotActionLabel = !selectedSlot
+    ? '시간을 선택해 주세요'
+    : selectedSlotReservation
+      ? '이미 예약한 시간이에요'
+      : selectedSlotWaitlist && !selectedSlotNotified
+        ? '빈자리 알림을 기다리는 중'
+        : selectedSlot.status === 'CLOSED'
+          ? '운영 마감된 시간이에요'
+          : actionKey === `slot-${selectedSlot.slotId}`
+            ? '시간 확보 중…'
+            : selectedSlot.available || selectedSlotNotified
+              ? '이 시간으로 예약하기'
+              : '이 시간 빈자리 알림받기'
+
   async function beginReservation(slot: Slot) {
     if (selectedUserId === null || reservationRequestRef.current !== null) return
     const notifiedWaitlist = waitlistFor(slot.slotId)
@@ -243,6 +280,15 @@ function App() {
     } finally {
       reservationRequestRef.current = null
       setActionKey(null)
+    }
+  }
+
+  function runSelectedSlotAction() {
+    if (!selectedSlot || selectedSlotActionDisabled) return
+    if (selectedSlot.available || selectedSlotNotified) {
+      void beginReservation(selectedSlot)
+    } else {
+      setDialog({ kind: 'wait', slot: selectedSlot })
     }
   }
 
@@ -307,8 +353,10 @@ function App() {
   const tomorrowKey = toDateKey(tomorrow)
   const tomorrowOpenCount = futureSlots.filter((slot) => toDateKey(slot.startAt) === tomorrowKey && slot.available).length
 
-  function showCustomerSection(id: string) {
+  function showCustomerSection(id: CustomerSection) {
     setAdminMode(false)
+    setCustomerSection(id)
+    setBookingInView(id === 'booking')
     window.history.replaceState(null, '', `#${id}`)
     window.setTimeout(() => scrollToSection(id), 0)
   }
@@ -334,10 +382,10 @@ function App() {
   }
 
   return (
-    <div className="app-shell">
+    <div className={`app-shell ${adminMode ? 'is-admin' : 'is-customer'}`}>
       <header className="topbar">
         <a className="brand" href="#top" aria-label="WaitFlow 홈"><span className="brand-mark" aria-hidden="true"><span /><span /><span /></span><span>WaitFlow</span></a>
-        <nav aria-label="주요 메뉴">{adminMode ? <button className="mode-toggle" type="button" onClick={() => showCustomerSection('booking')}>고객 화면</button> : <><button type="button" onClick={() => scrollToSection('booking')}>예약하기</button><button type="button" onClick={() => scrollToSection('my-bookings')}>내 예약</button><button className="mode-toggle" type="button" onClick={() => void openAdmin()}>운영 관리</button></>}</nav>
+        <nav aria-label="주요 메뉴">{adminMode ? <button className="mode-toggle" type="button" onClick={() => showCustomerSection('booking')}>고객 화면</button> : <><button type="button" onClick={() => showCustomerSection('booking')}>예약하기</button><button type="button" onClick={() => showCustomerSection('my-bookings')}>내 예약</button><button className="mode-toggle" type="button" onClick={() => void openAdmin()}>운영 관리</button></>}</nav>
         {adminMode ? <span className="admin-mode-badge">{adminSession ? `${adminSession.username} · ADMIN` : '운영자 로그인'}</span> : <div className="account-picker">
           <span className="avatar" aria-hidden="true">{selectedUser?.name?.slice(0, 1) ?? 'U'}</span>
           <label className="sr-only" htmlFor="demo-user">체험 사용자 선택</label>
@@ -358,7 +406,7 @@ function App() {
             <p className="eyebrow">간편한 예약과 빈자리 알림</p>
             <h1 id="welcome-title">{selectedUser?.name ?? '고객'}님,<br />언제 방문하시겠어요?</h1>
             <p>원하는 서비스와 날짜를 고르면 가능한 시간을 바로 확인할 수 있어요.</p>
-            <button className="primary-button" type="button" onClick={() => scrollToSection('booking')}>예약 시작하기</button>
+            <button className="primary-button" type="button" onClick={() => showCustomerSection('booking')}>예약 시작하기</button>
           </div>
           <aside className="welcome-summary" aria-label="나의 이용 현황">
             <div className="summary-highlight"><span>내일 예약 가능한 시간</span><strong>{tomorrowOpenCount}<small>개</small></strong></div>
@@ -419,13 +467,7 @@ function App() {
             <aside className="booking-summary">
               <p>예약 정보</p><h3>{selectedServiceInfo?.name ?? '서비스를 선택해 주세요'}</h3>
               <dl><div><dt>날짜</dt><dd>{selectedDate ? formatDateKey(selectedDate) : '선택 전'}</dd></div><div><dt>시간</dt><dd>{selectedSlot ? formatTimeRange(selectedSlot.startAt, selectedSlot.endAt) : '선택 전'}</dd></div><div><dt>소요 시간</dt><dd>{selectedServiceInfo?.duration ?? '—'}</dd></div><div><dt>예상 금액</dt><dd>{selectedServiceInfo?.price ?? '—'}</dd></div></dl>
-              {selectedSlot ? (() => {
-                const reservation = reservationFor(selectedSlot.slotId)
-                const waitlist = waitlistFor(selectedSlot.slotId)
-                const notified = waitlist?.status === 'NOTIFIED'
-                const disabled = Boolean(reservation || (waitlist && !notified) || actionKey || selectedSlot.status === 'CLOSED')
-                return <button className="summary-action" type="button" disabled={disabled} onClick={() => selectedSlot.available || notified ? void beginReservation(selectedSlot) : setDialog({ kind: 'wait', slot: selectedSlot })}>{reservation ? '이미 예약한 시간이에요' : waitlist && !notified ? '빈자리 알림을 기다리는 중' : selectedSlot.status === 'CLOSED' ? '운영 마감된 시간이에요' : actionKey === `slot-${selectedSlot.slotId}` ? '시간 확보 중…' : selectedSlot.available || notified ? '이 시간으로 예약하기' : '이 시간 빈자리 알림받기'}</button>
-              })() : <button className="summary-action" type="button" disabled>시간을 선택해 주세요</button>}
+              <button className="summary-action" type="button" disabled={selectedSlotActionDisabled} onClick={runSelectedSlotAction}>{selectedSlotActionLabel}</button>
               <p className="summary-note">예약을 시작하면 선택한 시간을 잠시 확보해요. 체험 화면에서는 결제하지 않아요.</p>
             </aside>
           </div>
@@ -436,7 +478,7 @@ function App() {
           <div className="manage-block">
             <div className="manage-heading"><h3>예정된 예약</h3><span>{activeReservations.length}</span></div>
             {activityLoading && <div className="loading-copy">예약 내역을 불러오는 중…</div>}
-            {!activityLoading && activeReservations.length === 0 && <div className="empty-manage"><strong>예정된 예약이 없어요</strong><p>원하는 날짜를 골라 첫 예약을 만들어 보세요.</p><button type="button" onClick={() => scrollToSection('booking')}>예약하러 가기</button></div>}
+            {!activityLoading && activeReservations.length === 0 && <div className="empty-manage"><strong>예정된 예약이 없어요</strong><p>원하는 날짜를 골라 첫 예약을 만들어 보세요.</p><button type="button" onClick={() => showCustomerSection('booking')}>예약하러 가기</button></div>}
             {!activityLoading && activeReservations.map((reservation) => <article className="manage-item" key={reservation.reservationId}><div className="manage-date"><strong>{new Date(reservation.startAt).getDate()}</strong><span>{new Intl.DateTimeFormat('ko-KR', { month: 'short', timeZone: SEOUL_TIME_ZONE }).format(new Date(reservation.startAt))}</span></div><div className="manage-detail"><span className="status-chip status-chip--reserved">예약 확정</span><h4>{getService(reservation.serviceName).name}</h4><p>{formatDate(reservation.startAt)} · {formatTimeRange(reservation.startAt, reservation.endAt)}</p></div><button className="secondary-button danger" type="button" disabled={actionKey !== null} onClick={() => setDialog({ kind: 'cancel-reservation', reservation })}>예약 취소</button></article>)}
           </div>
 
@@ -455,6 +497,16 @@ function App() {
       </main>}
 
       <footer><div className="brand brand--footer"><span className="brand-mark" aria-hidden="true"><span /><span /><span /></span><span>WaitFlow</span></div><p>원하는 시간은 예약하고, 빈자리는 기다리지 말고 알림받으세요.</p></footer>
+
+      {!adminMode && <nav className="mobile-navigation" aria-label="모바일 주요 메뉴">
+        <button type="button" aria-current={customerSection === 'booking' ? 'page' : undefined} onClick={() => showCustomerSection('booking')}><span className="mobile-nav-icon mobile-nav-icon--booking" aria-hidden="true" /><span>예약</span></button>
+        <button type="button" aria-current={customerSection === 'my-bookings' ? 'page' : undefined} onClick={() => showCustomerSection('my-bookings')}><span className="mobile-nav-icon mobile-nav-icon--history" aria-hidden="true" /><span>내 예약</span>{activeReservations.length + activeWaitlists.length > 0 && <strong aria-label={`진행 중 ${activeReservations.length + activeWaitlists.length}건`}>{activeReservations.length + activeWaitlists.length}</strong>}</button>
+      </nav>}
+
+      {!adminMode && bookingInView && <aside className="mobile-booking-action" aria-label="모바일 예약 요약" aria-live="polite">
+        <div><span>{selectedServiceInfo?.name ?? '예약 정보'}</span><strong>{selectedSlot ? `${formatDate(selectedSlot.startAt)} · ${timeFormatter.format(new Date(selectedSlot.startAt))}` : '시간을 선택해 주세요'}</strong></div>
+        <button type="button" disabled={selectedSlotActionDisabled} onClick={runSelectedSlotAction}>{selectedSlotActionLabel}</button>
+      </aside>}
 
       {dialog && <AccessibleDialog labelledBy="dialog-title" busy={actionKey !== null} onClose={closeDialog}><span className={`dialog-icon ${dialog.kind.startsWith('cancel') ? 'dialog-icon--danger' : ''}`} aria-hidden="true">{dialog.kind.startsWith('cancel') ? '!' : dialog.kind === 'hold' ? '⏱' : '✓'}</span><h2 id="dialog-title">{dialog.kind === 'hold' ? '선택한 시간을 확보했어요' : dialog.kind === 'reserve' ? '이 일정으로 예약할까요?' : dialog.kind === 'wait' || dialog.kind === 'condition' ? '빈자리 알림을 신청할까요?' : '정말 취소할까요?'}</h2><p>{dialog.kind === 'hold' || dialog.kind === 'reserve' ? `${getService(dialog.slot.serviceName).name} · ${formatDate(dialog.slot.startAt)} ${formatTimeRange(dialog.slot.startAt, dialog.slot.endAt)}` : dialog.kind === 'wait' ? `${getService(dialog.slot.serviceName).name} · ${formatDate(dialog.slot.startAt)} ${formatTimeRange(dialog.slot.startAt, dialog.slot.endAt)}` : dialog.kind === 'condition' ? `${getService(dialog.serviceName).name} · ${formatDateKey(dialog.dateKey)} 중 가능한 시간` : dialog.kind === 'cancel-reservation' ? `${getService(dialog.reservation.serviceName).name} 예약이 취소되며, 빈자리는 다음 대기자에게 안내돼요.` : '신청한 빈자리 알림을 더 이상 받을 수 없어요.'}</p>{dialog.kind === 'hold' && <div className={`hold-timer ${holdSecondsRemaining !== null && holdSecondsRemaining <= 10 ? 'is-urgent' : ''}`} role="timer" aria-live="polite"><span><strong>{holdSecondsRemaining ?? '—'}</strong>초</span><p>남은 시간 안에 예약을 확정해 주세요.</p></div>}<div className="dialog-actions"><button type="button" className="dialog-secondary" disabled={actionKey !== null} onClick={() => void closeDialog()}>돌아가기</button><button type="button" className={dialog.kind.startsWith('cancel') ? 'dialog-danger' : 'dialog-primary'} disabled={actionKey !== null || (dialog.kind === 'hold' && holdSecondsRemaining === 0)} onClick={() => void confirmDialog()}>{actionKey ? '처리 중…' : dialog.kind.startsWith('cancel') ? '취소하기' : dialog.kind === 'hold' || dialog.kind === 'reserve' ? '예약 확정' : '알림 신청'}</button></div></AccessibleDialog>}
     </div>
