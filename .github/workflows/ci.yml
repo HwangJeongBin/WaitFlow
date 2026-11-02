@@ -101,7 +101,7 @@ jobs:
           curl --fail --silent --show-error --user admin:waitflow-admin \
             http://localhost:5173/api/v1/admin/session | grep -q '"username":"admin"'
 
-      - name: Run booking browser journey
+      - name: Run desktop and mobile browser journeys
         working-directory: frontend
         run: npm run test:e2e
 

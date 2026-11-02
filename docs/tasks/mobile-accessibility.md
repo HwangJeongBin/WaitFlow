@@ -1,6 +1,6 @@
 # Mobile UX and Accessibility
 
-> **상태**: 구현 중
+> **상태**: 검증 완료
 > **관련 Issue**: 없음
 
 ## 문제
@@ -161,13 +161,13 @@ Mobile Test도 별도 Browser Engine을 설치하지 않고 Chromium Device Emul
 ## 완료 조건
 
 - [x] 고객 화면에서 모바일 주요 Navigation으로 예약·내 예약 사이를 이동할 수 있다.
-- [ ] 예약 선택과 실행 상태가 360px 화면에서 수평 Scroll 없이 표시된다.
-- [ ] 운영 일정·예약·대기·분석 화면이 360px에서 수평 Scroll 없이 표시된다.
+- [x] 예약 선택과 실행 상태가 360px 화면에서 수평 Scroll 없이 표시된다.
+- [x] 운영 일정·예약·대기·분석 화면이 360px에서 수평 Scroll 없이 표시된다.
 - [x] 핵심 모바일 Button의 터치 높이가 최소 44px다.
 - [x] 모든 확인 Dialog가 Focus 이동·순환·복원과 `Escape` 종료를 지원한다.
-- [ ] Pixel 5 고객·운영 Browser E2E가 반복 실행 가능하게 통과한다.
+- [x] Pixel 5 고객·운영 Browser E2E가 반복 실행 가능하게 통과한다.
 - [x] 기존 Desktop E2E와 Frontend 단위 테스트·Production Build가 통과한다.
-- [ ] `git diff --check`가 통과하고 변경 범위가 문서와 일치한다.
+- [x] `git diff --check`가 통과하고 변경 범위가 문서와 일치한다.
 
 ## 검증 계획
 
@@ -207,17 +207,20 @@ npm run test:e2e
   실행 상태 계산을 공유
 - `frontend/src/styles.css`: Safe area 하단 Navigation·예약 Action Bar, 360px 달력 폭, 모바일
   Bottom Sheet Dialog, 긴 문구 줄바꿈과 고객·운영 핵심 조작의 44px 터치 영역을 반영
-- Mobile E2E는 다음 구현 단계에서 진행
+- `frontend/playwright.config.ts`: Desktop과 Pixel 5 Chromium Test 수집 범위를 분리
+- `frontend/e2e/mobile.spec.ts`: 고객 Navigation·Hold 해제와 운영 Dashboard의 Pixel 5·360px
+  Overflow 및 터치 영역 검증 추가
+- `.github/workflows/ci.yml`: Full-stack Container에서 Desktop·Mobile Browser 여정을 함께 실행
 
 ### 검증 결과
 
 | 항목 | 명령 또는 방법 | 결과 |
 | --- | --- | --- |
 | Frontend 전체 테스트 | `npm test` | 6개 파일, 16개 통과 |
-| Desktop E2E | `npm run test:e2e` | 운영자·예약 2개 통과, 5.6초 |
-| Mobile E2E | `npm run test:e2e` | 다음 단계에서 추가 |
+| Desktop·Mobile E2E | `npm run test:e2e` | Desktop 2개·Mobile 2개, 총 4개 통과, 13.5초 |
+| Mobile 단독 E2E | `npx playwright test --project=mobile-chromium` | Pixel 5 고객·운영 2개 통과, 6.4초 |
 | Production Build | `npm run build` | 35개 Module, 성공 |
-| Diff 검토 | `git diff --check` | 최종 검토 후 기록 |
+| Diff 검토 | `git diff --check` | 통과 |
 
 ### 계획 대비 차이
 
@@ -228,6 +231,10 @@ npm run test:e2e
 모바일 Navigation 단계의 수동 Preview에서는 앱 내 Browser 제어 연결을 사용할 수 없어 390px
 Screenshot 검토를 보류했다. Layout·Overflow의 Browser 검증은 다음 단계의 Pixel 5 E2E로
 자동화해 보완한다.
+
+Mobile E2E 첫 실행에서 `예약` 선택자가 `내 예약`까지 부분 일치해 두 Button을 반환했다. 사용자에게
+보이는 이름을 바꾸지 않고 Playwright 선택자를 정확 일치로 제한했다. 또한 검증 시작 시 Docker
+Desktop이 중지되어 있었지만 CLI로 기동한 뒤 전체 Stack Healthy 상태에서 최종 네 여정을 검증했다.
 
 ### 알려진 한계와 후속 후보
 
