@@ -33,6 +33,7 @@ public class ReservationService {
     private final OptimisticReservationService optimisticReservationService;
     private final AtomicReservationService atomicReservationService;
     private final ReservationIdempotencyService reservationIdempotencyService;
+    private final ReservationRescheduleService reservationRescheduleService;
     private final SlotCache slotCache;
     private final WaitflowMetrics metrics;
     private final WaitlistReservationService waitlistReservationService;
@@ -49,6 +50,7 @@ public class ReservationService {
         OptimisticReservationService optimisticReservationService,
         AtomicReservationService atomicReservationService,
         ReservationIdempotencyService reservationIdempotencyService,
+        ReservationRescheduleService reservationRescheduleService,
         SlotCache slotCache,
         WaitflowMetrics metrics,
         WaitlistReservationService waitlistReservationService,
@@ -67,6 +69,7 @@ public class ReservationService {
         this.optimisticReservationService = optimisticReservationService;
         this.atomicReservationService = atomicReservationService;
         this.reservationIdempotencyService = reservationIdempotencyService;
+        this.reservationRescheduleService = reservationRescheduleService;
         this.slotCache = slotCache;
         this.metrics = metrics;
         this.waitlistReservationService = waitlistReservationService;
@@ -134,17 +137,27 @@ public class ReservationService {
 
     @Transactional
     public void cancel(long reservationId) {
-        Reservation reservation = reservationRepository.findById(reservationId)
+        Reservation reservation = reservationRepository.findByIdForUpdate(reservationId)
             .orElseThrow(() -> new BusinessException(ErrorCode.RESERVATION_NOT_FOUND));
 
         if (reservation.isCanceled()) {
             throw new BusinessException(ErrorCode.ALREADY_CANCELED);
         }
 
-        Slot slot = getSlot(reservation.getSlotId());
+        Slot slot = slotRepository.findByIdForUpdate(reservation.getSlotId())
+            .orElseThrow(() -> new BusinessException(ErrorCode.SLOT_NOT_FOUND));
         reservation.cancel();
         slot.cancelReservation();
         eventPublisher.publishEvent(ReservationCanceledEvent.create(slot.getId()));
+    }
+
+    public ReservationResponse reschedule(long reservationId, long targetSlotId) {
+        ReservationResponse response = reservationRescheduleService.reschedule(
+            reservationId,
+            targetSlotId
+        );
+        slotCache.evict(targetSlotId);
+        return response;
     }
 
     @Transactional(readOnly = true)

@@ -78,6 +78,16 @@ public class Reservation {
         canceledAt = OffsetDateTime.now(ZoneOffset.UTC);
     }
 
+    public void reschedule(Long targetSlotId) {
+        if (status == ReservationStatus.CANCELED) {
+            throw new IllegalStateException("Canceled reservation cannot be rescheduled");
+        }
+        if (targetSlotId == null) {
+            throw new IllegalArgumentException("Target slot id is required");
+        }
+        slotId = targetSlotId;
+    }
+
     public boolean isCanceled() {
         return status == ReservationStatus.CANCELED;
     }

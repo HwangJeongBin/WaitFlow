@@ -3,10 +3,12 @@ package com.waitflow.slot.controller;
 import static org.assertj.core.api.Assertions.assertThat;
 
 import com.waitflow.reservation.dto.ReservationCreateRequest;
+import com.waitflow.reservation.dto.ReservationRescheduleRequest;
 import com.waitflow.reservation.dto.ReservationResponse;
 import com.waitflow.slot.dto.SlotResponse;
 import io.micrometer.core.instrument.MeterRegistry;
 import io.micrometer.core.instrument.Timer;
+import java.util.List;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
@@ -46,6 +48,7 @@ import org.testcontainers.junit.jupiter.Testcontainers;
 class SlotCacheIntegrationTest {
 
     private static final String SLOT_KEY = "slot:1";
+    private static final String TARGET_SLOT_KEY = "slot:2";
 
     @Container
     @ServiceConnection
@@ -76,7 +79,7 @@ class SlotCacheIntegrationTest {
 
     @BeforeEach
     void clearCache() {
-        redisTemplate.delete(SLOT_KEY);
+        redisTemplate.delete(List.of(SLOT_KEY, TARGET_SLOT_KEY));
     }
 
     @Test
@@ -150,10 +153,46 @@ class SlotCacheIntegrationTest {
         assertThat(getSlot().remainingCapacity()).isEqualTo(1);
     }
 
+    @Test
+    void invalidatesSourceAndTargetCachesAfterReschedule() {
+        getSlot(1L);
+        getSlot(2L);
+        ResponseEntity<ReservationResponse> created = restTemplate.postForEntity(
+            "/api/v1/slots/1/reservations",
+            new ReservationCreateRequest(1L),
+            ReservationResponse.class
+        );
+        assertThat(created.getStatusCode()).isEqualTo(HttpStatus.CREATED);
+        assertThat(created.getBody()).isNotNull();
+
+        getSlot(1L);
+        assertThat(redisTemplate.hasKey(SLOT_KEY)).isTrue();
+        assertThat(redisTemplate.hasKey(TARGET_SLOT_KEY)).isTrue();
+
+        ResponseEntity<ReservationResponse> rescheduled = restTemplate.exchange(
+            "/api/v1/reservations/{reservationId}/slot",
+            HttpMethod.PATCH,
+            new HttpEntity<>(new ReservationRescheduleRequest(2L)),
+            ReservationResponse.class,
+            created.getBody().reservationId()
+        );
+
+        assertThat(rescheduled.getStatusCode()).isEqualTo(HttpStatus.OK);
+        assertThat(redisTemplate.hasKey(SLOT_KEY)).isFalse();
+        assertThat(redisTemplate.hasKey(TARGET_SLOT_KEY)).isFalse();
+        assertThat(getSlot(1L).remainingCapacity()).isEqualTo(1);
+        assertThat(getSlot(2L).remainingCapacity()).isEqualTo(1);
+    }
+
     private SlotResponse getSlot() {
+        return getSlot(1L);
+    }
+
+    private SlotResponse getSlot(long slotId) {
         ResponseEntity<SlotResponse> response = restTemplate.getForEntity(
-            "/api/v1/slots/1",
-            SlotResponse.class
+            "/api/v1/slots/{slotId}",
+            SlotResponse.class,
+            slotId
         );
         assertThat(response.getStatusCode()).isEqualTo(HttpStatus.OK);
         assertThat(response.getBody()).isNotNull();

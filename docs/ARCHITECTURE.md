@@ -89,6 +89,21 @@ Transaction 밖에서 실행하고, 결과는 token이 일치할 때만 `SENT`, 
 반영한다. 만료 lease는 회수하며 Webhook에는 Delivery ID 기반 `Idempotency-Key`를
 전달한다.
 
+### 예약 일정 변경
+
+```text
+PATCH Reservation Slot
+  -> Reservation FOR UPDATE
+  -> source / target Slot을 ID 오름차순 FOR UPDATE
+  -> target 정원 증가 + source 정원 감소 + Reservation 이동
+  -> 같은 Transaction COMMIT
+  -> source 빈자리 알림 + source / target Slot Cache 무효화
+```
+
+도착 Slot이 만석·마감 상태이거나 중복 예약이면 전체 Transaction을 롤백해 원래 예약을
+보존한다. 단일 Slot 예약 생성은 원자적 조건부 UPDATE를 사용하지만, 두 Slot과 예약을 함께
+바꾸는 일정 변경은 고정된 순서의 비관적 잠금을 사용한다.
+
 ## 데이터와 인프라의 권한
 
 | 구성요소 | 책임 | 장애 정책 | 보장하지 않는 것 |
@@ -107,6 +122,7 @@ Transaction 밖에서 실행하고, 결과는 token이 일치할 때만 `SENT`, 
 - [ADR 002: PostgreSQL Source of Truth와 Redis 경계](decisions/002-postgresql-source-of-truth.md)
 - [ADR 003: 빈자리 알림 전달과 Transactional Outbox](decisions/003-vacancy-notification-delivery.md)
 - [ADR 004: Flyway 기반 Versioned Database Migration](decisions/004-versioned-database-migrations.md)
+- [ADR 005: 예약 일정 변경의 Transaction과 Lock 순서](decisions/005-transactional-reservation-reschedule.md)
 
 Database Schema는 V1부터 순서가 고정된 Flyway Migration으로 관리한다. 기존
 `schema.sql` 기반 Database는 운영자의 명시적인 1회 설정으로 현재 Schema에 해당하는

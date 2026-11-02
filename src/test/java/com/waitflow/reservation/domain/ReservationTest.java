@@ -35,5 +35,24 @@ class ReservationTest {
         assertThatIllegalStateException().isThrownBy(reservation::cancel);
         assertThat(reservation.getStatus()).isEqualTo(ReservationStatus.CANCELED);
     }
+
+    @Test
+    void reschedulesReservedReservation() {
+        Reservation reservation = Reservation.create(10L, 20L);
+
+        reservation.reschedule(30L);
+
+        assertThat(reservation.getSlotId()).isEqualTo(30L);
+        assertThat(reservation.getStatus()).isEqualTo(ReservationStatus.RESERVED);
+    }
+
+    @Test
+    void doesNotRescheduleCanceledReservation() {
+        Reservation reservation = Reservation.create(10L, 20L);
+        reservation.cancel();
+
+        assertThatIllegalStateException().isThrownBy(() -> reservation.reschedule(30L));
+        assertThat(reservation.getSlotId()).isEqualTo(20L);
+    }
 }
 

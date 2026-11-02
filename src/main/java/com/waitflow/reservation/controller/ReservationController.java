@@ -2,6 +2,7 @@ package com.waitflow.reservation.controller;
 
 import com.waitflow.reservation.dto.ReservationCreateRequest;
 import com.waitflow.reservation.dto.ReservationResponse;
+import com.waitflow.reservation.dto.ReservationRescheduleRequest;
 import com.waitflow.reservation.dto.UserReservationResponse;
 import com.waitflow.reservation.service.ReservationService;
 import jakarta.validation.Valid;
@@ -12,6 +13,7 @@ import org.springframework.web.bind.annotation.DeleteMapping;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PathVariable;
 import org.springframework.web.bind.annotation.PostMapping;
+import org.springframework.web.bind.annotation.PatchMapping;
 import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RequestHeader;
 import org.springframework.web.bind.annotation.RequestMapping;
@@ -45,6 +47,17 @@ public class ReservationController {
     public ResponseEntity<Void> cancel(@PathVariable long reservationId) {
         reservationService.cancel(reservationId);
         return ResponseEntity.noContent().build();
+    }
+
+    @PatchMapping("/reservations/{reservationId}/slot")
+    public ResponseEntity<ReservationResponse> reschedule(
+        @PathVariable long reservationId,
+        @Valid @RequestBody ReservationRescheduleRequest request
+    ) {
+        return ResponseEntity.ok(reservationService.reschedule(
+            reservationId,
+            request.targetSlotId()
+        ));
     }
 
     @GetMapping("/users/{userId}/reservations")

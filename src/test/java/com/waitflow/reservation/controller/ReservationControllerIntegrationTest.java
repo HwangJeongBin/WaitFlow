@@ -6,10 +6,12 @@ import com.waitflow.common.response.ErrorResponse;
 import com.waitflow.reservation.domain.Reservation;
 import com.waitflow.reservation.domain.ReservationStatus;
 import com.waitflow.reservation.dto.ReservationCreateRequest;
+import com.waitflow.reservation.dto.ReservationRescheduleRequest;
 import com.waitflow.reservation.dto.ReservationResponse;
 import com.waitflow.reservation.dto.UserReservationResponse;
 import com.waitflow.reservation.repository.ReservationRepository;
 import com.waitflow.slot.domain.Slot;
+import com.waitflow.slot.domain.SlotStatus;
 import com.waitflow.slot.repository.SlotRepository;
 import com.waitflow.waitlist.domain.Waitlist;
 import com.waitflow.waitlist.domain.WaitlistStatus;
@@ -362,6 +364,177 @@ class ReservationControllerIntegrationTest {
     }
 
     @Test
+    void reschedulesReservationAndNotifiesWaitlistForTheVacatedSlot() {
+        ReservationResponse created = createReservation(1L, 1L).getBody();
+        assertThat(created).isNotNull();
+        Waitlist waitlist = waitlistRepository.saveAndFlush(Waitlist.create(2L, 1L));
+
+        ResponseEntity<ReservationResponse> response = rescheduleReservation(
+            created.reservationId(),
+            2L,
+            ReservationResponse.class
+        );
+
+        assertThat(response.getStatusCode()).isEqualTo(HttpStatus.OK);
+        assertThat(response.getBody()).isNotNull();
+        assertThat(response.getBody().reservationId()).isEqualTo(created.reservationId());
+        assertThat(response.getBody().slotId()).isEqualTo(2L);
+        Reservation reservation = reservationRepository.findById(created.reservationId())
+            .orElseThrow();
+        assertThat(reservation.getSlotId()).isEqualTo(2L);
+        assertThat(slotRepository.findById(1L).orElseThrow().getReservedCount()).isZero();
+        assertThat(slotRepository.findById(2L).orElseThrow().getReservedCount()).isEqualTo(1);
+        assertThat(waitlistRepository.findById(waitlist.getId()).orElseThrow().getStatus())
+            .isEqualTo(WaitlistStatus.NOTIFIED);
+    }
+
+    @Test
+    void keepsOriginalReservationWhenRescheduleTargetIsFull() {
+        ReservationResponse original = createReservation(1L, 1L).getBody();
+        assertThat(original).isNotNull();
+        createReservation(2L, 2L);
+        createReservation(2L, 3L);
+
+        ResponseEntity<ErrorResponse> response = rescheduleReservation(
+            original.reservationId(),
+            2L,
+            ErrorResponse.class
+        );
+
+        assertError(response, HttpStatus.CONFLICT, "SLOT_FULL");
+        assertThat(reservationRepository.findById(original.reservationId()).orElseThrow().getSlotId())
+            .isEqualTo(1L);
+        assertThat(slotRepository.findById(1L).orElseThrow().getReservedCount()).isEqualTo(1);
+        assertThat(slotRepository.findById(2L).orElseThrow().getReservedCount()).isEqualTo(2);
+    }
+
+    @Test
+    void rejectsRescheduleToTheCurrentSlotWithoutChangingCounts() {
+        ReservationResponse created = createReservation(1L, 1L).getBody();
+        assertThat(created).isNotNull();
+
+        ResponseEntity<ErrorResponse> response = rescheduleReservation(
+            created.reservationId(),
+            1L,
+            ErrorResponse.class
+        );
+
+        assertError(response, HttpStatus.CONFLICT, "RESERVATION_SAME_SLOT");
+        assertThat(slotRepository.findById(1L).orElseThrow().getReservedCount()).isEqualTo(1);
+    }
+
+    @Test
+    void keepsOriginalReservationWhenRescheduleTargetIsClosed() {
+        ReservationResponse original = createReservation(1L, 1L).getBody();
+        assertThat(original).isNotNull();
+        OffsetDateTime startAt = OffsetDateTime.parse("2099-01-02T10:00:00+09:00");
+        Slot closedTarget = Slot.create(
+            "closed-reschedule-target-" + System.nanoTime(),
+            startAt,
+            startAt.plusHours(1),
+            1
+        );
+        closedTarget.changeStatus(SlotStatus.CLOSED);
+        closedTarget = slotRepository.saveAndFlush(closedTarget);
+
+        ResponseEntity<ErrorResponse> response = rescheduleReservation(
+            original.reservationId(),
+            closedTarget.getId(),
+            ErrorResponse.class
+        );
+
+        assertError(response, HttpStatus.CONFLICT, "SLOT_CLOSED");
+        assertThat(reservationRepository.findById(original.reservationId()).orElseThrow().getSlotId())
+            .isEqualTo(1L);
+        assertThat(slotRepository.findById(1L).orElseThrow().getReservedCount()).isEqualTo(1);
+        assertThat(slotRepository.findById(closedTarget.getId()).orElseThrow().getReservedCount())
+            .isZero();
+    }
+
+    @Test
+    void rejectsReschedulingCanceledReservation() {
+        ReservationResponse created = createReservation(1L, 1L).getBody();
+        assertThat(created).isNotNull();
+        cancelReservation(created.reservationId(), Void.class);
+
+        ResponseEntity<ErrorResponse> response = rescheduleReservation(
+            created.reservationId(),
+            2L,
+            ErrorResponse.class
+        );
+
+        assertError(response, HttpStatus.CONFLICT, "ALREADY_CANCELED");
+        assertThat(slotRepository.findById(1L).orElseThrow().getReservedCount()).isZero();
+        assertThat(slotRepository.findById(2L).orElseThrow().getReservedCount()).isZero();
+    }
+
+    @Test
+    void allowsOnlyOneConcurrentRescheduleIntoTheLastTargetCapacity() throws Exception {
+        String suffix = Long.toString(System.nanoTime());
+        OffsetDateTime startAt = OffsetDateTime.parse("2099-01-01T10:00:00+09:00");
+        Slot firstSource = slotRepository.saveAndFlush(Slot.create(
+            "reschedule-source-a-" + suffix,
+            startAt,
+            startAt.plusHours(1),
+            1
+        ));
+        Slot secondSource = slotRepository.saveAndFlush(Slot.create(
+            "reschedule-source-b-" + suffix,
+            startAt.plusHours(1),
+            startAt.plusHours(2),
+            1
+        ));
+        Slot target = slotRepository.saveAndFlush(Slot.create(
+            "reschedule-target-" + suffix,
+            startAt.plusHours(2),
+            startAt.plusHours(3),
+            1
+        ));
+        ReservationResponse first = createReservation(firstSource.getId(), 1L).getBody();
+        ReservationResponse second = createReservation(secondSource.getId(), 2L).getBody();
+        assertThat(first).isNotNull();
+        assertThat(second).isNotNull();
+
+        ExecutorService executor = Executors.newFixedThreadPool(2);
+        CountDownLatch ready = new CountDownLatch(2);
+        CountDownLatch start = new CountDownLatch(1);
+        try {
+            Future<ResponseEntity<String>> firstRequest = executor.submit(() -> {
+                ready.countDown();
+                start.await();
+                return rescheduleReservation(first.reservationId(), target.getId(), String.class);
+            });
+            Future<ResponseEntity<String>> secondRequest = executor.submit(() -> {
+                ready.countDown();
+                start.await();
+                return rescheduleReservation(second.reservationId(), target.getId(), String.class);
+            });
+
+            assertThat(ready.await(5, TimeUnit.SECONDS)).isTrue();
+            start.countDown();
+
+            assertThat(List.of(
+                firstRequest.get(10, TimeUnit.SECONDS).getStatusCode(),
+                secondRequest.get(10, TimeUnit.SECONDS).getStatusCode()
+            )).containsExactlyInAnyOrder(HttpStatus.OK, HttpStatus.CONFLICT);
+        } finally {
+            executor.shutdownNow();
+        }
+
+        assertThat(slotRepository.findById(target.getId()).orElseThrow().getReservedCount())
+            .isEqualTo(1);
+        int remainingSourceReservations = slotRepository.findById(firstSource.getId())
+            .orElseThrow()
+            .getReservedCount()
+            + slotRepository.findById(secondSource.getId()).orElseThrow().getReservedCount();
+        assertThat(remainingSourceReservations).isEqualTo(1);
+        assertThat(reservationRepository.countBySlotIdAndStatus(
+            target.getId(),
+            ReservationStatus.RESERVED
+        )).isEqualTo(1);
+    }
+
+    @Test
     void rejectsUnknownUser() {
         ResponseEntity<ErrorResponse> response = restTemplate.postForEntity(
             "/api/v1/slots/1/reservations",
@@ -576,6 +749,20 @@ class ReservationControllerIntegrationTest {
             "/api/v1/reservations/{reservationId}",
             HttpMethod.DELETE,
             HttpEntity.EMPTY,
+            responseType,
+            reservationId
+        );
+    }
+
+    private <T> ResponseEntity<T> rescheduleReservation(
+        long reservationId,
+        long targetSlotId,
+        Class<T> responseType
+    ) {
+        return restTemplate.exchange(
+            "/api/v1/reservations/{reservationId}/slot",
+            HttpMethod.PATCH,
+            new HttpEntity<>(new ReservationRescheduleRequest(targetSlotId)),
             responseType,
             reservationId
         );

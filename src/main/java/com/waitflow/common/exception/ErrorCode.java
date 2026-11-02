@@ -27,6 +27,7 @@ public enum ErrorCode {
         "예약 Hold 서비스를 일시적으로 사용할 수 없습니다."
     ),
     RESERVATION_NOT_FOUND(HttpStatus.NOT_FOUND, "예약을 찾을 수 없습니다."),
+    RESERVATION_SAME_SLOT(HttpStatus.CONFLICT, "현재 예약과 같은 시간입니다."),
     ALREADY_CANCELED(HttpStatus.CONFLICT, "이미 취소된 예약입니다."),
     WAITLIST_NOT_FOUND(HttpStatus.NOT_FOUND, "대기 등록을 찾을 수 없습니다."),
     WAITLIST_NOT_NOTIFIED(HttpStatus.CONFLICT, "알림된 대기 등록만 예약에 사용할 수 있습니다."),

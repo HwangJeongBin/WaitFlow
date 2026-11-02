@@ -52,6 +52,7 @@ ADR은 최종 선택뿐 아니라 선택 이유와 트레이드오프를 기록�
 | [002](decisions/002-postgresql-source-of-truth.md) | PostgreSQL을 최종 데이터 권한으로 유지 |
 | [003](decisions/003-vacancy-notification-delivery.md) | Transactional Outbox와 RabbitMQ로 알림 전달 |
 | [004](decisions/004-versioned-database-migrations.md) | Flyway Versioned Migration 사용 |
+| [005](decisions/005-transactional-reservation-reschedule.md) | 예약 일정 변경의 Transaction과 Lock 순서 |
 
 ## 성능 실험
 
