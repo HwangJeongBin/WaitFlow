@@ -11,6 +11,7 @@ type DialogAction =
   | { kind: 'reserve' | 'wait'; slot: Slot }
   | { kind: 'hold'; slot: Slot; hold: ReservationHold }
   | { kind: 'condition'; serviceName: string; dateKey: string }
+  | { kind: 'reschedule'; reservation: Reservation }
   | { kind: 'cancel-reservation'; reservation: Reservation }
   | { kind: 'cancel-waitlist'; waitlist: Waitlist }
   | null
@@ -90,6 +91,8 @@ function App() {
   const [actionKey, setActionKey] = useState<string | null>(null)
   const [notice, setNotice] = useState<Notice>(null)
   const [dialog, setDialog] = useState<DialogAction>(null)
+  const [rescheduleDate, setRescheduleDate] = useState('')
+  const [rescheduleSlotId, setRescheduleSlotId] = useState<number | null>(null)
   const [holdSecondsRemaining, setHoldSecondsRemaining] = useState<number | null>(null)
   const [customerSection, setCustomerSection] = useState<CustomerSection>(() => window.location.hash === '#my-bookings' ? 'my-bookings' : 'booking')
   const [bookingInView, setBookingInView] = useState(() => window.location.hash === '#booking')
@@ -223,6 +226,20 @@ function App() {
   const selectedDateSlots = useMemo(() => (serviceDateSlots.get(selectedDate) ?? []).sort((a, b) => new Date(a.startAt).getTime() - new Date(b.startAt).getTime()), [selectedDate, serviceDateSlots])
   const selectedSlot = selectedDateSlots.find((slot) => slot.slotId === selectedSlotId) ?? null
   const calendarDays = useMemo(() => getCalendarDays(visibleMonth), [visibleMonth])
+  const rescheduleReservation = dialog?.kind === 'reschedule' ? dialog.reservation : null
+  const rescheduleCandidates = useMemo(() => {
+    if (!rescheduleReservation) return []
+    return futureSlots
+      .filter((slot) => slot.slotId !== rescheduleReservation.slotId
+        && slot.serviceName === rescheduleReservation.serviceName
+        && slot.status === 'OPEN'
+        && slot.available
+        && !reservationFor(slot.slotId))
+      .sort((left, right) => new Date(left.startAt).getTime() - new Date(right.startAt).getTime())
+  }, [activeReservations, futureSlots, rescheduleReservation])
+  const rescheduleDates = useMemo(() => [...new Set(rescheduleCandidates.map((slot) => toDateKey(slot.startAt)))], [rescheduleCandidates])
+  const rescheduleDateSlots = useMemo(() => rescheduleCandidates.filter((slot) => toDateKey(slot.startAt) === rescheduleDate), [rescheduleCandidates, rescheduleDate])
+  const rescheduleTarget = rescheduleCandidates.find((slot) => slot.slotId === rescheduleSlotId) ?? null
 
   async function runAction(key: string, task: () => Promise<unknown>, success: string) {
     if (selectedUserId === null) return false
@@ -296,6 +313,8 @@ function App() {
     if (actionKey !== null) return
     const currentDialog = dialog
     setDialog(null)
+    setRescheduleDate('')
+    setRescheduleSlotId(null)
     if (currentDialog?.kind !== 'hold') return
 
     setActionKey(`hold-${currentDialog.hold.holdId}`)
@@ -322,12 +341,27 @@ function App() {
       completed = await runAction(`slot-${dialog.slot.slotId}`, () => api.joinWaitlist(dialog.slot.slotId, selectedUserId), '빈자리가 생기면 바로 알려드릴게요.')
     } else if (dialog.kind === 'condition') {
       completed = await runAction(`condition-${dialog.dateKey}`, () => api.joinConditionalWaitlist(selectedUserId, dialog.serviceName, `${dialog.dateKey}T00:00:00+09:00`, `${dialog.dateKey}T23:59:59+09:00`), '선택한 날짜에 자리가 생기면 알려드릴게요.')
+    } else if (dialog.kind === 'reschedule' && rescheduleTarget) {
+      completed = await runAction(`reservation-${dialog.reservation.reservationId}`, () => api.rescheduleReservation(dialog.reservation.reservationId, rescheduleTarget.slotId), `${formatDate(rescheduleTarget.startAt)} ${formatTimeRange(rescheduleTarget.startAt, rescheduleTarget.endAt)}로 예약을 변경했습니다.`)
     } else if (dialog.kind === 'cancel-reservation') {
       completed = await runAction(`reservation-${dialog.reservation.reservationId}`, () => api.cancelReservation(dialog.reservation.reservationId), '예약을 취소했습니다.')
     } else if (dialog.kind === 'cancel-waitlist') {
       completed = await runAction(`waitlist-${dialog.waitlist.waitlistId}`, () => api.cancelWaitlist(dialog.waitlist.waitlistId), '대기 신청을 취소했습니다.')
     }
-    if (completed) { setDialog(null); setSelectedSlotId(null) }
+    if (completed) { setDialog(null); setSelectedSlotId(null); setRescheduleDate(''); setRescheduleSlotId(null) }
+  }
+
+  function openRescheduleDialog(reservation: Reservation) {
+    const candidates = futureSlots
+      .filter((slot) => slot.slotId !== reservation.slotId
+        && slot.serviceName === reservation.serviceName
+        && slot.status === 'OPEN'
+        && slot.available
+        && !reservationFor(slot.slotId))
+      .sort((left, right) => new Date(left.startAt).getTime() - new Date(right.startAt).getTime())
+    setRescheduleDate(candidates[0] ? toDateKey(candidates[0].startAt) : '')
+    setRescheduleSlotId(null)
+    setDialog({ kind: 'reschedule', reservation })
   }
 
   function selectService(serviceName: string) {
@@ -479,7 +513,7 @@ function App() {
             <div className="manage-heading"><h3>예정된 예약</h3><span>{activeReservations.length}</span></div>
             {activityLoading && <div className="loading-copy">예약 내역을 불러오는 중…</div>}
             {!activityLoading && activeReservations.length === 0 && <div className="empty-manage"><strong>예정된 예약이 없어요</strong><p>원하는 날짜를 골라 첫 예약을 만들어 보세요.</p><button type="button" onClick={() => showCustomerSection('booking')}>예약하러 가기</button></div>}
-            {!activityLoading && activeReservations.map((reservation) => <article className="manage-item" key={reservation.reservationId}><div className="manage-date"><strong>{new Date(reservation.startAt).getDate()}</strong><span>{new Intl.DateTimeFormat('ko-KR', { month: 'short', timeZone: SEOUL_TIME_ZONE }).format(new Date(reservation.startAt))}</span></div><div className="manage-detail"><span className="status-chip status-chip--reserved">예약 확정</span><h4>{getService(reservation.serviceName).name}</h4><p>{formatDate(reservation.startAt)} · {formatTimeRange(reservation.startAt, reservation.endAt)}</p></div><button className="secondary-button danger" type="button" disabled={actionKey !== null} onClick={() => setDialog({ kind: 'cancel-reservation', reservation })}>예약 취소</button></article>)}
+            {!activityLoading && activeReservations.map((reservation) => <article className="manage-item" key={reservation.reservationId}><div className="manage-date"><strong>{new Date(reservation.startAt).getDate()}</strong><span>{new Intl.DateTimeFormat('ko-KR', { month: 'short', timeZone: SEOUL_TIME_ZONE }).format(new Date(reservation.startAt))}</span></div><div className="manage-detail"><span className="status-chip status-chip--reserved">예약 확정</span><h4>{getService(reservation.serviceName).name}</h4><p>{formatDate(reservation.startAt)} · {formatTimeRange(reservation.startAt, reservation.endAt)}</p></div><div className="manage-actions"><button className="secondary-button accent" type="button" disabled={actionKey !== null} onClick={() => openRescheduleDialog(reservation)}>일정 변경</button><button className="secondary-button danger" type="button" disabled={actionKey !== null} onClick={() => setDialog({ kind: 'cancel-reservation', reservation })}>예약 취소</button></div></article>)}
           </div>
 
           <div className="manage-block">
@@ -508,7 +542,7 @@ function App() {
         <button type="button" disabled={selectedSlotActionDisabled} onClick={runSelectedSlotAction}>{selectedSlotActionLabel}</button>
       </aside>}
 
-      {dialog && <AccessibleDialog labelledBy="dialog-title" busy={actionKey !== null} onClose={closeDialog}><span className={`dialog-icon ${dialog.kind.startsWith('cancel') ? 'dialog-icon--danger' : ''}`} aria-hidden="true">{dialog.kind.startsWith('cancel') ? '!' : dialog.kind === 'hold' ? '⏱' : '✓'}</span><h2 id="dialog-title">{dialog.kind === 'hold' ? '선택한 시간을 확보했어요' : dialog.kind === 'reserve' ? '이 일정으로 예약할까요?' : dialog.kind === 'wait' || dialog.kind === 'condition' ? '빈자리 알림을 신청할까요?' : '정말 취소할까요?'}</h2><p>{dialog.kind === 'hold' || dialog.kind === 'reserve' ? `${getService(dialog.slot.serviceName).name} · ${formatDate(dialog.slot.startAt)} ${formatTimeRange(dialog.slot.startAt, dialog.slot.endAt)}` : dialog.kind === 'wait' ? `${getService(dialog.slot.serviceName).name} · ${formatDate(dialog.slot.startAt)} ${formatTimeRange(dialog.slot.startAt, dialog.slot.endAt)}` : dialog.kind === 'condition' ? `${getService(dialog.serviceName).name} · ${formatDateKey(dialog.dateKey)} 중 가능한 시간` : dialog.kind === 'cancel-reservation' ? `${getService(dialog.reservation.serviceName).name} 예약이 취소되며, 빈자리는 다음 대기자에게 안내돼요.` : '신청한 빈자리 알림을 더 이상 받을 수 없어요.'}</p>{dialog.kind === 'hold' && <div className={`hold-timer ${holdSecondsRemaining !== null && holdSecondsRemaining <= 10 ? 'is-urgent' : ''}`} role="timer" aria-live="polite"><span><strong>{holdSecondsRemaining ?? '—'}</strong>초</span><p>남은 시간 안에 예약을 확정해 주세요.</p></div>}<div className="dialog-actions"><button type="button" className="dialog-secondary" disabled={actionKey !== null} onClick={() => void closeDialog()}>돌아가기</button><button type="button" className={dialog.kind.startsWith('cancel') ? 'dialog-danger' : 'dialog-primary'} disabled={actionKey !== null || (dialog.kind === 'hold' && holdSecondsRemaining === 0)} onClick={() => void confirmDialog()}>{actionKey ? '처리 중…' : dialog.kind.startsWith('cancel') ? '취소하기' : dialog.kind === 'hold' || dialog.kind === 'reserve' ? '예약 확정' : '알림 신청'}</button></div></AccessibleDialog>}
+      {dialog && <AccessibleDialog labelledBy="dialog-title" busy={actionKey !== null} onClose={closeDialog}><span className={`dialog-icon ${dialog.kind.startsWith('cancel') ? 'dialog-icon--danger' : ''}`} aria-hidden="true">{dialog.kind.startsWith('cancel') ? '!' : dialog.kind === 'hold' ? '⏱' : dialog.kind === 'reschedule' ? '↻' : '✓'}</span><h2 id="dialog-title">{dialog.kind === 'hold' ? '선택한 시간을 확보했어요' : dialog.kind === 'reserve' ? '이 일정으로 예약할까요?' : dialog.kind === 'wait' || dialog.kind === 'condition' ? '빈자리 알림을 신청할까요?' : dialog.kind === 'reschedule' ? '예약 일정 변경' : '정말 취소할까요?'}</h2>{dialog.kind === 'reschedule' ? <div className="reschedule-form"><div className="reschedule-current"><span>현재 일정</span><strong>{formatDate(dialog.reservation.startAt)} · {formatTimeRange(dialog.reservation.startAt, dialog.reservation.endAt)}</strong></div>{rescheduleCandidates.length > 0 ? <><label htmlFor="reschedule-date">새 날짜</label><input id="reschedule-date" type="date" min={TODAY_KEY} value={rescheduleDate} onChange={(event) => { setRescheduleDate(event.target.value); setRescheduleSlotId(null) }} /><div className="reschedule-date-shortcuts" aria-label="예약 가능한 날짜">{rescheduleDates.map((dateKey) => <button type="button" key={dateKey} className={rescheduleDate === dateKey ? 'is-selected' : ''} aria-pressed={rescheduleDate === dateKey} onClick={() => { setRescheduleDate(dateKey); setRescheduleSlotId(null) }}>{formatDateKey(dateKey)}</button>)}</div><fieldset><legend>새 시간</legend>{rescheduleDateSlots.length > 0 ? <div className="reschedule-times">{rescheduleDateSlots.map((slot) => <button type="button" key={slot.slotId} className={rescheduleSlotId === slot.slotId ? 'is-selected' : ''} aria-pressed={rescheduleSlotId === slot.slotId} onClick={() => setRescheduleSlotId(slot.slotId)}><strong>{formatTimeRange(slot.startAt, slot.endAt)}</strong><span>{slot.remainingCapacity}자리 남음</span></button>)}</div> : <p className="reschedule-empty">선택한 날짜에 변경 가능한 시간이 없어요.</p>}</fieldset>{rescheduleTarget && <div className="reschedule-next" role="status"><span>변경할 일정</span><strong>{formatDate(rescheduleTarget.startAt)} · {formatTimeRange(rescheduleTarget.startAt, rescheduleTarget.endAt)}</strong></div>}</> : <div className="reschedule-empty"><strong>현재 변경 가능한 일정이 없어요</strong><p>같은 서비스의 새로운 일정이 열리면 다시 확인해 주세요.</p></div>}</div> : <p>{dialog.kind === 'hold' || dialog.kind === 'reserve' ? `${getService(dialog.slot.serviceName).name} · ${formatDate(dialog.slot.startAt)} ${formatTimeRange(dialog.slot.startAt, dialog.slot.endAt)}` : dialog.kind === 'wait' ? `${getService(dialog.slot.serviceName).name} · ${formatDate(dialog.slot.startAt)} ${formatTimeRange(dialog.slot.startAt, dialog.slot.endAt)}` : dialog.kind === 'condition' ? `${getService(dialog.serviceName).name} · ${formatDateKey(dialog.dateKey)} 중 가능한 시간` : dialog.kind === 'cancel-reservation' ? `${getService(dialog.reservation.serviceName).name} 예약이 취소되며, 빈자리는 다음 대기자에게 안내돼요.` : '신청한 빈자리 알림을 더 이상 받을 수 없어요.'}</p>}{dialog.kind === 'hold' && <div className={`hold-timer ${holdSecondsRemaining !== null && holdSecondsRemaining <= 10 ? 'is-urgent' : ''}`} role="timer" aria-live="polite"><span><strong>{holdSecondsRemaining ?? '—'}</strong>초</span><p>남은 시간 안에 예약을 확정해 주세요.</p></div>}<div className="dialog-actions"><button type="button" className="dialog-secondary" disabled={actionKey !== null} onClick={() => void closeDialog()}>돌아가기</button><button type="button" className={dialog.kind.startsWith('cancel') ? 'dialog-danger' : 'dialog-primary'} disabled={actionKey !== null || (dialog.kind === 'hold' && holdSecondsRemaining === 0) || (dialog.kind === 'reschedule' && !rescheduleTarget)} onClick={() => void confirmDialog()}>{actionKey ? '처리 중…' : dialog.kind.startsWith('cancel') ? '취소하기' : dialog.kind === 'reschedule' ? '변경 확정' : dialog.kind === 'hold' || dialog.kind === 'reserve' ? '예약 확정' : '알림 신청'}</button></div></AccessibleDialog>}
     </div>
   )
 }

@@ -142,6 +142,13 @@ export const api = {
     request<void>(`/api/v1/holds/${holdId}`, { method: 'DELETE' }),
   cancelReservation: (reservationId: number) =>
     request<void>(`/api/v1/reservations/${reservationId}`, { method: 'DELETE' }),
+  rescheduleReservation: (reservationId: number, targetSlotId: number) =>
+    request<Pick<Reservation, 'reservationId' | 'slotId' | 'userId' | 'status'>>(
+      `/api/v1/reservations/${reservationId}/slot`, {
+      method: 'PATCH',
+      body: JSON.stringify({ targetSlotId }),
+      },
+    ),
   joinWaitlist: (slotId: number, userId: number) =>
     request(`/api/v1/slots/${slotId}/waitlists`, {
       method: 'POST',

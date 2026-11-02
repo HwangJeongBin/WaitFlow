@@ -166,6 +166,7 @@ main { width: min(calc(100% - 48px), 1160px); margin: 0 auto; }
 .manage-detail { min-width: 0; }
 .manage-detail h4 { margin: 8px 0 0; font-size: .95rem; }
 .manage-detail p { margin: 5px 0 0; color: var(--subtle); font-size: .74rem; }
+.manage-actions { display: flex; align-items: center; gap: 7px; }
 .status-chip { display: inline-flex; padding: 5px 8px; border-radius: 999px; font-size: .63rem; font-weight: 800; }
 .status-chip--reserved { color: #087443; background: #e4f8ef; }
 .status-chip--waiting { color: #986b00; background: #fff4d6; }
@@ -211,6 +212,26 @@ footer p { margin: 0; font-size: .76rem; }
 .dialog-secondary { color: var(--muted); background: var(--surface); }
 .dialog-primary { color: #fff; background: var(--blue); }
 .dialog-danger { color: #fff; background: var(--red); }
+.reschedule-form { margin-top: 22px; text-align: left; }
+.reschedule-current, .reschedule-next { display: flex; flex-direction: column; gap: 6px; padding: 14px 16px; border-radius: 15px; background: var(--surface); }
+.reschedule-current span, .reschedule-next span { color: var(--subtle); font-size: .66rem; font-weight: 800; }
+.reschedule-current strong, .reschedule-next strong { font-size: .76rem; line-height: 1.45; }
+.reschedule-form > label, .reschedule-form legend { display: block; margin: 18px 0 8px; color: var(--muted); font-size: .69rem; font-weight: 800; }
+.reschedule-form > input { width: 100%; min-height: 46px; padding: 0 13px; border: 1px solid var(--line); border-radius: 12px; color: var(--text); background: #fff; font: inherit; outline: none; }
+.reschedule-form > input:focus { border-color: var(--blue); box-shadow: 0 0 0 3px var(--blue-soft); }
+.reschedule-date-shortcuts { display: flex; gap: 6px; margin-top: 8px; overflow-x: auto; padding-bottom: 3px; }
+.reschedule-date-shortcuts button { flex: 0 0 auto; min-height: 36px; padding: 0 10px; border: 0; border-radius: 10px; color: var(--muted); background: var(--surface); font-size: .64rem; font-weight: 800; cursor: pointer; }
+.reschedule-date-shortcuts button.is-selected { color: var(--blue-dark); background: var(--blue-soft); }
+.reschedule-form fieldset { min-width: 0; margin: 0; padding: 0; border: 0; }
+.reschedule-times { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 7px; }
+.reschedule-times button { display: flex; min-height: 58px; align-items: flex-start; justify-content: center; flex-direction: column; gap: 5px; padding: 9px 11px; border: 1px solid var(--line); border-radius: 12px; color: var(--text); background: #fff; text-align: left; cursor: pointer; }
+.reschedule-times button strong { font-size: .7rem; }
+.reschedule-times button span { color: var(--subtle); font-size: .62rem; }
+.reschedule-times button.is-selected { border-color: var(--blue); color: var(--blue-dark); background: var(--blue-soft); box-shadow: 0 0 0 2px rgba(49, 130, 246, .12); }
+.reschedule-next { margin-top: 14px; color: var(--blue-dark); background: var(--blue-soft); }
+.reschedule-empty { margin: 14px 0 0; padding: 18px; border-radius: 14px; color: var(--muted); background: var(--surface); text-align: center; }
+.reschedule-empty strong { font-size: .78rem; }
+.reschedule-empty p, p.reschedule-empty { margin: 6px 0 0; font-size: .7rem; line-height: 1.5; }
 
 .admin-mode-badge { justify-self: end; padding: 8px 12px; border-radius: 999px; color: var(--blue-dark); background: var(--blue-soft); font-size: .72rem; font-weight: 800; }
 .admin-page { padding: 72px 0 120px; }
@@ -361,6 +382,8 @@ footer p { margin: 0; font-size: .76rem; }
   .manage-block { border-radius: 20px; }
   .manage-item { grid-template-columns: 50px minmax(0, 1fr); gap: 14px; padding: 18px; }
   .manage-item .secondary-button { grid-column: 2; min-height: 44px; justify-self: start; }
+  .manage-actions { grid-column: 2; flex-wrap: wrap; }
+  .manage-actions .secondary-button { grid-column: auto; }
   .manage-detail h4, .manage-detail p { overflow-wrap: anywhere; }
   .manage-detail p { line-height: 1.5; }
   .empty-manage button { min-height: 44px; }
@@ -398,6 +421,8 @@ footer p { margin: 0; font-size: .76rem; }
   .dialog { width: 100%; max-height: calc(100dvh - 28px - env(safe-area-inset-bottom)); overflow-y: auto; padding: 30px 20px 22px; border-radius: 26px; }
   .dialog-close { top: 12px; right: 12px; width: 44px; height: 44px; }
   .dialog-icon { margin-top: 2px; }
+  .reschedule-date-shortcuts button { min-height: 44px; }
+  .reschedule-times button { min-height: 58px; }
   footer { align-items: flex-start; flex-direction: column; gap: 15px; }
   footer p { line-height: 1.5; }
   .mobile-navigation { position: fixed; z-index: 40; right: 0; bottom: 0; left: 0; display: grid; grid-template-columns: 1fr 1fr; min-height: calc(68px + env(safe-area-inset-bottom)); padding: 7px max(18px, env(safe-area-inset-left)) env(safe-area-inset-bottom) max(18px, env(safe-area-inset-right)); border-top: 1px solid rgba(229, 232, 235, .92); background: rgba(255, 255, 255, .96); box-shadow: 0 -8px 28px rgba(0, 27, 55, .08); backdrop-filter: blur(18px); }

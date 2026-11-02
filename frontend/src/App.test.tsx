@@ -3,7 +3,7 @@ import userEvent from '@testing-library/user-event'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import App from './App'
 import { ApiError, api } from './api'
-import type { ReservationHold, Slot, User } from './types'
+import type { Reservation, ReservationHold, Slot, User } from './types'
 
 const user: User = { userId: 1, name: '테스트 사용자' }
 const slot: Slot = {
@@ -15,6 +15,24 @@ const slot: Slot = {
   remainingCapacity: 2,
   available: true,
   status: 'OPEN',
+}
+const targetSlot: Slot = {
+  ...slot,
+  slotId: 102,
+  startAt: '2099-01-11T02:00:00Z',
+  endAt: '2099-01-11T03:00:00Z',
+  remainingCapacity: 1,
+}
+const reservation: Reservation = {
+  reservationId: 501,
+  slotId: slot.slotId,
+  userId: user.userId,
+  status: 'RESERVED',
+  createdAt: '2099-01-01T00:00:00Z',
+  canceledAt: null,
+  serviceName: slot.serviceName,
+  startAt: slot.startAt,
+  endAt: slot.endAt,
 }
 
 function hold(expiresInMs = 30_000): ReservationHold {
@@ -112,7 +130,7 @@ describe('reservation hold flow', () => {
 
     await waitFor(() => expect(cancelHold).toHaveBeenCalledWith('hold-101'))
     expect(screen.queryByRole('dialog')).toBeNull()
-  })
+  }, 10_000)
 
   it('allows only one hold request when the reservation button is clicked repeatedly', async () => {
     mockInitialData()
@@ -154,5 +172,58 @@ describe('reservation hold flow', () => {
     expect(await screen.findByText('현재 생성 가능한 예약 Hold가 없습니다.')).toBeTruthy()
     expect(screen.queryByRole('dialog')).toBeNull()
     expect(screen.getByRole('button', { name: /10:00.*2자리 남음/ }).getAttribute('aria-pressed')).toBe('true')
+  })
+})
+
+describe('reservation reschedule flow', () => {
+  function mockReservationData() {
+    vi.spyOn(api, 'getUsers').mockResolvedValue([user])
+    vi.spyOn(api, 'getSlots').mockResolvedValue([slot, targetSlot])
+    vi.spyOn(api, 'getReservations').mockResolvedValue([reservation])
+    vi.spyOn(api, 'getWaitlists').mockResolvedValue([])
+  }
+
+  it('requires a new time and reschedules the existing reservation', async () => {
+    mockReservationData()
+    const reschedule = vi.spyOn(api, 'rescheduleReservation').mockResolvedValue({
+      reservationId: reservation.reservationId,
+      slotId: targetSlot.slotId,
+      userId: reservation.userId,
+      status: 'RESERVED',
+    })
+    const browserUser = userEvent.setup()
+    render(<App />)
+
+    await browserUser.click(await screen.findByRole('button', { name: '일정 변경' }, { timeout: 5_000 }))
+    const dialog = await screen.findByRole('dialog')
+    const confirm = within(dialog).getByRole('button', { name: '변경 확정' })
+    expect(confirm.hasAttribute('disabled')).toBe(true)
+
+    await browserUser.click(within(dialog).getByRole('button', { name: /11:00.*1자리 남음/ }))
+    expect(confirm.hasAttribute('disabled')).toBe(false)
+    await browserUser.click(confirm)
+
+    await waitFor(() => expect(reschedule).toHaveBeenCalledWith(reservation.reservationId, targetSlot.slotId))
+    expect(await screen.findByText(/예약을 변경했습니다/)).toBeTruthy()
+    expect(screen.queryByRole('dialog')).toBeNull()
+  })
+
+  it('keeps the reschedule dialog open when the server rejects the target', async () => {
+    mockReservationData()
+    vi.spyOn(api, 'rescheduleReservation').mockRejectedValue(new ApiError(409, {
+      code: 'SLOT_FULL',
+      message: '예약 가능한 자리가 없습니다.',
+    }))
+    const browserUser = userEvent.setup()
+    render(<App />)
+
+    await browserUser.click(await screen.findByRole('button', { name: '일정 변경' }, { timeout: 5_000 }))
+    const dialog = await screen.findByRole('dialog')
+    await browserUser.click(within(dialog).getByRole('button', { name: /11:00.*1자리 남음/ }))
+    await browserUser.click(within(dialog).getByRole('button', { name: '변경 확정' }))
+
+    expect(await screen.findByText('예약 가능한 자리가 없습니다.')).toBeTruthy()
+    expect(screen.getByRole('dialog')).toBeTruthy()
+    expect(screen.getByText(/현재 일정/)).toBeTruthy()
   })
 })

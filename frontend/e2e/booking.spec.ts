@@ -49,6 +49,26 @@ test('사용자가 시간을 확보하고 예약을 확정한 뒤 내 예약에�
       .filter({ hasText: selectedService! })
       .first()
     await expect(reservationItem).toBeVisible()
+
+    await reservationItem.getByRole('button', { name: '일정 변경' }).click()
+    const rescheduleDialog = page.getByRole('dialog')
+    await expect(rescheduleDialog.getByRole('heading', { name: '예약 일정 변경' })).toBeVisible()
+    const targetTime = rescheduleDialog.locator('.reschedule-times button').first()
+    await expect(targetTime, '같은 서비스의 변경 가능한 시간이 필요합니다.').toBeVisible()
+    await targetTime.click()
+
+    const rescheduleResponse = page.waitForResponse((candidate) =>
+      candidate.request().method() === 'PATCH'
+      && new RegExp(`/api/v1/reservations/${reservationId}/slot$`).test(candidate.url()),
+    )
+    await rescheduleDialog.getByRole('button', { name: '변경 확정' }).click()
+
+    const changed = await rescheduleResponse
+    expect(changed.ok()).toBeTruthy()
+    const changedReservation = await changed.json() as { reservationId: number }
+    expect(changedReservation.reservationId).toBe(reservationId)
+    await expect(page.getByRole('status')).toContainText('예약을 변경했습니다')
+    await expect(rescheduleDialog).toBeHidden()
   } finally {
     if (reservationId !== undefined) {
       const cleanup = await request.delete(`/api/v1/reservations/${reservationId}`)
