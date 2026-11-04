@@ -3,6 +3,7 @@ import { ApiError, api } from './api'
 import AccessibleDialog from './AccessibleDialog'
 import AdminLogin from './AdminLogin'
 import AdminPanel from './AdminPanel'
+import { loadDemoUserId, saveDemoUserId } from './demoUserStorage'
 import { clearActiveHold, isActiveHoldStorageKey, loadActiveHold, parseActiveHold, saveActiveHold } from './holdStorage'
 import type { AdminSession, Reservation, ReservationHold, Slot, User, Waitlist } from './types'
 
@@ -153,7 +154,7 @@ function App() {
         if (!active) return
         setUsers(nextUsers)
         setSlots(nextSlots)
-        const storedUserId = Number(localStorage.getItem('waitflow.userId'))
+        const storedUserId = loadDemoUserId()
         const initialUser = nextUsers.find((user) => user.userId === storedUserId) ?? nextUsers[0]
         setSelectedUserId(initialUser?.userId ?? null)
       } catch (error) {
@@ -205,7 +206,7 @@ function App() {
 
   useEffect(() => {
     if (selectedUserId === null) return
-    localStorage.setItem('waitflow.userId', String(selectedUserId))
+    saveDemoUserId(selectedUserId)
     setNotice(null)
     void loadActivity(selectedUserId).catch((error: unknown) => setNotice({ kind: 'error', message: getErrorMessage(error) }))
   }, [loadActivity, selectedUserId])

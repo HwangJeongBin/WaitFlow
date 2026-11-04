@@ -3,6 +3,7 @@ import userEvent from '@testing-library/user-event'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import App from './App'
 import { ApiError, api } from './api'
+import { DEMO_USER_STORAGE_KEY } from './demoUserStorage'
 import { activeHoldStorageKey, saveActiveHold } from './holdStorage'
 import type { Reservation, ReservationHold, Slot, User } from './types'
 
@@ -69,6 +70,7 @@ async function chooseAvailableTime() {
 afterEach(() => {
   cleanup()
   localStorage.clear()
+  sessionStorage.clear()
   window.history.replaceState(null, '', '/')
   vi.restoreAllMocks()
 })
@@ -88,6 +90,41 @@ describe('mobile customer navigation', () => {
     await browserUser.click(within(navigation).getByRole('button', { name: '예약' }))
     expect(window.location.hash).toBe('#booking')
     expect(navigation.querySelector('[aria-current="page"]')?.textContent).toContain('예약')
+  })
+})
+
+describe('demo user session', () => {
+  const otherUser: User = { userId: 2, name: '다른 사용자' }
+
+  function mockUsers() {
+    vi.spyOn(api, 'getUsers').mockResolvedValue([user, otherUser])
+    vi.spyOn(api, 'getSlots').mockResolvedValue([slot])
+    vi.spyOn(api, 'getReservations').mockResolvedValue([])
+    vi.spyOn(api, 'getWaitlists').mockResolvedValue([])
+  }
+
+  it('restores the selected user from the current tab session', async () => {
+    sessionStorage.setItem(DEMO_USER_STORAGE_KEY, String(otherUser.userId))
+    localStorage.setItem(DEMO_USER_STORAGE_KEY, String(user.userId))
+    mockUsers()
+
+    render(<App />)
+
+    const picker = await screen.findByLabelText('체험 사용자 선택') as HTMLSelectElement
+    await waitFor(() => expect(picker.value).toBe(String(otherUser.userId)))
+    expect(sessionStorage.getItem(DEMO_USER_STORAGE_KEY)).toBe(String(otherUser.userId))
+    expect(localStorage.getItem(DEMO_USER_STORAGE_KEY)).toBeNull()
+  })
+
+  it('falls back to the first user when the tab session user no longer exists', async () => {
+    sessionStorage.setItem(DEMO_USER_STORAGE_KEY, '999')
+    mockUsers()
+
+    render(<App />)
+
+    const picker = await screen.findByLabelText('체험 사용자 선택') as HTMLSelectElement
+    await waitFor(() => expect(picker.value).toBe(String(user.userId)))
+    await waitFor(() => expect(sessionStorage.getItem(DEMO_USER_STORAGE_KEY)).toBe(String(user.userId)))
   })
 })
 
