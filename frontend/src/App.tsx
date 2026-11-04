@@ -19,6 +19,7 @@ type DialogAction =
   | null
 
 const ACTIVE_WAITLIST_STATUSES = new Set(['WAITING', 'NOTIFIED'])
+const HOLD_SYNC_INTERVAL_MS = 5_000
 const SEOUL_TIME_ZONE = 'Asia/Seoul'
 const TODAY_KEY = toDateKey(new Date())
 
@@ -257,6 +258,52 @@ function App() {
     const timer = window.setInterval(updateCountdown, 250)
     return () => window.clearInterval(timer)
   }, [dialog, refreshAll, selectedUserId])
+
+  useEffect(() => {
+    if (dialog?.kind !== 'hold' || selectedUserId === null) return
+    const activeDialog = dialog
+    const activeUserId = selectedUserId
+    let active = true
+    let checking = false
+
+    async function reconcileActiveHold() {
+      if (checking || confirmingHoldIdRef.current === activeDialog.hold.holdId || unresolvedHoldIdRef.current === activeDialog.hold.holdId) return
+      checking = true
+      try {
+        const serverHold = await api.getActiveReservationHold(activeUserId)
+        if (!active || confirmingHoldIdRef.current === activeDialog.hold.holdId || unresolvedHoldIdRef.current === activeDialog.hold.holdId) return
+        if (serverHold?.holdId === activeDialog.hold.holdId) return
+
+        clearActiveHold(activeDialog.hold.userId, activeDialog.hold.holdId)
+        const serverSlot = serverHold ? slots.find((slot) => slot.slotId === serverHold.slotId) : undefined
+        if (serverHold && serverSlot) saveActiveHold(serverHold)
+        setDialog((current) => {
+          if (current?.kind !== 'hold' || current.hold.holdId !== activeDialog.hold.holdId) return current
+          return serverHold && serverSlot ? { kind: 'hold', slot: serverSlot, hold: serverHold } : null
+        })
+        setNotice({ kind: 'success', message: '다른 화면에서 예약 상태가 변경되어 최신 내역을 불러왔어요.' })
+        await refreshAll(activeUserId).catch(() => undefined)
+      } catch {
+        // Keep the current hold when server reconciliation is temporarily unavailable.
+      } finally {
+        checking = false
+      }
+    }
+
+    const handleFocus = () => { void reconcileActiveHold() }
+    const handleVisibility = () => {
+      if (document.visibilityState === 'visible') void reconcileActiveHold()
+    }
+    const interval = window.setInterval(() => { void reconcileActiveHold() }, HOLD_SYNC_INTERVAL_MS)
+    window.addEventListener('focus', handleFocus)
+    document.addEventListener('visibilitychange', handleVisibility)
+    return () => {
+      active = false
+      window.clearInterval(interval)
+      window.removeEventListener('focus', handleFocus)
+      document.removeEventListener('visibilitychange', handleVisibility)
+    }
+  }, [dialog, refreshAll, selectedUserId, slots])
 
   const futureSlots = useMemo(() => slots.filter((slot) => new Date(slot.endAt).getTime() > Date.now()), [slots])
   const serviceNames = useMemo(() => [...new Set(futureSlots.map((slot) => slot.serviceName))], [futureSlots])

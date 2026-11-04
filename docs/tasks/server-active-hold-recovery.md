@@ -121,3 +121,5 @@ Testcontainers 통합 테스트의 실제 Redis/PostgreSQL 검증은 완료하�
   짧은 구간에는 이전 Hold가 새 사용자 전역 조회에 나타나지 않을 수 있다.
 - 현재 API는 체험 사용자 ID를 신뢰한다. 실제 서비스에서는 인증 Principal과 요청 사용자 ID를
   일치시키거나 Path에서 사용자 ID를 제거해야 한다.
+- 후속 작업인 [활성 Hold 서버 상태 동기화](frontend-hold-server-reconciliation.md)에서 5초 주기와
+  화면 Focus 시 서버 상태를 다시 확인해 다른 브라우저의 확정·취소 결과도 반영한다.

@@ -206,6 +206,37 @@ describe('reservation hold flow', () => {
     expect(screen.queryByRole('dialog')).toBeNull()
   })
 
+  it('closes a stale hold when the window regains focus', async () => {
+    saveActiveHold(hold())
+    mockInitialData()
+    render(<App />)
+    expect(await screen.findByRole('dialog')).toBeTruthy()
+
+    fireEvent.focus(window)
+
+    await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull())
+    expect(localStorage.getItem(activeHoldKey)).toBeNull()
+    expect(await screen.findByText('다른 화면에서 예약 상태가 변경되어 최신 내역을 불러왔어요.')).toBeTruthy()
+    await waitFor(() => expect(api.getSlots).toHaveBeenCalledTimes(2))
+  })
+
+  it('keeps the hold open when server reconciliation fails', async () => {
+    saveActiveHold(hold())
+    mockInitialData()
+    vi.mocked(api.getActiveReservationHold).mockRejectedValue(new ApiError(503, {
+      code: 'HOLD_SERVICE_UNAVAILABLE',
+      message: '예약 Hold 서비스를 일시적으로 사용할 수 없습니다.',
+    }))
+    render(<App />)
+    expect(await screen.findByRole('dialog')).toBeTruthy()
+
+    fireEvent.focus(window)
+
+    await waitFor(() => expect(api.getActiveReservationHold).toHaveBeenCalledOnce())
+    expect(screen.getByRole('dialog')).toBeTruthy()
+    expect(localStorage.getItem(activeHoldKey)).not.toBeNull()
+  })
+
   it('opens a hold created in another tab for the selected user', async () => {
     mockInitialData()
     render(<App />)
@@ -335,6 +366,10 @@ describe('reservation hold flow', () => {
     const { browserUser, reserveButton } = await chooseAvailableTime()
     await browserUser.click(reserveButton)
     await browserUser.click(await screen.findByRole('button', { name: '예약 확정' }))
+    const lookupsBeforeFocus = vi.mocked(api.getActiveReservationHold).mock.calls.length
+    fireEvent.focus(window)
+    await act(async () => { await Promise.resolve() })
+    expect(api.getActiveReservationHold).toHaveBeenCalledTimes(lookupsBeforeFocus)
 
     vi.spyOn(Date, 'now').mockReturnValue(Date.now() + 31_000)
     await waitFor(() => expect(screen.getByRole('timer').textContent).toContain('0'), { timeout: 2_000 })
