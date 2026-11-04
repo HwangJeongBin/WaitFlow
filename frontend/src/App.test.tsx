@@ -5,7 +5,7 @@ import App from './App'
 import { ApiError, api } from './api'
 import { DEMO_USER_STORAGE_KEY } from './demoUserStorage'
 import { activeHoldStorageKey, saveActiveHold } from './holdStorage'
-import type { Reservation, ReservationHold, Slot, User } from './types'
+import type { Reservation, ReservationHold, Slot, User, Waitlist } from './types'
 
 const user: User = { userId: 1, name: '테스트 사용자' }
 const activeHoldKey = activeHoldStorageKey(user.userId)
@@ -36,6 +36,19 @@ const reservation: Reservation = {
   serviceName: slot.serviceName,
   startAt: slot.startAt,
   endAt: slot.endAt,
+}
+const waitingWaitlist: Waitlist = {
+  waitlistId: 701,
+  userId: user.userId,
+  type: 'SLOT',
+  slotId: slot.slotId,
+  serviceName: null,
+  availableFrom: null,
+  availableUntil: null,
+  matchedSlotId: null,
+  status: 'WAITING',
+  createdAt: '2099-01-01T00:00:00Z',
+  notifiedAt: null,
 }
 
 function hold(expiresInMs = 30_000): ReservationHold {
@@ -127,6 +140,47 @@ describe('demo user session', () => {
     const picker = await screen.findByLabelText('체험 사용자 선택') as HTMLSelectElement
     await waitFor(() => expect(picker.value).toBe(String(user.userId)))
     await waitFor(() => expect(sessionStorage.getItem(DEMO_USER_STORAGE_KEY)).toBe(String(user.userId)))
+  })
+})
+
+describe('waitlist notification synchronization', () => {
+  function mockWaitlistTransition() {
+    vi.spyOn(api, 'getUsers').mockResolvedValue([user])
+    vi.spyOn(api, 'getSlots').mockResolvedValue([slot])
+    vi.spyOn(api, 'getReservations').mockResolvedValue([])
+    vi.spyOn(api, 'getWaitlists')
+      .mockResolvedValueOnce([waitingWaitlist])
+      .mockResolvedValue([{ ...waitingWaitlist, status: 'NOTIFIED', matchedSlotId: slot.slotId, notifiedAt: '2099-01-01T00:01:00Z' }])
+    vi.spyOn(api, 'getActiveReservationHold').mockResolvedValue(undefined)
+  }
+
+  it('shows a newly available waitlist when the window regains focus', async () => {
+    mockWaitlistTransition()
+    render(<App />)
+    expect(await screen.findByText('알림 대기 중')).toBeTruthy()
+
+    fireEvent.focus(window)
+
+    const notifiedStatus = await screen.findByText('지금 예약 가능')
+    const waitlistItem = notifiedStatus.closest('article')
+    expect(waitlistItem).not.toBeNull()
+    expect(within(waitlistItem as HTMLElement).getByRole('button', { name: '예약하기' })).toBeTruthy()
+    expect(screen.getByText('기다리던 자리가 열렸어요. 내 예약에서 바로 예약할 수 있어요.')).toBeTruthy()
+  })
+
+  it('keeps the waiting state when background synchronization fails', async () => {
+    mockWaitlistTransition()
+    vi.mocked(api.getWaitlists).mockReset()
+      .mockResolvedValueOnce([waitingWaitlist])
+      .mockRejectedValueOnce(new TypeError('network unavailable'))
+    render(<App />)
+    expect(await screen.findByText('알림 대기 중')).toBeTruthy()
+
+    fireEvent.focus(window)
+
+    await waitFor(() => expect(api.getWaitlists).toHaveBeenCalledTimes(2))
+    expect(screen.getByText('알림 대기 중')).toBeTruthy()
+    expect(screen.queryByText('지금 예약 가능')).toBeNull()
   })
 })
 

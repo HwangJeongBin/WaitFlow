@@ -20,6 +20,7 @@ type DialogAction =
 
 const ACTIVE_WAITLIST_STATUSES = new Set(['WAITING', 'NOTIFIED'])
 const HOLD_SYNC_INTERVAL_MS = 5_000
+const CUSTOMER_ACTIVITY_SYNC_INTERVAL_MS = 15_000
 const SEOUL_TIME_ZONE = 'Asia/Seoul'
 const TODAY_KEY = toDateKey(new Date())
 
@@ -106,7 +107,9 @@ function App() {
   const unresolvedHoldIdRef = useRef<string | null>(null)
   const recoveredHoldUserIdRef = useRef<number | null>(null)
   const dialogStateRef = useRef<DialogAction>(null)
+  const waitlistsStateRef = useRef<Waitlist[]>([])
   dialogStateRef.current = dialog
+  waitlistsStateRef.current = waitlists
 
   useEffect(() => {
     if (window.location.hash === '#admin') {
@@ -304,6 +307,55 @@ function App() {
       document.removeEventListener('visibilitychange', handleVisibility)
     }
   }, [dialog, refreshAll, selectedUserId, slots])
+
+  useEffect(() => {
+    if (adminMode || initialLoading || activityLoading || selectedUserId === null || dialog !== null) return
+    const activeUserId = selectedUserId
+    let active = true
+    let checking = false
+
+    async function syncCustomerActivity() {
+      if (checking || document.visibilityState === 'hidden') return
+      checking = true
+      try {
+        const previousWaitlists = waitlistsStateRef.current
+        const [nextSlots, nextReservations, nextWaitlists] = await Promise.all([
+          api.getSlots(),
+          api.getReservations(activeUserId),
+          api.getWaitlists(activeUserId),
+        ])
+        if (!active) return
+
+        const previousById = new Map(previousWaitlists.map((waitlist) => [waitlist.waitlistId, waitlist.status]))
+        const newlyNotified = nextWaitlists.some((waitlist) =>
+          waitlist.status === 'NOTIFIED' && previousById.get(waitlist.waitlistId) === 'WAITING')
+        setSlots(nextSlots)
+        setReservations(nextReservations)
+        setWaitlists(nextWaitlists)
+        if (newlyNotified) {
+          setNotice({ kind: 'success', message: '기다리던 자리가 열렸어요. 내 예약에서 바로 예약할 수 있어요.' })
+        }
+      } catch {
+        // Background synchronization retries on the next interval or focus.
+      } finally {
+        checking = false
+      }
+    }
+
+    const handleFocus = () => { void syncCustomerActivity() }
+    const handleVisibility = () => {
+      if (document.visibilityState === 'visible') void syncCustomerActivity()
+    }
+    const interval = window.setInterval(() => { void syncCustomerActivity() }, CUSTOMER_ACTIVITY_SYNC_INTERVAL_MS)
+    window.addEventListener('focus', handleFocus)
+    document.addEventListener('visibilitychange', handleVisibility)
+    return () => {
+      active = false
+      window.clearInterval(interval)
+      window.removeEventListener('focus', handleFocus)
+      document.removeEventListener('visibilitychange', handleVisibility)
+    }
+  }, [activityLoading, adminMode, dialog, initialLoading, selectedUserId])
 
   const futureSlots = useMemo(() => slots.filter((slot) => new Date(slot.endAt).getTime() > Date.now()), [slots])
   const serviceNames = useMemo(() => [...new Set(futureSlots.map((slot) => slot.serviceName))], [futureSlots])

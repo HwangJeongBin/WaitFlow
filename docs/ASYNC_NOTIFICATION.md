@@ -37,6 +37,10 @@ Delivery Worker
   -> 그 외 4xx 또는 최대 시도: FAILED
 ```
 
+고객 Frontend는 활성 화면에서 15초 간격, Window Focus와 문서 Visible 복귀 시 사용자 Waitlist를
+다시 조회한다. `WAITING → NOTIFIED` 전환을 관찰하면 `지금 예약 가능` 안내와 예약 동작을 표시한다.
+이 화면 동기화는 RabbitMQ·Webhook 전달 성공 여부와 분리되며 PostgreSQL의 현재 상태를 조회한다.
+
 Consumer에서 예외가 발생하면 500ms 간격을 시작으로 최대 3회 재시도한다. 이후에도
 실패한 메시지는 `waitflow.notification.dlx` exchange를 거쳐
 `waitflow.notification.vacancy.dlq`에 보관한다. Consumer는 UUID Event ID를
