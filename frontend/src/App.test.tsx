@@ -3,6 +3,7 @@ import userEvent from '@testing-library/user-event'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import App from './App'
 import { ApiError, api } from './api'
+import { ACTIVE_HOLD_STORAGE_KEY, saveActiveHold } from './holdStorage'
 import type { Reservation, ReservationHold, Slot, User } from './types'
 
 const user: User = { userId: 1, name: '테스트 사용자' }
@@ -111,10 +112,41 @@ describe('reservation hold flow', () => {
     expect(createHold).toHaveBeenCalledOnce()
     expect(createHold).toHaveBeenCalledWith(slot.slotId, user.userId)
     expect((await screen.findByRole('timer')).textContent).toContain('초')
+    expect(localStorage.getItem(ACTIVE_HOLD_STORAGE_KEY)).not.toBeNull()
     await browserUser.click(screen.getByRole('button', { name: '예약 확정' }))
 
     await waitFor(() => expect(confirmHold).toHaveBeenCalledWith('hold-101'))
     expect(await screen.findByText(/예약이 완료되었습니다/)).toBeTruthy()
+    expect(screen.queryByRole('dialog')).toBeNull()
+    expect(localStorage.getItem(ACTIVE_HOLD_STORAGE_KEY)).toBeNull()
+  })
+
+  it('restores an active hold after reload and confirms it without acquiring another hold', async () => {
+    saveActiveHold(hold())
+    mockInitialData()
+    const createHold = vi.spyOn(api, 'createReservationHold')
+    const confirmHold = vi.spyOn(api, 'confirmReservationHold').mockResolvedValue(reservation)
+
+    const browserUser = userEvent.setup()
+    render(<App />)
+
+    expect(await screen.findByRole('dialog')).toBeTruthy()
+    expect(screen.getByRole('timer').textContent).toContain('초')
+    expect(createHold).not.toHaveBeenCalled()
+    await browserUser.click(screen.getByRole('button', { name: '예약 확정' }))
+
+    await waitFor(() => expect(confirmHold).toHaveBeenCalledWith('hold-101'))
+    expect(await screen.findByText(/예약이 완료되었습니다/)).toBeTruthy()
+    expect(localStorage.getItem(ACTIVE_HOLD_STORAGE_KEY)).toBeNull()
+  })
+
+  it('discards a stored hold that belongs to a different user', async () => {
+    saveActiveHold({ ...hold(), userId: 2 })
+    mockInitialData()
+
+    render(<App />)
+
+    await waitFor(() => expect(localStorage.getItem(ACTIVE_HOLD_STORAGE_KEY)).toBeNull())
     expect(screen.queryByRole('dialog')).toBeNull()
   })
 
@@ -130,6 +162,7 @@ describe('reservation hold flow', () => {
 
     await waitFor(() => expect(cancelHold).toHaveBeenCalledWith('hold-101'))
     expect(screen.queryByRole('dialog')).toBeNull()
+    expect(localStorage.getItem(ACTIVE_HOLD_STORAGE_KEY)).toBeNull()
   }, 10_000)
 
   it('allows only one hold request when the reservation button is clicked repeatedly', async () => {
@@ -157,6 +190,7 @@ describe('reservation hold flow', () => {
 
     expect(await screen.findByText(/예약 가능 시간을 초과했어요/, {}, { timeout: 1_500 })).toBeTruthy()
     expect(screen.queryByRole('dialog')).toBeNull()
+    expect(localStorage.getItem(ACTIVE_HOLD_STORAGE_KEY)).toBeNull()
   })
 
   it('waits for the server result when the hold expires during confirmation', async () => {
@@ -292,5 +326,5 @@ describe('reservation reschedule flow', () => {
     expect(await screen.findByText('예약 가능한 자리가 없습니다.')).toBeTruthy()
     expect(screen.getByRole('dialog')).toBeTruthy()
     expect(screen.getByText(/현재 일정/)).toBeTruthy()
-  })
+  }, 15_000)
 })

@@ -3,6 +3,7 @@ import { ApiError, api } from './api'
 import AccessibleDialog from './AccessibleDialog'
 import AdminLogin from './AdminLogin'
 import AdminPanel from './AdminPanel'
+import { clearActiveHold, loadActiveHold, saveActiveHold } from './holdStorage'
 import type { AdminSession, Reservation, ReservationHold, Slot, User, Waitlist } from './types'
 
 type Notice = { kind: 'success' | 'error'; message: string } | null
@@ -152,6 +153,13 @@ function App() {
         const storedUserId = Number(localStorage.getItem('waitflow.userId'))
         const initialUser = nextUsers.find((user) => user.userId === storedUserId) ?? nextUsers[0]
         setSelectedUserId(initialUser?.userId ?? null)
+        const storedHold = loadActiveHold()
+        const heldSlot = storedHold ? nextSlots.find((slot) => slot.slotId === storedHold.slotId) : undefined
+        if (storedHold && initialUser?.userId === storedHold.userId && heldSlot) {
+          setDialog({ kind: 'hold', slot: heldSlot, hold: storedHold })
+        } else if (storedHold) {
+          clearActiveHold(storedHold.holdId)
+        }
       } catch (error) {
         if (active) setNotice({ kind: 'error', message: getErrorMessage(error) })
       } finally {
@@ -182,6 +190,7 @@ function App() {
       setHoldSecondsRemaining(seconds)
       if (seconds === 0) {
         if (confirmingHoldIdRef.current === dialog.hold.holdId || unresolvedHoldIdRef.current === dialog.hold.holdId) return
+        clearActiveHold(dialog.hold.holdId)
         setDialog((current) => current?.kind === 'hold' && current.hold.holdId === dialog.hold.holdId ? null : current)
         setNotice({ kind: 'error', message: '예약 가능 시간을 초과했어요. 시간을 다시 선택해 주세요.' })
         if (selectedUserId !== null) void refreshAll(selectedUserId).catch(() => undefined)
@@ -296,6 +305,7 @@ function App() {
     setNotice(null)
     try {
       const hold = await api.createReservationHold(slot.slotId, selectedUserId)
+      saveActiveHold(hold)
       unresolvedHoldIdRef.current = null
       setTimedOutHoldId(null)
       setDialog({ kind: 'hold', slot, hold })
@@ -325,6 +335,7 @@ function App() {
     setRescheduleSlotId(null)
     if (currentDialog?.kind !== 'hold') return
 
+    clearActiveHold(currentDialog.hold.holdId)
     if (unresolvedHoldIdRef.current === currentDialog.hold.holdId) unresolvedHoldIdRef.current = null
     setTimedOutHoldId((current) => current === currentDialog.hold.holdId ? null : current)
 
@@ -350,6 +361,7 @@ function App() {
     setNotice(null)
     try {
       await api.confirmReservationHold(currentDialog.hold.holdId)
+      clearActiveHold(currentDialog.hold.holdId)
       unresolvedHoldIdRef.current = currentDialog.hold.holdId
       await refreshAll(selectedUserId).catch(() => undefined)
       setNotice({ kind: 'success', message: `${formatDate(currentDialog.slot.startAt)} 예약이 완료되었습니다.` })
@@ -359,6 +371,7 @@ function App() {
         unresolvedHoldIdRef.current = currentDialog.hold.holdId
         setTimedOutHoldId(currentDialog.hold.holdId)
       } else if (error instanceof ApiError && error.code === 'HOLD_NOT_FOUND_OR_EXPIRED') {
+        clearActiveHold(currentDialog.hold.holdId)
         unresolvedHoldIdRef.current = null
         setTimedOutHoldId(null)
         setDialog((current) => current?.kind === 'hold' && current.hold.holdId === currentDialog.hold.holdId ? null : current)
