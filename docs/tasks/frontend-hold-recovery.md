@@ -102,7 +102,8 @@ git diff --check
 
 ### 알려진 한계와 후속 후보
 
-- 브라우저 로컬 저장이므로 다른 기기나 다른 브라우저로는 Hold가 복원되지 않는다.
+- 후속 작업인 [서버 기준 활성 Hold 복구](server-active-hold-recovery.md)에서 사용자별 Redis 조회를
+  추가해 브라우저 저장값이 없는 경우의 복구 한계를 해소했다.
 - 여러 탭의 즉시 반영은 후속 작업인
   [브라우저 탭 간 예약 Hold 동기화](frontend-hold-cross-tab-sync.md)에서 구현했다.
 

@@ -76,7 +76,7 @@ public class ReservationHoldStore {
             String payload = objectMapper.writeValueAsString(hold);
             Long result = redisTemplate.execute(
                 ACQUIRE_SCRIPT,
-                List.of(dataKey(hold.holdId()), userKey(slotId, userId), slotKey(slotId)),
+                List.of(dataKey(hold.holdId()), userKey(userId), slotKey(slotId)),
                 hold.holdId(),
                 payload,
                 Long.toString(now.toInstant().toEpochMilli()),
@@ -113,13 +113,26 @@ public class ReservationHoldStore {
         }
     }
 
+    public Optional<ReservationHold> findByUserId(long userId) {
+        try {
+            String holdId = redisTemplate.opsForValue().get(userKey(userId));
+            if (holdId == null) {
+                return Optional.empty();
+            }
+            return get(holdId).filter(hold -> hold.userId() == userId);
+        } catch (DataAccessException exception) {
+            log.warn("Reservation hold lookup failed: userId={}", userId);
+            throw unavailable();
+        }
+    }
+
     public void release(ReservationHold hold) {
         try {
             redisTemplate.execute(
                 RELEASE_SCRIPT,
                 List.of(
                     dataKey(hold.holdId()),
-                    userKey(hold.slotId(), hold.userId()),
+                    userKey(hold.userId()),
                     slotKey(hold.slotId())
                 ),
                 hold.holdId()
@@ -138,8 +151,8 @@ public class ReservationHoldStore {
         return KEY_PREFIX + "data:" + holdId;
     }
 
-    private String userKey(long slotId, long userId) {
-        return KEY_PREFIX + "user:" + slotId + ":" + userId;
+    private String userKey(long userId) {
+        return KEY_PREFIX + "user:" + userId;
     }
 
     private String slotKey(long slotId) {

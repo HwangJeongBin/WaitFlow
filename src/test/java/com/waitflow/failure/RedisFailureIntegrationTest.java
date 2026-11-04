@@ -116,12 +116,19 @@ class RedisFailureIntegrationTest {
             new ReservationHoldCreateRequest(2L),
             ErrorResponse.class
         );
+        ResponseEntity<ErrorResponse> activeHold = restTemplate.getForEntity(
+            "/api/v1/users/2/holds/active",
+            ErrorResponse.class
+        );
 
         assertThat(canceled.getStatusCode()).isEqualTo(HttpStatus.NO_CONTENT);
         assertInvariant(0);
         assertThat(hold.getStatusCode()).isEqualTo(HttpStatus.SERVICE_UNAVAILABLE);
         assertThat(hold.getBody()).isNotNull();
         assertThat(hold.getBody().code()).isEqualTo("HOLD_SERVICE_UNAVAILABLE");
+        assertThat(activeHold.getStatusCode()).isEqualTo(HttpStatus.SERVICE_UNAVAILABLE);
+        assertThat(activeHold.getBody()).isNotNull();
+        assertThat(activeHold.getBody().code()).isEqualTo("HOLD_SERVICE_UNAVAILABLE");
     }
 
     private void assertInvariant(int expectedActiveReservations) {

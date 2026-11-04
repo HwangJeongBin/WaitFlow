@@ -53,6 +53,7 @@ function mockInitialData() {
   vi.spyOn(api, 'getSlots').mockResolvedValue([slot])
   vi.spyOn(api, 'getReservations').mockResolvedValue([])
   vi.spyOn(api, 'getWaitlists').mockResolvedValue([])
+  vi.spyOn(api, 'getActiveReservationHold').mockResolvedValue(undefined)
 }
 
 async function chooseAvailableTime() {
@@ -101,6 +102,7 @@ describe('demo user session', () => {
     vi.spyOn(api, 'getSlots').mockResolvedValue([slot])
     vi.spyOn(api, 'getReservations').mockResolvedValue([])
     vi.spyOn(api, 'getWaitlists').mockResolvedValue([])
+    vi.spyOn(api, 'getActiveReservationHold').mockResolvedValue(undefined)
   }
 
   it('restores the selected user from the current tab session', async () => {
@@ -171,11 +173,37 @@ describe('reservation hold flow', () => {
     expect(await screen.findByRole('dialog')).toBeTruthy()
     expect(screen.getByRole('timer').textContent).toContain('초')
     expect(createHold).not.toHaveBeenCalled()
+    expect(api.getActiveReservationHold).not.toHaveBeenCalled()
     await browserUser.click(screen.getByRole('button', { name: '예약 확정' }))
 
     await waitFor(() => expect(confirmHold).toHaveBeenCalledWith('hold-101'))
     expect(await screen.findByText(/예약이 완료되었습니다/)).toBeTruthy()
     expect(localStorage.getItem(activeHoldKey)).toBeNull()
+  })
+
+  it('restores an active hold from the server when browser storage is empty', async () => {
+    mockInitialData()
+    vi.mocked(api.getActiveReservationHold).mockResolvedValue(hold())
+
+    render(<App />)
+
+    expect(await screen.findByRole('dialog')).toBeTruthy()
+    expect(api.getActiveReservationHold).toHaveBeenCalledOnce()
+    expect(api.getActiveReservationHold).toHaveBeenCalledWith(user.userId)
+    expect(localStorage.getItem(activeHoldKey)).not.toBeNull()
+  })
+
+  it('keeps normal booking available when server hold recovery fails', async () => {
+    mockInitialData()
+    vi.mocked(api.getActiveReservationHold).mockRejectedValue(new ApiError(503, {
+      code: 'HOLD_SERVICE_UNAVAILABLE',
+      message: '예약 Hold 서비스를 일시적으로 사용할 수 없습니다.',
+    }))
+
+    render(<App />)
+
+    expect(await screen.findByRole('button', { name: /10:00.*2자리 남음/ }, { timeout: 5_000 })).toBeTruthy()
+    expect(screen.queryByRole('dialog')).toBeNull()
   })
 
   it('opens a hold created in another tab for the selected user', async () => {

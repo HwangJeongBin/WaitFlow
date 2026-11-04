@@ -12,6 +12,10 @@ test('서로 다른 탭의 체험 사용자를 새로고침 후에도 독립적�
       await route.fulfill({ json: users })
       return
     }
+    if (path.endsWith('/holds/active')) {
+      await route.fulfill({ status: 204 })
+      return
+    }
     if (path === '/api/v1/slots' || path.endsWith('/reservations') || path.endsWith('/waitlists')) {
       await route.fulfill({ json: [] })
       return

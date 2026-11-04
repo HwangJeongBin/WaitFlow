@@ -103,6 +103,7 @@ function App() {
   const reservationRequestRef = useRef<number | null>(null)
   const confirmingHoldIdRef = useRef<string | null>(null)
   const unresolvedHoldIdRef = useRef<string | null>(null)
+  const recoveredHoldUserIdRef = useRef<number | null>(null)
   const dialogStateRef = useRef<DialogAction>(null)
   dialogStateRef.current = dialog
 
@@ -178,6 +179,27 @@ function App() {
     }
     setDialog({ kind: 'hold', slot: heldSlot, hold: storedHold })
   }, [dialog, holdStorageRevision, initialLoading, selectedUserId, slots])
+
+  useEffect(() => {
+    if (dialog !== null || initialLoading || selectedUserId === null) return
+    if (recoveredHoldUserIdRef.current === selectedUserId) return
+    recoveredHoldUserIdRef.current = selectedUserId
+    if (loadActiveHold(selectedUserId) !== null) return
+
+    let active = true
+    void api.getActiveReservationHold(selectedUserId)
+      .then((hold) => {
+        if (!active || !hold) return
+        const heldSlot = slots.find((slot) => slot.slotId === hold.slotId)
+        if (!heldSlot) return
+        saveActiveHold(hold)
+        setDialog((current) => current === null ? { kind: 'hold', slot: heldSlot, hold } : current)
+      })
+      .catch(() => {
+        // Redis recovery is optional; normal PostgreSQL-backed browsing remains available.
+      })
+    return () => { active = false }
+  }, [dialog, initialLoading, selectedUserId, slots])
 
   useEffect(() => {
     function handleHoldStorage(event: StorageEvent) {

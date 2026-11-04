@@ -27,6 +27,7 @@ test('새로고침 후 진행 중인 Hold를 복원해 예약을 확정한다', 
   let holdRequests = 0
   let confirmationRequests = 0
   let confirmed = false
+  let activeHold: Record<string, unknown> | null = null
 
   await page.route('**/api/v1/**', async (route) => {
     const request = route.request()
@@ -38,22 +39,29 @@ test('새로고침 후 진행 중인 Hold를 복원해 예약을 확정한다', 
       return route.fulfill({ json: confirmed ? [reservation] : [] })
     }
     if (path === `/api/v1/users/${user.userId}/waitlists`) return route.fulfill({ json: [] })
+    if (path === `/api/v1/users/${user.userId}/holds/active`) {
+      return activeHold
+        ? route.fulfill({ json: activeHold })
+        : route.fulfill({ status: 204 })
+    }
     if (path === `/api/v1/slots/${slot.slotId}/holds` && request.method() === 'POST') {
       holdRequests += 1
+      activeHold = {
+        holdId: 'hold-recovery',
+        slotId: slot.slotId,
+        userId: user.userId,
+        status: 'HELD',
+        expiresAt: new Date(Date.now() + 60_000).toISOString(),
+      }
       return route.fulfill({
         status: 201,
-        json: {
-          holdId: 'hold-recovery',
-          slotId: slot.slotId,
-          userId: user.userId,
-          status: 'HELD',
-          expiresAt: new Date(Date.now() + 60_000).toISOString(),
-        },
+        json: activeHold,
       })
     }
     if (path === '/api/v1/holds/hold-recovery/confirm' && request.method() === 'POST') {
       confirmationRequests += 1
       confirmed = true
+      activeHold = null
       return route.fulfill({ json: reservation })
     }
 
@@ -66,6 +74,7 @@ test('새로고침 후 진행 중인 Hold를 복원해 예약을 확정한다', 
   await page.getByRole('button', { name: '이 시간으로 예약하기' }).click()
   await expect(page.getByRole('dialog')).toBeVisible()
 
+  await page.evaluate(() => localStorage.removeItem('waitflow.activeHold.1'))
   await page.reload()
 
   const restoredDialog = page.getByRole('dialog')

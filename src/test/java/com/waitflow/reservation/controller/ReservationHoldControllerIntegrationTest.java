@@ -146,10 +146,30 @@ class ReservationHoldControllerIntegrationTest {
     }
 
     @Test
-    void rejectsDuplicateHoldForSameUserAndSlot() {
+    void findsActiveHoldByUserAndReturnsNoContentAfterRelease() {
+        ReservationHoldResponse created = createHold(2L, 1L).getBody();
+        assertThat(created).isNotNull();
+
+        ResponseEntity<ReservationHoldResponse> active = restTemplate.getForEntity(
+            "/api/v1/users/1/holds/active",
+            ReservationHoldResponse.class
+        );
+        restTemplate.delete("/api/v1/holds/{holdId}", created.holdId());
+        ResponseEntity<ReservationHoldResponse> released = restTemplate.getForEntity(
+            "/api/v1/users/1/holds/active",
+            ReservationHoldResponse.class
+        );
+
+        assertThat(active.getStatusCode()).isEqualTo(HttpStatus.OK);
+        assertThat(active.getBody()).isEqualTo(created);
+        assertThat(released.getStatusCode()).isEqualTo(HttpStatus.NO_CONTENT);
+    }
+
+    @Test
+    void rejectsAnotherActiveHoldForSameUserAcrossSlots() {
         createHold(2L, 1L);
 
-        ResponseEntity<ErrorResponse> response = createHold(2L, 1L, ErrorResponse.class);
+        ResponseEntity<ErrorResponse> response = createHold(3L, 1L, ErrorResponse.class);
 
         assertError(response, HttpStatus.CONFLICT, "ALREADY_HELD");
     }

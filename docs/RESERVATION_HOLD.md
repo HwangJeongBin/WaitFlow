@@ -37,6 +37,15 @@ POST /api/v1/holds/{holdId}/confirm
 확정이 성공하면 기존 `ReservationResponse`를 `201 Created`로 반환한다. 같은 Hold의
 확정 요청이 중복되거나 동시에 전달돼도 `hold_id`로 생성된 예약을 재사용한다.
 
+### 사용자 활성 Hold 조회
+
+```http
+GET /api/v1/users/{userId}/holds/active
+```
+
+활성 Hold가 있으면 Hold 응답을 `200 OK`, 없으면 `204 No Content`로 반환한다. 사용자당 활성
+Hold는 하나만 허용하므로 브라우저 저장값이 없어도 이 응답으로 진행 중 흐름을 복구할 수 있다.
+
 ### Hold 취소
 
 ```http
@@ -46,11 +55,14 @@ DELETE /api/v1/holds/{holdId}
 ## Redis 구조와 원자성
 
 - Hold 본문: `{waitflow:hold}:data:{holdId}`
-- 사용자별 중복 방지: `{waitflow:hold}:user:{slotId}:{userId}`
+- 사용자별 활성 Hold와 중복 방지: `{waitflow:hold}:user:{userId}`
 - Slot별 활성 Hold: `{waitflow:hold}:slot:{slotId}` Sorted Set
 
-Lua Script가 만료된 Sorted Set 항목 정리, 사용자 중복 검사, 남은 capacity 검사,
+Lua Script가 만료된 Sorted Set 항목 정리, 사용자 전역 중복 검사, 남은 capacity 검사,
 세 키의 저장을 한 번에 수행한다. 기본 TTL은 30초이며 다음 환경변수로 변경한다.
+
+이전 Slot별 사용자 Index는 별도 Migration 없이 기존 TTL 안에 자동 만료된다. 따라서 배포 직후
+최대 TTL 동안 이전 버전에서 만든 Hold는 사용자 전역 조회에 나타나지 않을 수 있다.
 
 ```text
 WAITFLOW_RESERVATION_HOLD_TTL=30s
@@ -77,7 +89,7 @@ PostgreSQL에 확정된 Hold는 Redis 키가 없어도 `hold_id`로 같은 예�
 
 ## 오류
 
-- `409 ALREADY_HELD`: 같은 사용자가 같은 Slot의 활성 Hold를 이미 보유
+- `409 ALREADY_HELD`: 같은 사용자가 다른 Slot을 포함해 활성 Hold를 이미 보유
 - `409 HOLD_UNAVAILABLE`: 남은 capacity만큼 Hold가 이미 생성됨
 - `410 HOLD_NOT_FOUND_OR_EXPIRED`: Hold가 없거나 TTL 만료
 - `503 HOLD_SERVICE_UNAVAILABLE`: Redis 작업 실패
@@ -85,6 +97,8 @@ PostgreSQL에 확정된 Hold는 Redis 키가 없어도 `hold_id`로 같은 예�
 ## 검증 범위
 
 - Hold 생성 후 Redis TTL 확인
+- 사용자별 활성 Hold 조회와 취소 후 `204` 확인
+- 같은 사용자의 서로 다른 Slot Hold 생성 거부
 - 남은 capacity를 초과하는 Hold 거부
 - Hold 취소 후 capacity 재사용
 - TTL 만료 후 PostgreSQL 미변경 확인

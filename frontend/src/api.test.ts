@@ -7,6 +7,14 @@ afterEach(() => {
 })
 
 describe('reservation hold confirmation timeout', () => {
+  it('returns no active hold when the server responds with no content', async () => {
+    const fetchMock = vi.fn().mockResolvedValue(new Response(null, { status: 204 }))
+    vi.stubGlobal('fetch', fetchMock)
+
+    await expect(api.getActiveReservationHold(1)).resolves.toBeUndefined()
+    expect(fetchMock).toHaveBeenCalledWith('/api/v1/users/1/holds/active', expect.any(Object))
+  })
+
   it('aborts a confirmation request after ten seconds and returns a dedicated error', async () => {
     vi.useFakeTimers()
     const fetchMock = vi.fn((_input: string | URL | Request, init?: RequestInit) => new Promise<Response>((_resolve, reject) => {

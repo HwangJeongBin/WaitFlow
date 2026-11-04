@@ -38,6 +38,7 @@ test('한 탭의 Hold 생성과 확정 결과를 다른 탭에 반영한다', as
       return route.fulfill({ json: confirmed ? [reservation] : [] })
     }
     if (path === `/api/v1/users/${user.userId}/waitlists`) return route.fulfill({ json: [] })
+    if (path === `/api/v1/users/${user.userId}/holds/active`) return route.fulfill({ status: 204 })
     if (path === `/api/v1/slots/${slot.slotId}/holds` && request.method() === 'POST') {
       holdRequests += 1
       return route.fulfill({

@@ -12,7 +12,7 @@ WaitFlow가 외부 인프라 장애 시 무엇을 계속 보장하고 무엇을 
 | --- | --- | --- | --- |
 | Redis 중단 후 Slot 조회 | `200 OK` | 정상 조회 | Cache read/write 실패 후 DB fallback |
 | Redis 중단 후 예약/취소 | `201` / `204` | 예약 수와 Slot count 일치 | Cache eviction 실패를 로그로 기록 |
-| Redis 중단 후 Hold 생성 | `503` | 변경 없음 | `HOLD_SERVICE_UNAVAILABLE` |
+| Redis 중단 후 Hold 생성·활성 조회 | `503` | 변경 없음 | `HOLD_SERVICE_UNAVAILABLE` |
 | RabbitMQ 중단 후 예약 취소 | `204` | 취소, Slot 복구, Outbox 커밋 | `PENDING`으로 보존 후 재시도 |
 | 같은 알림 두 번 처리 | 내부 처리 성공 | 최초 1회만 `NOTIFIED` | 알림 시각과 Metric 중복 변경 없음 |
 | Hold TTL 만료와 확정 경쟁 | `201` 또는 `410` | 0건 또는 정확히 1건 | Slot count와 활성 예약 수가 항상 일치 |

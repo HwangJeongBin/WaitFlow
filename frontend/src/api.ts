@@ -144,6 +144,8 @@ export const api = {
       method: 'POST',
       body: JSON.stringify({ userId }),
     }),
+  getActiveReservationHold: (userId: number) =>
+    request<ReservationHold | undefined>(`/api/v1/users/${userId}/holds/active`),
   confirmReservationHold: async (holdId: string) => {
     const controller = new AbortController()
     const timeout = window.setTimeout(() => controller.abort(), HOLD_CONFIRM_TIMEOUT_MS)

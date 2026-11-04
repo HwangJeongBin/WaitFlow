@@ -8,6 +8,7 @@ import jakarta.validation.Valid;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.annotation.DeleteMapping;
+import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PathVariable;
 import org.springframework.web.bind.annotation.PostMapping;
 import org.springframework.web.bind.annotation.RequestBody;
@@ -32,6 +33,13 @@ public class ReservationHoldController {
         return ResponseEntity
             .status(HttpStatus.CREATED)
             .body(holdService.create(slotId, request));
+    }
+
+    @GetMapping("/users/{userId}/holds/active")
+    public ResponseEntity<ReservationHoldResponse> findActive(@PathVariable long userId) {
+        return holdService.findActiveByUserId(userId)
+            .map(ResponseEntity::ok)
+            .orElseGet(() -> ResponseEntity.noContent().build());
     }
 
     @PostMapping("/holds/{holdId}/confirm")

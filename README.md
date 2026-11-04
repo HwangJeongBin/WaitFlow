@@ -26,6 +26,7 @@ GET /api/v1/slots
 GET /api/v1/slots/{slotId}
 POST /api/v1/slots/{slotId}/reservations
 POST /api/v1/slots/{slotId}/holds
+GET /api/v1/users/{userId}/holds/active
 POST /api/v1/holds/{holdId}/confirm
 DELETE /api/v1/holds/{holdId}
 DELETE /api/v1/reservations/{reservationId}
@@ -91,7 +92,7 @@ Transaction에서 `RESERVED`로 전환된다. Slot이 다시 가득 차면 같�
 다른 사용자는 다음 취소 기회를 받을 수 있도록 `WAITING`으로 복귀한다.
 
 예약 확정 전에 짧은 예약 시도권이 필요한 경우 Redis TTL 기반 Hold API를 사용할 수
-있다. Redis는 Slot별 활성 Hold 수와 만료만 관리하고, 확정 시 PostgreSQL의 원자적
+있다. Redis는 사용자당 하나의 활성 Hold와 Slot별 Hold 수, 만료를 관리하고, 확정 시 PostgreSQL의 원자적
 조건부 UPDATE가 capacity를 다시 검증한다. API와 정합성 경계는
 [`docs/RESERVATION_HOLD.md`](docs/RESERVATION_HOLD.md)에 기록한다.
 
@@ -184,7 +185,8 @@ Frontend는 별도 터미널에서 실행한다. Vite 개발 서버가 `/api` �
 
 Frontend는 사용자가 서비스, 달력 날짜, 시간을 순서대로 선택하는 예약 흐름을 제공한다.
 예약을 시작하면 Redis Hold로 선택한 시간을 기본 30초 동안 임시 확보하고, 화면에 남은 시간을
-표시한 뒤 확정한다. 확인창을 닫으면 Hold를 즉시 해제하고 시간이 지나면 자동 만료된다.
+표시한 뒤 확정한다. 확인창을 닫으면 Hold를 즉시 해제하고 시간이 지나면 자동 만료된다. 브라우저
+저장값이 없어도 Redis의 사용자별 활성 Hold를 조회해 남은 예약 흐름을 복구한다.
 예약 가능한 시간은 Hold를 확정해 예약하고, 만석인 시간이나 아직 일정이 없는 날짜에는 빈자리
 알림을 신청할 수 있다. `내 예약`에서는 예정 예약, 활성 빈자리 알림, 지난 예약과 취소
 내역을 구분해 확인하고 각각의 활성 신청을 취소할 수 있다. 새 환경에는 Flyway가 실행

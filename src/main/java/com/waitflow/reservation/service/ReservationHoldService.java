@@ -12,6 +12,7 @@ import com.waitflow.slot.domain.Slot;
 import com.waitflow.slot.repository.SlotRepository;
 import com.waitflow.slot.service.SlotCache;
 import com.waitflow.user.repository.UserRepository;
+import java.util.Optional;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.stereotype.Service;
@@ -81,6 +82,15 @@ public class ReservationHoldService {
         return reservationRepository.findByHoldId(holdId)
             .map(ReservationResponse::from)
             .orElseGet(() -> confirmActiveHold(holdId));
+    }
+
+    @Transactional(readOnly = true)
+    public Optional<ReservationHoldResponse> findActiveByUserId(long userId) {
+        if (!userRepository.existsById(userId)) {
+            throw new BusinessException(ErrorCode.USER_NOT_FOUND);
+        }
+        return holdStore.findByUserId(userId)
+            .map(ReservationHoldResponse::from);
     }
 
     public void cancel(String holdId) {
