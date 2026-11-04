@@ -97,6 +97,7 @@ function App() {
   const [customerSection, setCustomerSection] = useState<CustomerSection>(() => window.location.hash === '#my-bookings' ? 'my-bookings' : 'booking')
   const [bookingInView, setBookingInView] = useState(() => window.location.hash === '#booking')
   const reservationRequestRef = useRef<number | null>(null)
+  const confirmingHoldIdRef = useRef<string | null>(null)
 
   useEffect(() => {
     if (window.location.hash === '#admin') {
@@ -177,6 +178,7 @@ function App() {
       const seconds = Math.max(0, Math.ceil((expiresAt - Date.now()) / 1000))
       setHoldSecondsRemaining(seconds)
       if (seconds === 0) {
+        if (confirmingHoldIdRef.current === dialog.hold.holdId) return
         setDialog((current) => current?.kind === 'hold' && current.hold.holdId === dialog.hold.holdId ? null : current)
         setNotice({ kind: 'error', message: '예약 가능 시간을 초과했어요. 시간을 다시 선택해 주세요.' })
         if (selectedUserId !== null) void refreshAll(selectedUserId).catch(() => undefined)
@@ -329,11 +331,37 @@ function App() {
     }
   }
 
+  async function confirmHeldReservation(currentDialog: Extract<DialogAction, { kind: 'hold' }>) {
+    if (selectedUserId === null || confirmingHoldIdRef.current !== null) return false
+    const key = `hold-${currentDialog.hold.holdId}`
+    confirmingHoldIdRef.current = currentDialog.hold.holdId
+    setActionKey(key)
+    setNotice(null)
+    try {
+      await api.confirmReservationHold(currentDialog.hold.holdId)
+      await refreshAll(selectedUserId)
+      setNotice({ kind: 'success', message: `${formatDate(currentDialog.slot.startAt)} 예약이 완료되었습니다.` })
+      return true
+    } catch (error) {
+      if (error instanceof ApiError && error.code === 'HOLD_NOT_FOUND_OR_EXPIRED') {
+        setDialog((current) => current?.kind === 'hold' && current.hold.holdId === currentDialog.hold.holdId ? null : current)
+        setNotice({ kind: 'error', message: '예약 가능 시간을 초과했어요. 시간을 다시 선택해 주세요.' })
+        await refreshAll(selectedUserId).catch(() => undefined)
+      } else {
+        setNotice({ kind: 'error', message: getErrorMessage(error) })
+      }
+      return false
+    } finally {
+      if (confirmingHoldIdRef.current === currentDialog.hold.holdId) confirmingHoldIdRef.current = null
+      setActionKey(null)
+    }
+  }
+
   async function confirmDialog() {
     if (!dialog || selectedUserId === null) return
     let completed = false
     if (dialog.kind === 'hold') {
-      completed = await runAction(`hold-${dialog.hold.holdId}`, () => api.confirmReservationHold(dialog.hold.holdId), `${formatDate(dialog.slot.startAt)} 예약이 완료되었습니다.`)
+      completed = await confirmHeldReservation(dialog)
     } else if (dialog.kind === 'reserve') {
       const notifiedWaitlist = waitlistFor(dialog.slot.slotId)
       completed = await runAction(`slot-${dialog.slot.slotId}`, () => api.createReservation(dialog.slot.slotId, selectedUserId, notifiedWaitlist?.waitlistId), `${formatDate(dialog.slot.startAt)} 예약이 완료되었습니다.`)

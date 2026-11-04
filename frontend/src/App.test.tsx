@@ -1,4 +1,4 @@
-import { cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react'
+import { act, cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import App from './App'
@@ -157,6 +157,47 @@ describe('reservation hold flow', () => {
 
     expect(await screen.findByText(/예약 가능 시간을 초과했어요/, {}, { timeout: 1_500 })).toBeTruthy()
     expect(screen.queryByRole('dialog')).toBeNull()
+  })
+
+  it('waits for the server result when the hold expires during confirmation', async () => {
+    mockInitialData()
+    vi.spyOn(api, 'createReservationHold').mockImplementation(async () => hold())
+    let resolveConfirmation: ((value: Reservation) => void) | undefined
+    const pendingConfirmation = new Promise<Reservation>((resolve) => { resolveConfirmation = resolve })
+    vi.spyOn(api, 'confirmReservationHold').mockReturnValue(pendingConfirmation)
+
+    const { browserUser, reserveButton } = await chooseAvailableTime()
+    await browserUser.click(reserveButton)
+    await browserUser.click(await screen.findByRole('button', { name: '예약 확정' }))
+
+    vi.spyOn(Date, 'now').mockReturnValue(Date.now() + 31_000)
+    await waitFor(() => expect(screen.getByRole('timer').textContent).toContain('0'), { timeout: 2_000 })
+    expect(screen.getByRole('dialog')).toBeTruthy()
+    expect(screen.getByRole('button', { name: '처리 중…' }).hasAttribute('disabled')).toBe(true)
+
+    await act(async () => {
+      resolveConfirmation?.(reservation)
+      await pendingConfirmation
+    })
+    expect(screen.getByText(/예약이 완료되었습니다/)).toBeTruthy()
+    expect(screen.queryByRole('dialog')).toBeNull()
+  }, 10_000)
+
+  it('closes the dialog and refreshes availability when the server reports an expired hold', async () => {
+    mockInitialData()
+    vi.spyOn(api, 'createReservationHold').mockImplementation(async () => hold())
+    vi.spyOn(api, 'confirmReservationHold').mockRejectedValue(new ApiError(410, {
+      code: 'HOLD_NOT_FOUND_OR_EXPIRED',
+      message: '예약 Hold가 없거나 만료되었습니다.',
+    }))
+
+    const { browserUser, reserveButton } = await chooseAvailableTime()
+    await browserUser.click(reserveButton)
+    await browserUser.click(await screen.findByRole('button', { name: '예약 확정' }))
+
+    expect(await screen.findByText('예약 가능 시간을 초과했어요. 시간을 다시 선택해 주세요.')).toBeTruthy()
+    expect(screen.queryByRole('dialog')).toBeNull()
+    await waitFor(() => expect(api.getSlots).toHaveBeenCalledTimes(2))
   })
 
   it('shows the server error and keeps the selected time when hold acquisition fails', async () => {
