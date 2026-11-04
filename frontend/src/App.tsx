@@ -3,7 +3,7 @@ import { ApiError, api } from './api'
 import AccessibleDialog from './AccessibleDialog'
 import AdminLogin from './AdminLogin'
 import AdminPanel from './AdminPanel'
-import { ACTIVE_HOLD_STORAGE_KEY, clearActiveHold, loadActiveHold, parseActiveHold, saveActiveHold } from './holdStorage'
+import { clearActiveHold, isActiveHoldStorageKey, loadActiveHold, parseActiveHold, saveActiveHold } from './holdStorage'
 import type { AdminSession, Reservation, ReservationHold, Slot, User, Waitlist } from './types'
 
 type Notice = { kind: 'success' | 'error'; message: string } | null
@@ -168,11 +168,11 @@ function App() {
 
   useEffect(() => {
     if (dialog !== null || initialLoading || selectedUserId === null) return
-    const storedHold = loadActiveHold()
-    if (!storedHold || storedHold.userId !== selectedUserId) return
+    const storedHold = loadActiveHold(selectedUserId)
+    if (!storedHold) return
     const heldSlot = slots.find((slot) => slot.slotId === storedHold.slotId)
     if (!heldSlot) {
-      clearActiveHold(storedHold.holdId)
+      clearActiveHold(storedHold.userId, storedHold.holdId)
       return
     }
     setDialog({ kind: 'hold', slot: heldSlot, hold: storedHold })
@@ -180,14 +180,15 @@ function App() {
 
   useEffect(() => {
     function handleHoldStorage(event: StorageEvent) {
-      if (event.key !== ACTIVE_HOLD_STORAGE_KEY || (event.storageArea !== null && event.storageArea !== localStorage)) return
+      if (!isActiveHoldStorageKey(event.key) || (event.storageArea !== null && event.storageArea !== localStorage)) return
+      const previousHold = parseActiveHold(event.oldValue, Number.NEGATIVE_INFINITY)
+      const nextHold = parseActiveHold(event.newValue)
+      const eventHold = nextHold ?? previousHold
+      if (!eventHold || eventHold.userId !== selectedUserId) return
       setHoldStorageRevision((current) => current + 1)
 
       const currentDialog = dialogStateRef.current
-      const previousHold = parseActiveHold(event.oldValue, Number.NEGATIVE_INFINITY)
-      const nextHold = parseActiveHold(event.newValue)
       if (currentDialog?.kind !== 'hold' || previousHold?.holdId !== currentDialog.hold.holdId || nextHold?.holdId === currentDialog.hold.holdId) return
-      if (nextHold && nextHold.userId !== currentDialog.hold.userId) return
 
       confirmingHoldIdRef.current = null
       unresolvedHoldIdRef.current = null
@@ -222,7 +223,7 @@ function App() {
       setHoldSecondsRemaining(seconds)
       if (seconds === 0) {
         if (confirmingHoldIdRef.current === dialog.hold.holdId || unresolvedHoldIdRef.current === dialog.hold.holdId) return
-        clearActiveHold(dialog.hold.holdId)
+        clearActiveHold(dialog.hold.userId, dialog.hold.holdId)
         setDialog((current) => current?.kind === 'hold' && current.hold.holdId === dialog.hold.holdId ? null : current)
         setNotice({ kind: 'error', message: '예약 가능 시간을 초과했어요. 시간을 다시 선택해 주세요.' })
         if (selectedUserId !== null) void refreshAll(selectedUserId).catch(() => undefined)
@@ -367,7 +368,7 @@ function App() {
     setRescheduleSlotId(null)
     if (currentDialog?.kind !== 'hold') return
 
-    clearActiveHold(currentDialog.hold.holdId)
+    clearActiveHold(currentDialog.hold.userId, currentDialog.hold.holdId)
     if (unresolvedHoldIdRef.current === currentDialog.hold.holdId) unresolvedHoldIdRef.current = null
     setTimedOutHoldId((current) => current === currentDialog.hold.holdId ? null : current)
 
@@ -393,7 +394,7 @@ function App() {
     setNotice(null)
     try {
       await api.confirmReservationHold(currentDialog.hold.holdId)
-      clearActiveHold(currentDialog.hold.holdId)
+      clearActiveHold(currentDialog.hold.userId, currentDialog.hold.holdId)
       unresolvedHoldIdRef.current = currentDialog.hold.holdId
       await refreshAll(selectedUserId).catch(() => undefined)
       setNotice({ kind: 'success', message: `${formatDate(currentDialog.slot.startAt)} 예약이 완료되었습니다.` })
@@ -403,7 +404,7 @@ function App() {
         unresolvedHoldIdRef.current = currentDialog.hold.holdId
         setTimedOutHoldId(currentDialog.hold.holdId)
       } else if (error instanceof ApiError && error.code === 'HOLD_NOT_FOUND_OR_EXPIRED') {
-        clearActiveHold(currentDialog.hold.holdId)
+        clearActiveHold(currentDialog.hold.userId, currentDialog.hold.holdId)
         unresolvedHoldIdRef.current = null
         setTimedOutHoldId(null)
         setDialog((current) => current?.kind === 'hold' && current.hold.holdId === currentDialog.hold.holdId ? null : current)

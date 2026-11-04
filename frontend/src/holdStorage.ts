@@ -1,6 +1,18 @@
 import type { ReservationHold } from './types'
 
-export const ACTIVE_HOLD_STORAGE_KEY = 'waitflow.activeHold'
+export const LEGACY_ACTIVE_HOLD_STORAGE_KEY = 'waitflow.activeHold'
+const ACTIVE_HOLD_STORAGE_PREFIX = `${LEGACY_ACTIVE_HOLD_STORAGE_KEY}.`
+
+export function activeHoldStorageKey(userId: number) {
+  return `${ACTIVE_HOLD_STORAGE_PREFIX}${userId}`
+}
+
+export function isActiveHoldStorageKey(key: string | null) {
+  if (key === LEGACY_ACTIVE_HOLD_STORAGE_KEY) return true
+  if (!key?.startsWith(ACTIVE_HOLD_STORAGE_PREFIX)) return false
+  const userId = Number(key.slice(ACTIVE_HOLD_STORAGE_PREFIX.length))
+  return Number.isSafeInteger(userId) && userId > 0
+}
 
 type StoredHold = {
   version: 1
@@ -37,37 +49,60 @@ export function parseActiveHold(value: string | null, now = Date.now()) {
 export function saveActiveHold(hold: ReservationHold) {
   try {
     const stored: StoredHold = { version: 1, hold }
-    localStorage.setItem(ACTIVE_HOLD_STORAGE_KEY, JSON.stringify(stored))
+    localStorage.setItem(activeHoldStorageKey(hold.userId), JSON.stringify(stored))
+    const legacyValue = localStorage.getItem(LEGACY_ACTIVE_HOLD_STORAGE_KEY)
+    const legacyHold = parseActiveHold(legacyValue, Number.NEGATIVE_INFINITY)
+    if (legacyValue !== null && (!legacyHold || legacyHold.userId === hold.userId)) {
+      localStorage.removeItem(LEGACY_ACTIVE_HOLD_STORAGE_KEY)
+    }
   } catch {
     // Reservation can still proceed when browser storage is unavailable.
   }
 }
 
-export function loadActiveHold(now = Date.now()) {
+export function loadActiveHold(userId: number, now = Date.now()) {
   try {
-    const value = localStorage.getItem(ACTIVE_HOLD_STORAGE_KEY)
-    if (value === null) return null
-    const hold = parseActiveHold(value, now)
-    if (!hold) {
-      localStorage.removeItem(ACTIVE_HOLD_STORAGE_KEY)
+    const key = activeHoldStorageKey(userId)
+    const value = localStorage.getItem(key)
+    if (value !== null) {
+      const hold = parseActiveHold(value, now)
+      if (hold?.userId === userId) return hold
+      localStorage.removeItem(key)
+    }
+
+    const legacyValue = localStorage.getItem(LEGACY_ACTIVE_HOLD_STORAGE_KEY)
+    if (legacyValue === null) return null
+    const legacyHold = parseActiveHold(legacyValue, now)
+    if (!legacyHold) {
+      localStorage.removeItem(LEGACY_ACTIVE_HOLD_STORAGE_KEY)
       return null
     }
-    return hold
+    if (legacyHold.userId !== userId) return null
+    localStorage.setItem(key, legacyValue)
+    localStorage.removeItem(LEGACY_ACTIVE_HOLD_STORAGE_KEY)
+    return legacyHold
   } catch {
     return null
   }
 }
 
-export function clearActiveHold(holdId?: string) {
+export function clearActiveHold(userId: number, holdId?: string) {
   try {
-    if (holdId === undefined) {
-      localStorage.removeItem(ACTIVE_HOLD_STORAGE_KEY)
-      return
+    const key = activeHoldStorageKey(userId)
+    const value = localStorage.getItem(key)
+    if (value !== null) {
+      const hold = parseActiveHold(value, Number.NEGATIVE_INFINITY)
+      if (!hold || hold.userId !== userId || holdId === undefined || hold.holdId === holdId) {
+        localStorage.removeItem(key)
+      }
     }
-    const value = localStorage.getItem(ACTIVE_HOLD_STORAGE_KEY)
-    if (value === null) return
-    const stored = parseStoredHold(value)
-    if (!stored || stored.hold.holdId === holdId) localStorage.removeItem(ACTIVE_HOLD_STORAGE_KEY)
+
+    const legacyValue = localStorage.getItem(LEGACY_ACTIVE_HOLD_STORAGE_KEY)
+    if (legacyValue === null) return
+    const legacyHold = parseActiveHold(legacyValue, Number.NEGATIVE_INFINITY)
+    if (!legacyHold || (legacyHold.userId === userId && (holdId === undefined || legacyHold.holdId === holdId))) {
+      localStorage.removeItem(LEGACY_ACTIVE_HOLD_STORAGE_KEY)
+    }
   } catch {
     // Ignore unavailable browser storage during cleanup.
   }

@@ -3,10 +3,11 @@ import userEvent from '@testing-library/user-event'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import App from './App'
 import { ApiError, api } from './api'
-import { ACTIVE_HOLD_STORAGE_KEY, saveActiveHold } from './holdStorage'
+import { activeHoldStorageKey, saveActiveHold } from './holdStorage'
 import type { Reservation, ReservationHold, Slot, User } from './types'
 
 const user: User = { userId: 1, name: '테스트 사용자' }
+const activeHoldKey = activeHoldStorageKey(user.userId)
 const slot: Slot = {
   slotId: 101,
   serviceName: 'Standard Wash',
@@ -112,13 +113,13 @@ describe('reservation hold flow', () => {
     expect(createHold).toHaveBeenCalledOnce()
     expect(createHold).toHaveBeenCalledWith(slot.slotId, user.userId)
     expect((await screen.findByRole('timer')).textContent).toContain('초')
-    expect(localStorage.getItem(ACTIVE_HOLD_STORAGE_KEY)).not.toBeNull()
+    expect(localStorage.getItem(activeHoldKey)).not.toBeNull()
     await browserUser.click(screen.getByRole('button', { name: '예약 확정' }))
 
     await waitFor(() => expect(confirmHold).toHaveBeenCalledWith('hold-101'))
     expect(await screen.findByText(/예약이 완료되었습니다/)).toBeTruthy()
     expect(screen.queryByRole('dialog')).toBeNull()
-    expect(localStorage.getItem(ACTIVE_HOLD_STORAGE_KEY)).toBeNull()
+    expect(localStorage.getItem(activeHoldKey)).toBeNull()
   })
 
   it('restores an active hold after reload and confirms it without acquiring another hold', async () => {
@@ -137,7 +138,7 @@ describe('reservation hold flow', () => {
 
     await waitFor(() => expect(confirmHold).toHaveBeenCalledWith('hold-101'))
     expect(await screen.findByText(/예약이 완료되었습니다/)).toBeTruthy()
-    expect(localStorage.getItem(ACTIVE_HOLD_STORAGE_KEY)).toBeNull()
+    expect(localStorage.getItem(activeHoldKey)).toBeNull()
   })
 
   it('opens a hold created in another tab for the selected user', async () => {
@@ -146,9 +147,9 @@ describe('reservation hold flow', () => {
     await screen.findByRole('button', { name: /10:00.*2자리 남음/ }, { timeout: 5_000 })
 
     saveActiveHold(hold())
-    const newValue = localStorage.getItem(ACTIVE_HOLD_STORAGE_KEY)
+    const newValue = localStorage.getItem(activeHoldKey)
     fireEvent(window, new StorageEvent('storage', {
-      key: ACTIVE_HOLD_STORAGE_KEY,
+      key: activeHoldKey,
       newValue,
     }))
 
@@ -161,11 +162,11 @@ describe('reservation hold flow', () => {
     mockInitialData()
     render(<App />)
     expect(await screen.findByRole('dialog')).toBeTruthy()
-    const oldValue = localStorage.getItem(ACTIVE_HOLD_STORAGE_KEY)
+    const oldValue = localStorage.getItem(activeHoldKey)
 
-    localStorage.removeItem(ACTIVE_HOLD_STORAGE_KEY)
+    localStorage.removeItem(activeHoldKey)
     fireEvent(window, new StorageEvent('storage', {
-      key: ACTIVE_HOLD_STORAGE_KEY,
+      key: activeHoldKey,
       oldValue,
       newValue: null,
     }))
@@ -175,22 +176,24 @@ describe('reservation hold flow', () => {
     await waitFor(() => expect(api.getSlots).toHaveBeenCalledTimes(2))
   })
 
-  it('keeps the current dialog when another user replaces the stored hold', async () => {
+  it("ignores another user's hold storage event without replacing the current hold", async () => {
     saveActiveHold(hold())
     mockInitialData()
     render(<App />)
     expect(await screen.findByRole('dialog')).toBeTruthy()
-    const oldValue = localStorage.getItem(ACTIVE_HOLD_STORAGE_KEY)
-    saveActiveHold({ ...hold(), holdId: 'other-user-hold', userId: 2 })
+    const otherUserHold = { ...hold(), holdId: 'other-user-hold', userId: 2 }
+    const otherUserHoldKey = activeHoldStorageKey(otherUserHold.userId)
+    saveActiveHold(otherUserHold)
 
     fireEvent(window, new StorageEvent('storage', {
-      key: ACTIVE_HOLD_STORAGE_KEY,
-      oldValue,
-      newValue: localStorage.getItem(ACTIVE_HOLD_STORAGE_KEY),
+      key: otherUserHoldKey,
+      newValue: localStorage.getItem(otherUserHoldKey),
     }))
 
     expect(screen.getByRole('dialog')).toBeTruthy()
     expect(screen.queryByText('다른 창에서 예약 상태가 변경되어 최신 내역을 불러왔어요.')).toBeNull()
+    expect(localStorage.getItem(activeHoldKey)).not.toBeNull()
+    expect(localStorage.getItem(otherUserHoldKey)).not.toBeNull()
   })
 
   it('ignores a stored hold that belongs to a different user without deleting it', async () => {
@@ -201,7 +204,7 @@ describe('reservation hold flow', () => {
 
     await screen.findByRole('button', { name: /10:00.*2자리 남음/ }, { timeout: 5_000 })
     expect(screen.queryByRole('dialog')).toBeNull()
-    expect(localStorage.getItem(ACTIVE_HOLD_STORAGE_KEY)).not.toBeNull()
+    expect(localStorage.getItem(activeHoldStorageKey(2))).not.toBeNull()
   })
 
   it('removes a stored hold when its slot is no longer available', async () => {
@@ -210,7 +213,7 @@ describe('reservation hold flow', () => {
 
     render(<App />)
 
-    await waitFor(() => expect(localStorage.getItem(ACTIVE_HOLD_STORAGE_KEY)).toBeNull())
+    await waitFor(() => expect(localStorage.getItem(activeHoldKey)).toBeNull())
     expect(screen.queryByRole('dialog')).toBeNull()
   })
 
@@ -226,7 +229,7 @@ describe('reservation hold flow', () => {
 
     await waitFor(() => expect(cancelHold).toHaveBeenCalledWith('hold-101'))
     expect(screen.queryByRole('dialog')).toBeNull()
-    expect(localStorage.getItem(ACTIVE_HOLD_STORAGE_KEY)).toBeNull()
+    expect(localStorage.getItem(activeHoldKey)).toBeNull()
   }, 10_000)
 
   it('allows only one hold request when the reservation button is clicked repeatedly', async () => {
@@ -254,7 +257,7 @@ describe('reservation hold flow', () => {
 
     expect(await screen.findByText(/예약 가능 시간을 초과했어요/, {}, { timeout: 1_500 })).toBeTruthy()
     expect(screen.queryByRole('dialog')).toBeNull()
-    expect(localStorage.getItem(ACTIVE_HOLD_STORAGE_KEY)).toBeNull()
+    expect(localStorage.getItem(activeHoldKey)).toBeNull()
   })
 
   it('waits for the server result when the hold expires during confirmation', async () => {

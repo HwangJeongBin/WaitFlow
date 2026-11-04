@@ -77,5 +77,5 @@ test('새로고침 후 진행 중인 Hold를 복원해 예약을 확정한다', 
   await expect(page.getByText(/예약이 완료되었습니다/)).toBeVisible()
   await expect(restoredDialog).toBeHidden()
   expect(confirmationRequests).toBe(1)
-  await expect.poll(() => page.evaluate(() => localStorage.getItem('waitflow.activeHold'))).toBeNull()
+  await expect.poll(() => page.evaluate(() => localStorage.getItem('waitflow.activeHold.1'))).toBeNull()
 })
