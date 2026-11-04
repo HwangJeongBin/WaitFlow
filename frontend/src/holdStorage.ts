@@ -27,6 +27,13 @@ function parseStoredHold(value: string): StoredHold | null {
   }
 }
 
+export function parseActiveHold(value: string | null, now = Date.now()) {
+  if (value === null) return null
+  const stored = parseStoredHold(value)
+  if (!stored || new Date(stored.hold.expiresAt).getTime() <= now) return null
+  return stored.hold
+}
+
 export function saveActiveHold(hold: ReservationHold) {
   try {
     const stored: StoredHold = { version: 1, hold }
@@ -40,12 +47,12 @@ export function loadActiveHold(now = Date.now()) {
   try {
     const value = localStorage.getItem(ACTIVE_HOLD_STORAGE_KEY)
     if (value === null) return null
-    const stored = parseStoredHold(value)
-    if (!stored || new Date(stored.hold.expiresAt).getTime() <= now) {
+    const hold = parseActiveHold(value, now)
+    if (!hold) {
       localStorage.removeItem(ACTIVE_HOLD_STORAGE_KEY)
       return null
     }
-    return stored.hold
+    return hold
   } catch {
     return null
   }

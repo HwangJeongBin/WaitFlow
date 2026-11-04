@@ -81,7 +81,7 @@ git diff --check
 - `frontend/src/App.tsx`: Hold 생성 시 저장하고 초기 사용자·Slot 조회 후 유효한 Hold
   대화상자를 복원한다. 확정, 취소, 실제 만료 시 같은 Hold ID의 저장값을 제거한다.
 - `frontend/src/holdStorage.test.ts`: 정상 왕복, 다른 Hold 보호, 변조·만료 값 제거를 검증한다.
-- `frontend/src/App.test.tsx`: 저장 생명주기, 같은 사용자 복원, 다른 사용자 Hold 폐기를 검증한다.
+- `frontend/src/App.test.tsx`: 저장 생명주기, 같은 사용자 복원, 다른 사용자 Hold 미복원을 검증한다.
 - `frontend/e2e/hold-recovery.spec.ts`: 390×844 Chromium에서 Hold 생성 후 페이지를 새로고침하고
   추가 Hold 생성 없이 기존 ID로 예약을 확정하는 흐름을 검증한다.
 
@@ -103,6 +103,6 @@ git diff --check
 ### 알려진 한계와 후속 후보
 
 - 브라우저 로컬 저장이므로 다른 기기나 다른 브라우저로는 Hold가 복원되지 않는다.
-- 여러 탭이 동시에 열려 있을 때 한 탭의 확정·취소 결과를 다른 탭에 즉시 반영하는
-  `storage` 이벤트 동기화는 후속 후보로 남긴다.
+- 여러 탭의 즉시 반영은 후속 작업인
+  [브라우저 탭 간 예약 Hold 동기화](frontend-hold-cross-tab-sync.md)에서 구현했다.
 

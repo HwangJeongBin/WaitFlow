@@ -1,5 +1,5 @@
 import { afterEach, describe, expect, it } from 'vitest'
-import { ACTIVE_HOLD_STORAGE_KEY, clearActiveHold, loadActiveHold, saveActiveHold } from './holdStorage'
+import { ACTIVE_HOLD_STORAGE_KEY, clearActiveHold, loadActiveHold, parseActiveHold, saveActiveHold } from './holdStorage'
 import type { ReservationHold } from './types'
 
 const activeHold: ReservationHold = {
@@ -31,5 +31,14 @@ describe('active hold storage', () => {
     saveActiveHold(activeHold)
     expect(loadActiveHold(new Date(activeHold.expiresAt).getTime())).toBeNull()
     expect(localStorage.getItem(ACTIVE_HOLD_STORAGE_KEY)).toBeNull()
+  })
+
+  it('parses storage event values without changing browser storage', () => {
+    saveActiveHold(activeHold)
+    const value = localStorage.getItem(ACTIVE_HOLD_STORAGE_KEY)
+
+    expect(parseActiveHold(value, 0)).toEqual(activeHold)
+    expect(parseActiveHold('{invalid', 0)).toBeNull()
+    expect(localStorage.getItem(ACTIVE_HOLD_STORAGE_KEY)).toBe(value)
   })
 })

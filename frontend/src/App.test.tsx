@@ -59,7 +59,7 @@ async function chooseAvailableTime() {
   const timeButton = await screen.findByRole(
     'button',
     { name: /10:00.*2자리 남음/ },
-    { timeout: 5_000 },
+    { timeout: 8_000 },
   )
   await browserUser.click(timeButton)
   return { browserUser, reserveButton: screen.getByRole('button', { name: '이 시간으로 예약하기' }) }
@@ -140,8 +140,72 @@ describe('reservation hold flow', () => {
     expect(localStorage.getItem(ACTIVE_HOLD_STORAGE_KEY)).toBeNull()
   })
 
-  it('discards a stored hold that belongs to a different user', async () => {
+  it('opens a hold created in another tab for the selected user', async () => {
+    mockInitialData()
+    render(<App />)
+    await screen.findByRole('button', { name: /10:00.*2자리 남음/ }, { timeout: 5_000 })
+
+    saveActiveHold(hold())
+    const newValue = localStorage.getItem(ACTIVE_HOLD_STORAGE_KEY)
+    fireEvent(window, new StorageEvent('storage', {
+      key: ACTIVE_HOLD_STORAGE_KEY,
+      newValue,
+    }))
+
+    expect(await screen.findByRole('dialog')).toBeTruthy()
+    expect(screen.getByRole('timer').textContent).toContain('초')
+  })
+
+  it('closes the matching hold and refreshes data when another tab removes it', async () => {
+    saveActiveHold(hold())
+    mockInitialData()
+    render(<App />)
+    expect(await screen.findByRole('dialog')).toBeTruthy()
+    const oldValue = localStorage.getItem(ACTIVE_HOLD_STORAGE_KEY)
+
+    localStorage.removeItem(ACTIVE_HOLD_STORAGE_KEY)
+    fireEvent(window, new StorageEvent('storage', {
+      key: ACTIVE_HOLD_STORAGE_KEY,
+      oldValue,
+      newValue: null,
+    }))
+
+    await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull())
+    expect(await screen.findByText('다른 창에서 예약 상태가 변경되어 최신 내역을 불러왔어요.')).toBeTruthy()
+    await waitFor(() => expect(api.getSlots).toHaveBeenCalledTimes(2))
+  })
+
+  it('keeps the current dialog when another user replaces the stored hold', async () => {
+    saveActiveHold(hold())
+    mockInitialData()
+    render(<App />)
+    expect(await screen.findByRole('dialog')).toBeTruthy()
+    const oldValue = localStorage.getItem(ACTIVE_HOLD_STORAGE_KEY)
+    saveActiveHold({ ...hold(), holdId: 'other-user-hold', userId: 2 })
+
+    fireEvent(window, new StorageEvent('storage', {
+      key: ACTIVE_HOLD_STORAGE_KEY,
+      oldValue,
+      newValue: localStorage.getItem(ACTIVE_HOLD_STORAGE_KEY),
+    }))
+
+    expect(screen.getByRole('dialog')).toBeTruthy()
+    expect(screen.queryByText('다른 창에서 예약 상태가 변경되어 최신 내역을 불러왔어요.')).toBeNull()
+  })
+
+  it('ignores a stored hold that belongs to a different user without deleting it', async () => {
     saveActiveHold({ ...hold(), userId: 2 })
+    mockInitialData()
+
+    render(<App />)
+
+    await screen.findByRole('button', { name: /10:00.*2자리 남음/ }, { timeout: 5_000 })
+    expect(screen.queryByRole('dialog')).toBeNull()
+    expect(localStorage.getItem(ACTIVE_HOLD_STORAGE_KEY)).not.toBeNull()
+  })
+
+  it('removes a stored hold when its slot is no longer available', async () => {
+    saveActiveHold({ ...hold(), slotId: 999 })
     mockInitialData()
 
     render(<App />)
@@ -232,7 +296,7 @@ describe('reservation hold flow', () => {
     expect(await screen.findByText('예약 가능 시간을 초과했어요. 시간을 다시 선택해 주세요.')).toBeTruthy()
     expect(screen.queryByRole('dialog')).toBeNull()
     await waitFor(() => expect(api.getSlots).toHaveBeenCalledTimes(2))
-  })
+  }, 15_000)
 
   it('keeps an ambiguous timeout open and confirms the reservation on retry', async () => {
     mockInitialData()

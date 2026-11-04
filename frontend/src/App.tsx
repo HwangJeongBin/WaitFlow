@@ -3,7 +3,7 @@ import { ApiError, api } from './api'
 import AccessibleDialog from './AccessibleDialog'
 import AdminLogin from './AdminLogin'
 import AdminPanel from './AdminPanel'
-import { clearActiveHold, loadActiveHold, saveActiveHold } from './holdStorage'
+import { ACTIVE_HOLD_STORAGE_KEY, clearActiveHold, loadActiveHold, parseActiveHold, saveActiveHold } from './holdStorage'
 import type { AdminSession, Reservation, ReservationHold, Slot, User, Waitlist } from './types'
 
 type Notice = { kind: 'success' | 'error'; message: string } | null
@@ -96,11 +96,14 @@ function App() {
   const [rescheduleSlotId, setRescheduleSlotId] = useState<number | null>(null)
   const [holdSecondsRemaining, setHoldSecondsRemaining] = useState<number | null>(null)
   const [timedOutHoldId, setTimedOutHoldId] = useState<string | null>(null)
+  const [holdStorageRevision, setHoldStorageRevision] = useState(0)
   const [customerSection, setCustomerSection] = useState<CustomerSection>(() => window.location.hash === '#my-bookings' ? 'my-bookings' : 'booking')
   const [bookingInView, setBookingInView] = useState(() => window.location.hash === '#booking')
   const reservationRequestRef = useRef<number | null>(null)
   const confirmingHoldIdRef = useRef<string | null>(null)
   const unresolvedHoldIdRef = useRef<string | null>(null)
+  const dialogStateRef = useRef<DialogAction>(null)
+  dialogStateRef.current = dialog
 
   useEffect(() => {
     if (window.location.hash === '#admin') {
@@ -153,13 +156,6 @@ function App() {
         const storedUserId = Number(localStorage.getItem('waitflow.userId'))
         const initialUser = nextUsers.find((user) => user.userId === storedUserId) ?? nextUsers[0]
         setSelectedUserId(initialUser?.userId ?? null)
-        const storedHold = loadActiveHold()
-        const heldSlot = storedHold ? nextSlots.find((slot) => slot.slotId === storedHold.slotId) : undefined
-        if (storedHold && initialUser?.userId === storedHold.userId && heldSlot) {
-          setDialog({ kind: 'hold', slot: heldSlot, hold: storedHold })
-        } else if (storedHold) {
-          clearActiveHold(storedHold.holdId)
-        }
       } catch (error) {
         if (active) setNotice({ kind: 'error', message: getErrorMessage(error) })
       } finally {
@@ -169,6 +165,42 @@ function App() {
     void initialize()
     return () => { active = false }
   }, [])
+
+  useEffect(() => {
+    if (dialog !== null || initialLoading || selectedUserId === null) return
+    const storedHold = loadActiveHold()
+    if (!storedHold || storedHold.userId !== selectedUserId) return
+    const heldSlot = slots.find((slot) => slot.slotId === storedHold.slotId)
+    if (!heldSlot) {
+      clearActiveHold(storedHold.holdId)
+      return
+    }
+    setDialog({ kind: 'hold', slot: heldSlot, hold: storedHold })
+  }, [dialog, holdStorageRevision, initialLoading, selectedUserId, slots])
+
+  useEffect(() => {
+    function handleHoldStorage(event: StorageEvent) {
+      if (event.key !== ACTIVE_HOLD_STORAGE_KEY || (event.storageArea !== null && event.storageArea !== localStorage)) return
+      setHoldStorageRevision((current) => current + 1)
+
+      const currentDialog = dialogStateRef.current
+      const previousHold = parseActiveHold(event.oldValue, Number.NEGATIVE_INFINITY)
+      const nextHold = parseActiveHold(event.newValue)
+      if (currentDialog?.kind !== 'hold' || previousHold?.holdId !== currentDialog.hold.holdId || nextHold?.holdId === currentDialog.hold.holdId) return
+      if (nextHold && nextHold.userId !== currentDialog.hold.userId) return
+
+      confirmingHoldIdRef.current = null
+      unresolvedHoldIdRef.current = null
+      setTimedOutHoldId(null)
+      setActionKey(null)
+      setDialog(null)
+      setNotice({ kind: 'success', message: '다른 창에서 예약 상태가 변경되어 최신 내역을 불러왔어요.' })
+      if (selectedUserId !== null) void refreshAll(selectedUserId).catch(() => undefined)
+    }
+
+    window.addEventListener('storage', handleHoldStorage)
+    return () => window.removeEventListener('storage', handleHoldStorage)
+  }, [refreshAll, selectedUserId])
 
   useEffect(() => {
     if (selectedUserId === null) return
