@@ -6,6 +6,8 @@ export default defineConfig({
   test: {
     environment: 'jsdom',
     include: ['src/**/*.test.ts', 'src/**/*.test.tsx'],
+    pool: 'vmThreads',
+    maxWorkers: 1,
     testTimeout: 10_000,
   },
   server: {

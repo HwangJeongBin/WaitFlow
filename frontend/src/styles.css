@@ -206,6 +206,9 @@ footer p { margin: 0; font-size: .76rem; }
 .hold-timer strong { font-size: 1.55rem; line-height: 1; letter-spacing: -.04em; }
 .hold-timer p { margin: 0; color: inherit; font-size: .72rem; font-weight: 700; }
 .hold-timer.is-urgent { color: #d64b56; background: #fff0f1; }
+.hold-retry-message { margin-top: 14px; padding: 14px 16px; border: 1px solid #b8d7ff; border-radius: 14px; background: #f2f7ff; color: #244b7a; }
+.hold-retry-message strong { display: block; font-size: .86rem; }
+.hold-retry-message p { margin: 4px 0 0; font-size: .78rem; line-height: 1.55; }
 .dialog-actions { display: grid; grid-template-columns: 1fr 1.4fr; gap: 9px; margin-top: 28px; }
 .dialog-actions button { min-height: 50px; border: 0; border-radius: 14px; font-size: .82rem; font-weight: 800; cursor: pointer; }
 .dialog-actions button:disabled, .dialog-close:disabled { cursor: wait; opacity: .65; }

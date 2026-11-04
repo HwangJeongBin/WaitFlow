@@ -13,6 +13,14 @@ import type {
 } from './types'
 
 const ADMIN_AUTHORIZATION_KEY = 'waitflow.admin.authorization'
+const HOLD_CONFIRM_TIMEOUT_MS = 10_000
+
+function isAbortError(error: unknown) {
+  return typeof error === 'object'
+    && error !== null
+    && 'name' in error
+    && error.name === 'AbortError'
+}
 
 export class ApiError extends Error {
   readonly status: number
@@ -136,8 +144,26 @@ export const api = {
       method: 'POST',
       body: JSON.stringify({ userId }),
     }),
-  confirmReservationHold: (holdId: string) =>
-    request<Reservation>(`/api/v1/holds/${holdId}/confirm`, { method: 'POST' }),
+  confirmReservationHold: async (holdId: string) => {
+    const controller = new AbortController()
+    const timeout = window.setTimeout(() => controller.abort(), HOLD_CONFIRM_TIMEOUT_MS)
+    try {
+      return await request<Reservation>(`/api/v1/holds/${holdId}/confirm`, {
+        method: 'POST',
+        signal: controller.signal,
+      })
+    } catch (error) {
+      if (isAbortError(error)) {
+        throw new ApiError(0, {
+          code: 'REQUEST_TIMEOUT',
+          message: '예약 결과 확인이 지연되고 있습니다.',
+        })
+      }
+      throw error
+    } finally {
+      window.clearTimeout(timeout)
+    }
+  },
   cancelReservationHold: (holdId: string) =>
     request<void>(`/api/v1/holds/${holdId}`, { method: 'DELETE' }),
   cancelReservation: (reservationId: number) =>

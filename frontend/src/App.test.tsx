@@ -200,6 +200,32 @@ describe('reservation hold flow', () => {
     await waitFor(() => expect(api.getSlots).toHaveBeenCalledTimes(2))
   })
 
+  it('keeps an ambiguous timeout open and confirms the reservation on retry', async () => {
+    mockInitialData()
+    vi.spyOn(api, 'createReservationHold').mockImplementation(async () => hold())
+    const confirmHold = vi.spyOn(api, 'confirmReservationHold')
+      .mockRejectedValueOnce(new ApiError(0, {
+        code: 'REQUEST_TIMEOUT',
+        message: '예약 결과 확인이 지연되고 있습니다.',
+      }))
+      .mockResolvedValueOnce(reservation)
+
+    const { browserUser, reserveButton } = await chooseAvailableTime()
+    await browserUser.click(reserveButton)
+    await browserUser.click(await screen.findByRole('button', { name: '예약 확정' }))
+
+    expect((await screen.findByRole('alert')).textContent).toContain('예약 결과 확인이 지연되고 있어요')
+    const retryButton = screen.getByRole('button', { name: '예약 상태 다시 확인' })
+    vi.spyOn(Date, 'now').mockReturnValue(Date.now() + 31_000)
+    await waitFor(() => expect(screen.getByRole('timer').textContent).toContain('0'), { timeout: 2_000 })
+    expect(retryButton.hasAttribute('disabled')).toBe(false)
+
+    await browserUser.click(retryButton)
+    await waitFor(() => expect(confirmHold).toHaveBeenCalledTimes(2))
+    expect(await screen.findByText(/예약이 완료되었습니다/)).toBeTruthy()
+    expect(screen.queryByRole('dialog')).toBeNull()
+  }, 10_000)
+
   it('shows the server error and keeps the selected time when hold acquisition fails', async () => {
     mockInitialData()
     vi.spyOn(api, 'createReservationHold').mockRejectedValue(new ApiError(409, {
