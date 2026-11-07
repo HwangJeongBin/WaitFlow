@@ -20,6 +20,7 @@ class FlywayMigrationIntegrationTest {
 
     private static final String FRESH_SCHEMA = "fresh_migration";
     private static final String LEGACY_SCHEMA = "legacy_migration";
+    private static final String RECONCILIATION_SCHEMA = "reconciliation_migration";
 
     @Container
     static final PostgreSQLContainer<?> POSTGRES =
@@ -31,10 +32,11 @@ class FlywayMigrationIntegrationTest {
 
         MigrateResult result = flyway.migrate();
 
-        assertThat(result.migrationsExecuted).isEqualTo(11);
-        assertThat(flyway.info().current().getVersion().getVersion()).isEqualTo("11");
+        assertThat(result.migrationsExecuted).isEqualTo(12);
+        assertThat(flyway.info().current().getVersion().getVersion()).isEqualTo("12");
         assertThat(count(FRESH_SCHEMA, "users")).isEqualTo(10);
         assertThat(count(FRESH_SCHEMA, "slots")).isEqualTo(66);
+        assertThat(reservationCountMismatch(FRESH_SCHEMA)).isZero();
     }
 
     @Test
@@ -48,11 +50,38 @@ class FlywayMigrationIntegrationTest {
         Flyway upgraded = configuration(LEGACY_SCHEMA, true).load();
         MigrateResult result = upgraded.migrate();
 
-        assertThat(result.migrationsExecuted).isEqualTo(6);
-        assertThat(upgraded.info().current().getVersion().getVersion()).isEqualTo("11");
+        assertThat(result.migrationsExecuted).isEqualTo(7);
+        assertThat(upgraded.info().current().getVersion().getVersion()).isEqualTo("12");
         assertThat(historyCount(LEGACY_SCHEMA, "BASELINE", "5")).isEqualTo(1);
         assertThat(count(LEGACY_SCHEMA, "users")).isEqualTo(10);
         assertThat(count(LEGACY_SCHEMA, "slots")).isEqualTo(66);
+        assertThat(reservationCountMismatch(LEGACY_SCHEMA)).isZero();
+    }
+
+    @Test
+    void reconcilesSeededCountsWithActiveReservations() throws SQLException {
+        Flyway beforeReconciliation = configuration(RECONCILIATION_SCHEMA, false)
+            .target("11")
+            .load();
+        beforeReconciliation.migrate();
+
+        assertThat(reservationCountMismatch(RECONCILIATION_SCHEMA)).isPositive();
+        execute("""
+            INSERT INTO reconciliation_migration.reservations (user_id, slot_id, status)
+            VALUES (1, 1, 'RESERVED')
+            """);
+
+        Flyway reconciled = configuration(RECONCILIATION_SCHEMA, false).load();
+        MigrateResult result = reconciled.migrate();
+
+        assertThat(result.migrationsExecuted).isEqualTo(1);
+        assertThat(reconciled.info().current().getVersion().getVersion()).isEqualTo("12");
+        assertThat(reservationCountMismatch(RECONCILIATION_SCHEMA)).isZero();
+        assertThat(queryLong("""
+            SELECT reserved_count
+            FROM reconciliation_migration.slots
+            WHERE id = 1
+            """)).isEqualTo(1);
     }
 
     private FluentConfiguration configuration(String schema, boolean baselineOnMigrate) {
@@ -75,6 +104,16 @@ class FlywayMigrationIntegrationTest {
         return queryLong(
             "SELECT COUNT(*) FROM " + schema + ".flyway_schema_history "
                 + "WHERE type = '" + type + "' AND version = '" + version + "'"
+        );
+    }
+
+    private long reservationCountMismatch(String schema) throws SQLException {
+        return queryLong(
+            "SELECT COUNT(*) FROM " + schema + ".slots AS slot "
+                + "WHERE slot.reserved_count <> ("
+                + "SELECT COUNT(*) FROM " + schema + ".reservations AS reservation "
+                + "WHERE reservation.slot_id = slot.id "
+                + "AND reservation.status = 'RESERVED')"
         );
     }
 

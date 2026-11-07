@@ -111,7 +111,7 @@ capacity 1인 Slot에 서로 다른 사용자 100명이 동시에 예약을 요�
 
 ## 6. 자동 검증 범위
 
-2026-11-07 일반 `mvn test` 회귀 실행에서 125개 테스트가 통과했다. 수동 성능 실험은
+2026-11-07 일반 `mvn test` 회귀 실행에서 126개 테스트가 통과했다. 수동 성능 실험은
 일반 회귀와 분리하며, Docker와 Testcontainers를 사용해 필요한 인프라를 격리한다.
 
 - 도메인 규칙과 API Integration
@@ -120,7 +120,7 @@ capacity 1인 Slot에 서로 다른 사용자 100명이 동시에 예약을 요�
 - Outbox retry와 중복 Consumer
 - Delivery 원자 생성, Lease claim/recovery, Webhook retry/최종 실패
 - RabbitMQ 수신부터 실제 HTTP Webhook 호출까지의 E2E
-- Flyway 기존 V5 Schema와 신규 Database의 V11 전환
+- Flyway 기존 V5 Schema와 신규 Database의 V12 전환 및 예약 수 불변식 보정
 - Prometheus Delivery Metric과 Actuator Endpoint
 - Cache hit/miss/fallback Metric
 - Hold TTL과 확정 경쟁
