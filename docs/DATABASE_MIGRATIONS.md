@@ -20,6 +20,11 @@ Hibernate는 Entity Mapping과 실제 Schema가 일치하는지만 검증한다.
 | V10 | 서비스별 추가 시간 선택지 |
 | V11 | Slot 운영 상태와 서비스·시작 시간 중복 방지 Index |
 
+V9·V10의 날짜 기반 Seed는 Migration이 최초 적용될 때만 실행된다. 장기간 유지한 Compose
+Volume에서도 체험 일정이 만료되지 않도록, 데모 Backend는 시작 시점과 매일 00:05에 서울
+시간 기준 향후 14일 일정을 보충한다. 이 작업은 `uq_slots_service_start_at` Index와
+`ON CONFLICT DO NOTHING`을 사용하며 기존 Migration을 다시 실행하거나 수정하지 않는다.
+
 신규 Database는 V1부터 전부 실행한다. 기존 `schema.sql`로 이미 현재 Schema가 구성된
 Database는 다음과 같이 `baseline-on-migrate`를 한 번만 명시적으로 활성화한다. Flyway는
 V1~V5를 다시 실행하지 않고 Baseline 이력을 만든 뒤 V6부터 실행한다.

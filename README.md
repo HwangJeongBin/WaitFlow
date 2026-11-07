@@ -2,7 +2,84 @@
 
 [![CI](https://github.com/HwangJeongBin/-/actions/workflows/ci.yml/badge.svg)](https://github.com/HwangJeongBin/-/actions/workflows/ci.yml)
 
-예약 취소로 생긴 슬롯을 대기 사용자에게 알리고, 동일 슬롯에 요청이 집중되는 상황의 데이터 정합성과 성능을 실험하는 Spring Boot 프로젝트다.
+> 예약 취소로 생긴 한 자리를 여러 사용자가 동시에 노릴 때, PostgreSQL을 최종 권한으로
+> 정합성을 지키고 Redis·RabbitMQ 장애에서도 예약 상태가 흔들리지 않는지 검증하는
+> Spring Boot 포트폴리오 프로젝트다.
+
+WaitFlow는 예약 플랫폼 전체가 아니라 **취소 슬롯 회수와 재예약 경쟁**에 집중한다.
+사용자·운영자 웹은 이 문제를 실제 제품 흐름으로 체험하는 인터페이스이며, 프로젝트의
+핵심은 동시성·Query·Cache·비동기 전달 문제를 재현하고 실행 결과로 설계 선택을 설명하는 데
+있다.
+
+## 프로젝트가 검증하는 문제
+
+일반 실행은 PostgreSQL Atomic Conditional UPDATE를 기본 예약 전략으로 사용하며 다음
+불변식을 지켜야 한다.
+
+```text
+0 <= Slot.reservedCount <= Slot.capacity
+Slot.reservedCount = 해당 Slot의 활성 RESERVED Reservation 수
+동일 User + Slot의 활성 Reservation은 최대 1개
+예약 취소와 Slot count 감소는 하나의 Transaction
+```
+
+- **동시성**: 정원 1개에 100명이 몰려도 정확히 한 명만 예약할 수 있는가
+- **정합성**: Slot count와 실제 활성 Reservation 수가 항상 일치하는가
+- **장애 격리**: Redis와 RabbitMQ 중단이 PostgreSQL 예약 상태를 바꾸지 않는가
+- **성능 판단**: Query와 Cache의 효과를 추측이 아닌 실행 계획과 반복 측정으로 설명할 수 있는가
+- **제품 연결**: 검증한 정책이 사용자 예약과 운영자 관리 화면에서 같은 규칙으로 동작하는가
+
+## 핵심 검증 결과
+
+| 검증 항목 | 실제 결과 | 근거 |
+| --- | --- | --- |
+| 동시 예약 | 제어 없는 Baseline은 활성 예약 10건과 `reserved_count=1`로 정합성 위반 | [동시성 결과](docs/PERFORMANCE_RESULTS.md#1-동시-예약-정합성) |
+| 기본 예약 전략 | Atomic UPDATE는 100명 중 1건 성공·99건 충돌, 5회 Spike에서도 동일 | [부하 결과](docs/PERFORMANCE_RESULTS.md#4-취소-슬롯-예약-spike) |
+| Waitlist Query | 100만 행 `OR` Query 238.809ms → 분리 Index Query 0.329ms | [Query 결과](docs/PERFORMANCE_RESULTS.md#2-운영-waitlist-query) |
+| Redis Cache | HTTP 처리량 개선 근거는 없지만 Slot Index Scan Median 4,003회 → 0회 | [Cache 결과](docs/PERFORMANCE_RESULTS.md#3-redis-slot-cache) |
+| 장애 격리 | Redis 중단 시 DB fallback, RabbitMQ 중단 시 Outbox `PENDING` 보존 | [장애 결과](docs/PERFORMANCE_RESULTS.md#5-장애와-전달-보장) |
+| 자동 검증 | 2026-11-07 Backend 회귀 125개와 실제 Browser 예약·운영 여정 검증 | [자동 검증](docs/PERFORMANCE_RESULTS.md#6-자동-검증-범위) |
+
+성능 수치는 로컬 단일 장비의 반복 측정 결과이며 운영 환경의 성능 보장이 아니다. Cache처럼
+기대와 다른 결과도 그대로 기록하고, 확인된 효과만 설계 근거로 사용한다.
+
+## 설계 원칙
+
+```text
+React Client / k6
+        |
+        v
+Spring Boot Modular Monolith
+        |
+        +-- PostgreSQL : 예약·Slot·Waitlist·Outbox의 최종 권한
+        +-- Redis      : 조회 Cache와 만료되는 예약 시도권
+        +-- RabbitMQ   : 선택적 비동기 알림 전달
+        +-- Prometheus : Metric 수집과 장애 관찰
+```
+
+- PostgreSQL 밖의 인프라는 예약 정합성을 결정하지 않는다.
+- 함께 바뀌어야 하는 상태는 하나의 Database Transaction에서 커밋한다.
+- Redis Cache는 fail-open, Redis Hold는 fail-closed로 서로 다른 장애 정책을 사용한다.
+- RabbitMQ 전달은 at-least-once이며 Outbox와 Consumer 멱등성으로 유실·중복 효과를 막는다.
+- 구조와 한계는 [아키텍처](docs/ARCHITECTURE.md), 수치와 원본 근거는
+  [검증 및 성능 결과](docs/PERFORMANCE_RESULTS.md)에서 확인한다.
+
+## 빠르게 실행
+
+Docker Desktop을 켠 뒤 다음 한 명령으로 Frontend, Backend, PostgreSQL, Redis와
+RabbitMQ를 시작한다.
+
+```shell
+docker compose --profile app up --build -d
+```
+
+- 사용자 화면: `http://localhost:5173`
+- API·Swagger UI: `http://localhost:8080/swagger-ui.html`
+- 운영 화면: 사용자 화면의 `운영 관리`, `admin` / `waitflow-admin`
+
+사용자 화면에서는 서비스·날짜·시간 선택, Hold, 예약·변경·취소와 빈자리 알림을 체험할 수
+있다. 운영 화면에서는 일정 생성, 정원·상태 변경, 예약·대기 관리와 Analytics를 확인할 수
+있다. Compose 데모는 시작 시 서울 시간 기준 향후 14일 일정을 멱등하게 보충한다.
 
 ## 기술 구성
 
@@ -128,18 +205,7 @@ Sort로 238.809ms가 걸렸지만, 분리 후 두 Index Scan의 합계는 0.329m
 [`docs/experiments/OPERATIONAL_WAITLIST_QUERY.md`](docs/experiments/OPERATIONAL_WAITLIST_QUERY.md)에
 기록한다.
 
-## 로컬 실행 준비
-
-리뷰어가 전체 화면과 API를 가장 빠르게 확인하려면 App Profile로 실행한다. Backend와
-Frontend Image를 빌드하고 PostgreSQL, Redis, RabbitMQ까지 함께 시작한다.
-
-```shell
-docker compose --profile app up --build -d
-```
-
-- Frontend: `http://localhost:5173`
-- API와 Swagger UI: `http://localhost:8080`, `http://localhost:8080/swagger-ui.html`
-- 운영 화면 데모 계정: `admin` / `waitflow-admin`
+## 개발 실행과 상세 체험
 
 컨테이너를 중지할 때는 데이터 Volume을 보존하는 다음 명령을 사용한다.
 
@@ -191,10 +257,11 @@ Frontend는 사용자가 서비스, 달력 날짜, 시간을 순서대로 선택
 예약 가능한 시간은 Hold를 확정해 예약하고, 만석인 시간이나 아직 일정이 없는 날짜에는 빈자리
 알림을 신청할 수 있다. `내 예약`에서는 예정 예약, 활성 빈자리 알림, 지난 예약과 취소
 내역을 구분해 확인하고 각각의 활성 신청을 취소할 수 있다. 고객 화면은 15초 간격과 화면 Focus
-복귀 시 대기 상태를 갱신해 자리가 열리면 `지금 예약 가능` 안내와 예약 버튼을 표시한다. 새 환경에는
-Flyway가 실행
-시점 기준 앞으로 7일간의 체험 일정을 생성한다. 체험 사용자 선택은 탭별 `sessionStorage`에
-보관하므로 서로 다른 사용자로 연 탭을 새로고침해도 각 선택이 유지된다.
+복귀 시 대기 상태를 갱신해 자리가 열리면 `지금 예약 가능` 안내와 예약 버튼을 표시한다.
+Flyway는 새 Database에 실행 시점 기준 7일 일정을 Seed하고, Compose 데모에서는 Backend가
+시작 시점과 매일 00:05에 서울 시간 기준 향후 14일 일정을 중복 없이 보충한다. 체험 사용자
+선택은 탭별 `sessionStorage`에 보관하므로 서로 다른 사용자로 연 탭을 새로고침해도 각 선택이
+유지된다.
 
 상단의 `운영 관리`에서 운영자 로그인 화면으로 전환할 수 있다. 인증된 운영자는 새 Slot을 만들고,
 현재 예약 인원보다 작지 않은 범위에서 정원을 변경하며, 일정을 삭제하지 않고
