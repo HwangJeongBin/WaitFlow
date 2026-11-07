@@ -1,6 +1,6 @@
 # 서버 기준 활성 Hold 복구
 
-> **상태**: 구현 완료 · Docker 통합 검증 대기
+> **상태**: 검증 완료
 > **관련 Issue**: 없음
 
 ## 문제
@@ -62,11 +62,11 @@ Redis 사용자 키를 `{waitflow:hold}:user:{userId}`로 바꾸고 생성 Lua S
 
 ## 완료 조건
 
-- [ ] 같은 사용자는 서로 다른 Slot에도 활성 Hold를 하나만 생성할 수 있다.
-- [ ] 활성 Hold 조회가 `200`, 미보유 사용자는 `204`를 반환한다.
+- [x] 같은 사용자는 서로 다른 Slot에도 활성 Hold를 하나만 생성할 수 있다.
+- [x] 활성 Hold 조회가 `200`, 미보유 사용자는 `204`를 반환한다.
 - [x] 브라우저 저장값이 없어도 서버 Hold가 복원되고 확정할 수 있다.
 - [x] Redis 장애가 서버 복구만 건너뛰고 일반 프론트 초기화를 막지 않는다.
-- [ ] Backend·Frontend 관련 테스트, Production build와 Hold E2E가 통과한다.
+- [x] Backend·Frontend 관련 테스트, Production build와 Hold E2E가 통과한다.
 
 ## 검증 계획
 
@@ -102,7 +102,7 @@ git diff --check
 | 항목 | 명령 또는 방법 | 결과 |
 | --- | --- | --- |
 | Backend 소스·테스트 컴파일 | `.\mvnw.cmd -DskipTests test` | 119개 Main·38개 Test 소스 컴파일 성공 |
-| Hold 통합 테스트 | `.\mvnw.cmd -Dtest=ReservationHoldControllerIntegrationTest test` | Docker 엔진 미기동으로 Testcontainers 시작 전 중단 |
+| Hold·Redis 장애 통합 테스트 | `.\mvnw.cmd "-Dtest=ReservationHoldControllerIntegrationTest,RedisFailureIntegrationTest" test` | 9개 테스트 통과, 4분 00초 |
 | 전체 프론트 회귀 | `npm test` | 9개 파일, 41개 테스트 통과 |
 | Production build | `npm run build` | TypeScript 및 Vite build 성공 |
 | 로컬 미리보기 | `Invoke-WebRequest http://localhost:5173/` | HTTP 200 |
@@ -111,9 +111,9 @@ git diff --check
 
 ### 계획 대비 차이
 
-Docker Desktop이 실행되지 않았고 CLI·백그라운드 앱·Windows 앱 제어로도 엔진을 기동하지 못해
-Testcontainers 통합 테스트의 실제 Redis/PostgreSQL 검증은 완료하지 못했다. 애플리케이션과
-테스트 소스 컴파일, 프론트 단위·브라우저 회귀까지는 완료했다.
+최초 구현일에는 Docker Desktop이 실행되지 않아 Testcontainers 검증을 보류했다. 2026-11-07
+Docker Engine을 기동한 뒤 PostgreSQL 17·Redis 7 Testcontainers로 Hold 8개와 Redis 장애 1개,
+총 9개 통합 테스트를 실행해 계획한 정합성과 장애 경계를 확인했다.
 
 ### 알려진 한계와 후속 후보
 
