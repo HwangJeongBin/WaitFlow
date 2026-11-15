@@ -3,6 +3,7 @@ package com.waitflow.reservation.service;
 import com.waitflow.common.exception.BusinessException;
 import com.waitflow.common.exception.ErrorCode;
 import com.waitflow.common.metrics.WaitflowMetrics;
+import com.waitflow.common.security.DemoUserContext;
 import com.waitflow.reservation.domain.Reservation;
 import com.waitflow.reservation.dto.ReservationCreateRequest;
 import com.waitflow.reservation.dto.ReservationResponse;
@@ -137,8 +138,20 @@ public class ReservationService {
 
     @Transactional
     public void cancel(long reservationId) {
+        cancel(reservationId, null);
+    }
+
+    @Transactional
+    public void cancelOwnedBy(long reservationId, long actorUserId) {
+        cancel(reservationId, actorUserId);
+    }
+
+    private void cancel(long reservationId, Long actorUserId) {
         Reservation reservation = reservationRepository.findByIdForUpdate(reservationId)
             .orElseThrow(() -> new BusinessException(ErrorCode.RESERVATION_NOT_FOUND));
+        if (actorUserId != null) {
+            DemoUserContext.verifyOwnership(actorUserId, reservation.getUserId());
+        }
 
         if (reservation.isCanceled()) {
             throw new BusinessException(ErrorCode.ALREADY_CANCELED);
@@ -151,10 +164,15 @@ public class ReservationService {
         eventPublisher.publishEvent(ReservationCanceledEvent.create(slot.getId()));
     }
 
-    public ReservationResponse reschedule(long reservationId, long targetSlotId) {
+    public ReservationResponse reschedule(
+        long reservationId,
+        long targetSlotId,
+        long actorUserId
+    ) {
         ReservationResponse response = reservationRescheduleService.reschedule(
             reservationId,
-            targetSlotId
+            targetSlotId,
+            actorUserId
         );
         slotCache.evict(targetSlotId);
         return response;

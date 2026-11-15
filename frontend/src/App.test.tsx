@@ -209,7 +209,7 @@ describe('reservation hold flow', () => {
     expect(localStorage.getItem(activeHoldKey)).not.toBeNull()
     await browserUser.click(screen.getByRole('button', { name: '예약 확정' }))
 
-    await waitFor(() => expect(confirmHold).toHaveBeenCalledWith('hold-101'))
+    await waitFor(() => expect(confirmHold).toHaveBeenCalledWith('hold-101', user.userId))
     expect(await screen.findByText(/예약이 완료되었습니다/)).toBeTruthy()
     expect(screen.queryByRole('dialog')).toBeNull()
     expect(localStorage.getItem(activeHoldKey)).toBeNull()
@@ -230,7 +230,7 @@ describe('reservation hold flow', () => {
     expect(api.getActiveReservationHold).not.toHaveBeenCalled()
     await browserUser.click(screen.getByRole('button', { name: '예약 확정' }))
 
-    await waitFor(() => expect(confirmHold).toHaveBeenCalledWith('hold-101'))
+    await waitFor(() => expect(confirmHold).toHaveBeenCalledWith('hold-101', user.userId))
     expect(await screen.findByText(/예약이 완료되었습니다/)).toBeTruthy()
     expect(localStorage.getItem(activeHoldKey)).toBeNull()
   })
@@ -377,7 +377,7 @@ describe('reservation hold flow', () => {
     await screen.findByRole('dialog')
     await browserUser.click(screen.getByRole('button', { name: '닫기' }))
 
-    await waitFor(() => expect(cancelHold).toHaveBeenCalledWith('hold-101'))
+    await waitFor(() => expect(cancelHold).toHaveBeenCalledWith('hold-101', user.userId))
     expect(screen.queryByRole('dialog')).toBeNull()
     expect(localStorage.getItem(activeHoldKey)).toBeNull()
   }, 10_000)
@@ -525,7 +525,11 @@ describe('reservation reschedule flow', () => {
     expect(confirm.hasAttribute('disabled')).toBe(false)
     await browserUser.click(confirm)
 
-    await waitFor(() => expect(reschedule).toHaveBeenCalledWith(reservation.reservationId, targetSlot.slotId))
+    await waitFor(() => expect(reschedule).toHaveBeenCalledWith(
+      reservation.reservationId,
+      targetSlot.slotId,
+      user.userId,
+    ))
     expect(await screen.findByText(/예약을 변경했습니다/)).toBeTruthy()
     expect(screen.queryByRole('dialog')).toBeNull()
   })

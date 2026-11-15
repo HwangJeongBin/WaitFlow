@@ -71,7 +71,9 @@ test('사용자가 시간을 확보하고 예약을 확정한 뒤 내 예약에�
     await expect(rescheduleDialog).toBeHidden()
   } finally {
     if (reservationId !== undefined) {
-      const cleanup = await request.delete(`/api/v1/reservations/${reservationId}`)
+      const cleanup = await request.delete(`/api/v1/reservations/${reservationId}`, {
+        headers: { 'X-WaitFlow-User-Id': '10' },
+      })
       expect(cleanup.ok()).toBeTruthy()
     }
   }

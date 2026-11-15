@@ -1,6 +1,7 @@
 package com.waitflow.notification.messaging;
 
 import static org.assertj.core.api.Assertions.assertThat;
+import static com.waitflow.support.UserApiTestRequest.userEntity;
 
 import com.fasterxml.jackson.databind.JsonNode;
 import com.fasterxml.jackson.databind.ObjectMapper;
@@ -130,9 +131,10 @@ class RabbitVacancyNotificationIntegrationTest {
 
     @Test
     void notifiesWaitingUserThroughRabbitMqAfterCancellationCommit() {
-        ReservationResponse reservation = restTemplate.postForEntity(
+        ReservationResponse reservation = restTemplate.exchange(
             "/api/v1/slots/1/reservations",
-            new ReservationCreateRequest(1L),
+            HttpMethod.POST,
+            userEntity(1L, new ReservationCreateRequest(1L)),
             ReservationResponse.class
         ).getBody();
         assertThat(reservation).isNotNull();
@@ -141,7 +143,7 @@ class RabbitVacancyNotificationIntegrationTest {
         ResponseEntity<Void> cancellation = restTemplate.exchange(
             "/api/v1/reservations/{reservationId}",
             HttpMethod.DELETE,
-            HttpEntity.EMPTY,
+            userEntity(1L),
             Void.class,
             reservation.reservationId()
         );

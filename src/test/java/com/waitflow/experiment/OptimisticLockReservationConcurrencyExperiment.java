@@ -1,6 +1,7 @@
 package com.waitflow.experiment;
 
 import static org.assertj.core.api.Assertions.assertThat;
+import static com.waitflow.support.UserApiTestRequest.userEntity;
 
 import com.waitflow.reservation.domain.ReservationStatus;
 import com.waitflow.reservation.dto.ReservationCreateRequest;
@@ -23,6 +24,7 @@ import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.boot.test.web.client.TestRestTemplate;
 import org.springframework.boot.testcontainers.service.connection.ServiceConnection;
 import org.springframework.http.HttpStatus;
+import org.springframework.http.HttpMethod;
 import org.springframework.http.ResponseEntity;
 import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.test.context.jdbc.Sql;
@@ -96,9 +98,10 @@ class OptimisticLockReservationConcurrencyExperiment {
                     if (!start.await(10, TimeUnit.SECONDS)) {
                         throw new IllegalStateException("Concurrent start timed out");
                     }
-                    ResponseEntity<Void> response = restTemplate.postForEntity(
+                    ResponseEntity<Void> response = restTemplate.exchange(
                         "/api/v1/slots/{slotId}/reservations",
-                        new ReservationCreateRequest(userId),
+                        HttpMethod.POST,
+                        userEntity(userId, new ReservationCreateRequest(userId)),
                         Void.class,
                         SLOT_ID
                     );

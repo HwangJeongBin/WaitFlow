@@ -3,6 +3,7 @@ package com.waitflow.reservation.controller;
 import static org.assertj.core.api.Assertions.assertThat;
 
 import com.waitflow.common.response.ErrorResponse;
+import com.waitflow.common.security.DemoUserContext;
 import com.waitflow.reservation.domain.Reservation;
 import com.waitflow.reservation.domain.ReservationStatus;
 import com.waitflow.reservation.dto.ReservationCreateRequest;
@@ -87,14 +88,39 @@ class ReservationControllerIntegrationTest {
     }
 
     @Test
+    void requiresUserContextForUserApi() {
+        ResponseEntity<ErrorResponse> response = restTemplate.getForEntity(
+            "/api/v1/users/1/reservations",
+            ErrorResponse.class
+        );
+
+        assertError(response, HttpStatus.UNAUTHORIZED, "USER_CONTEXT_REQUIRED");
+    }
+
+    @Test
+    void rejectsUserContextThatDoesNotMatchRequestBody() {
+        ResponseEntity<ErrorResponse> response = restTemplate.exchange(
+            "/api/v1/slots/1/reservations",
+            HttpMethod.POST,
+            userEntity(2L, new ReservationCreateRequest(1L)),
+            ErrorResponse.class
+        );
+
+        assertError(response, HttpStatus.FORBIDDEN, "USER_CONTEXT_MISMATCH");
+        assertThat(reservationRepository.count()).isZero();
+    }
+
+    @Test
     void getsUserReservationsWithSlotDetailsNewestFirst() {
         ReservationResponse first = createReservation(1L, 1L).getBody();
         ReservationResponse second = createReservation(2L, 1L).getBody();
         assertThat(first).isNotNull();
         assertThat(second).isNotNull();
 
-        ResponseEntity<UserReservationResponse[]> response = restTemplate.getForEntity(
+        ResponseEntity<UserReservationResponse[]> response = restTemplate.exchange(
             "/api/v1/users/1/reservations",
+            HttpMethod.GET,
+            userEntity(1L),
             UserReservationResponse[].class
         );
 
@@ -109,8 +135,10 @@ class ReservationControllerIntegrationTest {
 
     @Test
     void rejectsReservationLookupForUnknownUser() {
-        ResponseEntity<ErrorResponse> response = restTemplate.getForEntity(
+        ResponseEntity<ErrorResponse> response = restTemplate.exchange(
             "/api/v1/users/999999/reservations",
+            HttpMethod.GET,
+            userEntity(999999L),
             ErrorResponse.class
         );
 
@@ -121,9 +149,10 @@ class ReservationControllerIntegrationTest {
     void rejectsDuplicateActiveReservation() {
         createReservation(2L, 1L);
 
-        ResponseEntity<ErrorResponse> response = restTemplate.postForEntity(
+        ResponseEntity<ErrorResponse> response = restTemplate.exchange(
             "/api/v1/slots/2/reservations",
-            new ReservationCreateRequest(1L),
+            HttpMethod.POST,
+            userEntity(1L, new ReservationCreateRequest(1L)),
             ErrorResponse.class
         );
 
@@ -135,9 +164,10 @@ class ReservationControllerIntegrationTest {
     void rejectsReservationWhenSlotIsFullWithoutCreatingExtraReservation() {
         createReservation(1L, 1L);
 
-        ResponseEntity<ErrorResponse> response = restTemplate.postForEntity(
+        ResponseEntity<ErrorResponse> response = restTemplate.exchange(
             "/api/v1/slots/1/reservations",
-            new ReservationCreateRequest(2L),
+            HttpMethod.POST,
+            userEntity(2L, new ReservationCreateRequest(2L)),
             ErrorResponse.class
         );
 
@@ -154,13 +184,7 @@ class ReservationControllerIntegrationTest {
         ReservationResponse created = createReservation(1L, 1L).getBody();
         assertThat(created).isNotNull();
 
-        ResponseEntity<Void> response = restTemplate.exchange(
-            "/api/v1/reservations/{reservationId}",
-            HttpMethod.DELETE,
-            HttpEntity.EMPTY,
-            Void.class,
-            created.reservationId()
-        );
+        ResponseEntity<Void> response = cancelReservation(created.reservationId(), Void.class);
 
         assertThat(response.getStatusCode()).isEqualTo(HttpStatus.NO_CONTENT);
         Reservation reservation = reservationRepository.findById(created.reservationId())
@@ -168,6 +192,25 @@ class ReservationControllerIntegrationTest {
         assertThat(reservation.getStatus()).isEqualTo(ReservationStatus.CANCELED);
         assertThat(reservation.getCanceledAt()).isNotNull();
         assertThat(slotRepository.findById(1L).orElseThrow().getReservedCount()).isZero();
+    }
+
+    @Test
+    void rejectsCancellationByAnotherUser() {
+        ReservationResponse created = createReservation(1L, 1L).getBody();
+        assertThat(created).isNotNull();
+
+        ResponseEntity<ErrorResponse> response = restTemplate.exchange(
+            "/api/v1/reservations/{reservationId}",
+            HttpMethod.DELETE,
+            userEntity(2L),
+            ErrorResponse.class,
+            created.reservationId()
+        );
+
+        assertError(response, HttpStatus.FORBIDDEN, "USER_CONTEXT_MISMATCH");
+        assertThat(reservationRepository.findById(created.reservationId()).orElseThrow().getStatus())
+            .isEqualTo(ReservationStatus.RESERVED);
+        assertThat(slotRepository.findById(1L).orElseThrow().getReservedCount()).isEqualTo(1);
     }
 
     @Test
@@ -536,9 +579,10 @@ class ReservationControllerIntegrationTest {
 
     @Test
     void rejectsUnknownUser() {
-        ResponseEntity<ErrorResponse> response = restTemplate.postForEntity(
-            "/api/v1/slots/1/reservations",
-            new ReservationCreateRequest(999999L),
+        ResponseEntity<ErrorResponse> response = createReservation(
+            1L,
+            999999L,
+            null,
             ErrorResponse.class
         );
 
@@ -682,9 +726,10 @@ class ReservationControllerIntegrationTest {
         long userId,
         Long waitlistId
     ) {
-        return restTemplate.postForEntity(
+        return restTemplate.exchange(
             "/api/v1/slots/{slotId}/reservations",
-            new ReservationCreateRequest(userId, waitlistId),
+            HttpMethod.POST,
+            userEntity(userId, new ReservationCreateRequest(userId, waitlistId)),
             ReservationResponse.class,
             slotId
         );
@@ -722,6 +767,7 @@ class ReservationControllerIntegrationTest {
     ) {
         HttpHeaders headers = new HttpHeaders();
         headers.setContentType(MediaType.APPLICATION_JSON);
+        headers.set(DemoUserContext.HEADER_NAME, Long.toString(userId));
         if (idempotencyKey != null) {
             headers.set("Idempotency-Key", idempotencyKey);
         }
@@ -745,10 +791,13 @@ class ReservationControllerIntegrationTest {
     }
 
     private <T> ResponseEntity<T> cancelReservation(long reservationId, Class<T> responseType) {
+        long userId = reservationRepository.findById(reservationId)
+            .map(Reservation::getUserId)
+            .orElse(1L);
         return restTemplate.exchange(
             "/api/v1/reservations/{reservationId}",
             HttpMethod.DELETE,
-            HttpEntity.EMPTY,
+            userEntity(userId),
             responseType,
             reservationId
         );
@@ -759,13 +808,30 @@ class ReservationControllerIntegrationTest {
         long targetSlotId,
         Class<T> responseType
     ) {
+        long userId = reservationRepository.findById(reservationId)
+            .map(Reservation::getUserId)
+            .orElse(1L);
         return restTemplate.exchange(
             "/api/v1/reservations/{reservationId}/slot",
             HttpMethod.PATCH,
-            new HttpEntity<>(new ReservationRescheduleRequest(targetSlotId)),
+            userEntity(userId, new ReservationRescheduleRequest(targetSlotId)),
             responseType,
             reservationId
         );
+    }
+
+    private static HttpEntity<Void> userEntity(long userId) {
+        return new HttpEntity<>(userHeaders(userId));
+    }
+
+    private static <T> HttpEntity<T> userEntity(long userId, T body) {
+        return new HttpEntity<>(body, userHeaders(userId));
+    }
+
+    private static HttpHeaders userHeaders(long userId) {
+        HttpHeaders headers = new HttpHeaders();
+        headers.set(DemoUserContext.HEADER_NAME, Long.toString(userId));
+        return headers;
     }
 
     private static void assertError(

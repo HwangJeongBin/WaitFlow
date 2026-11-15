@@ -1,6 +1,7 @@
 package com.waitflow.slot.controller;
 
 import static org.assertj.core.api.Assertions.assertThat;
+import static com.waitflow.support.UserApiTestRequest.userEntity;
 
 import com.waitflow.reservation.dto.ReservationCreateRequest;
 import com.waitflow.reservation.dto.ReservationRescheduleRequest;
@@ -129,9 +130,10 @@ class SlotCacheIntegrationTest {
         getSlot();
         assertThat(redisTemplate.hasKey(SLOT_KEY)).isTrue();
 
-        ResponseEntity<ReservationResponse> created = restTemplate.postForEntity(
+        ResponseEntity<ReservationResponse> created = restTemplate.exchange(
             "/api/v1/slots/1/reservations",
-            new ReservationCreateRequest(1L),
+            HttpMethod.POST,
+            userEntity(1L, new ReservationCreateRequest(1L)),
             ReservationResponse.class
         );
 
@@ -143,7 +145,7 @@ class SlotCacheIntegrationTest {
         ResponseEntity<Void> canceled = restTemplate.exchange(
             "/api/v1/reservations/{reservationId}",
             HttpMethod.DELETE,
-            HttpEntity.EMPTY,
+            userEntity(1L),
             Void.class,
             created.getBody().reservationId()
         );
@@ -157,9 +159,10 @@ class SlotCacheIntegrationTest {
     void invalidatesSourceAndTargetCachesAfterReschedule() {
         getSlot(1L);
         getSlot(2L);
-        ResponseEntity<ReservationResponse> created = restTemplate.postForEntity(
+        ResponseEntity<ReservationResponse> created = restTemplate.exchange(
             "/api/v1/slots/1/reservations",
-            new ReservationCreateRequest(1L),
+            HttpMethod.POST,
+            userEntity(1L, new ReservationCreateRequest(1L)),
             ReservationResponse.class
         );
         assertThat(created.getStatusCode()).isEqualTo(HttpStatus.CREATED);
@@ -172,7 +175,7 @@ class SlotCacheIntegrationTest {
         ResponseEntity<ReservationResponse> rescheduled = restTemplate.exchange(
             "/api/v1/reservations/{reservationId}/slot",
             HttpMethod.PATCH,
-            new HttpEntity<>(new ReservationRescheduleRequest(2L)),
+            userEntity(1L, new ReservationRescheduleRequest(2L)),
             ReservationResponse.class,
             created.getBody().reservationId()
         );

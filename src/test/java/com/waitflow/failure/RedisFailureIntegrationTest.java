@@ -1,6 +1,7 @@
 package com.waitflow.failure;
 
 import static org.assertj.core.api.Assertions.assertThat;
+import static com.waitflow.support.UserApiTestRequest.userEntity;
 
 import com.waitflow.common.response.ErrorResponse;
 import com.waitflow.reservation.domain.ReservationStatus;
@@ -90,9 +91,10 @@ class RedisFailureIntegrationTest {
             "/api/v1/slots/1",
             SlotResponse.class
         );
-        ResponseEntity<ReservationResponse> created = restTemplate.postForEntity(
+        ResponseEntity<ReservationResponse> created = restTemplate.exchange(
             "/api/v1/slots/1/reservations",
-            new ReservationCreateRequest(1L),
+            HttpMethod.POST,
+            userEntity(1L, new ReservationCreateRequest(1L)),
             ReservationResponse.class
         );
 
@@ -107,17 +109,20 @@ class RedisFailureIntegrationTest {
         ResponseEntity<Void> canceled = restTemplate.exchange(
             "/api/v1/reservations/{reservationId}",
             HttpMethod.DELETE,
-            HttpEntity.EMPTY,
+            userEntity(1L),
             Void.class,
             created.getBody().reservationId()
         );
-        ResponseEntity<ErrorResponse> hold = restTemplate.postForEntity(
+        ResponseEntity<ErrorResponse> hold = restTemplate.exchange(
             "/api/v1/slots/1/holds",
-            new ReservationHoldCreateRequest(2L),
+            HttpMethod.POST,
+            userEntity(2L, new ReservationHoldCreateRequest(2L)),
             ErrorResponse.class
         );
-        ResponseEntity<ErrorResponse> activeHold = restTemplate.getForEntity(
+        ResponseEntity<ErrorResponse> activeHold = restTemplate.exchange(
             "/api/v1/users/2/holds/active",
+            HttpMethod.GET,
+            userEntity(2L),
             ErrorResponse.class
         );
 

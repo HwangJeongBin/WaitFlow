@@ -2,6 +2,7 @@ package com.waitflow.waitlist.service;
 
 import com.waitflow.common.exception.BusinessException;
 import com.waitflow.common.exception.ErrorCode;
+import com.waitflow.common.security.DemoUserContext;
 import com.waitflow.reservation.domain.ReservationStatus;
 import com.waitflow.reservation.repository.ReservationRepository;
 import com.waitflow.slot.domain.Slot;
@@ -124,8 +125,20 @@ public class WaitlistService {
 
     @Transactional
     public void cancel(long waitlistId) {
+        cancel(waitlistId, null);
+    }
+
+    @Transactional
+    public void cancelOwnedBy(long waitlistId, long actorUserId) {
+        cancel(waitlistId, actorUserId);
+    }
+
+    private void cancel(long waitlistId, Long actorUserId) {
         Waitlist waitlist = waitlistRepository.findByIdForUpdate(waitlistId)
             .orElseThrow(() -> new BusinessException(ErrorCode.WAITLIST_NOT_FOUND));
+        if (actorUserId != null) {
+            DemoUserContext.verifyOwnership(actorUserId, waitlist.getUserId());
+        }
 
         if (waitlist.isCanceled()) {
             return;

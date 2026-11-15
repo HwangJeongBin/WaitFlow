@@ -1,6 +1,7 @@
 package com.waitflow.e2e;
 
 import static org.assertj.core.api.Assertions.assertThat;
+import static com.waitflow.support.UserApiTestRequest.userEntity;
 
 import com.fasterxml.jackson.databind.ObjectMapper;
 import com.waitflow.common.response.ErrorResponse;
@@ -127,9 +128,10 @@ class CoreReservationJourneyE2ETest {
     }
 
     private WaitlistResponse registerSlotWaitlist(long userId) {
-        ResponseEntity<WaitlistResponse> response = restTemplate.postForEntity(
+        ResponseEntity<WaitlistResponse> response = restTemplate.exchange(
             "/api/v1/slots/{slotId}/waitlists",
-            new WaitlistCreateRequest(userId),
+            HttpMethod.POST,
+            userEntity(userId, new WaitlistCreateRequest(userId)),
             WaitlistResponse.class,
             SLOT_ID
         );
@@ -145,9 +147,10 @@ class CoreReservationJourneyE2ETest {
             OffsetDateTime.parse("2026-10-25T18:00:00+09:00"),
             OffsetDateTime.parse("2026-10-25T21:00:00+09:00")
         );
-        ResponseEntity<WaitlistResponse> response = restTemplate.postForEntity(
+        ResponseEntity<WaitlistResponse> response = restTemplate.exchange(
             "/api/v1/waitlists/conditions",
-            request,
+            HttpMethod.POST,
+            userEntity(userId, request),
             WaitlistResponse.class
         );
         assertThat(response.getStatusCode()).isEqualTo(HttpStatus.CREATED);
@@ -185,9 +188,13 @@ class CoreReservationJourneyE2ETest {
     ) throws InterruptedException {
         ready.countDown();
         assertThat(start.await(5, TimeUnit.SECONDS)).isTrue();
-        ResponseEntity<String> response = restTemplate.postForEntity(
+        ResponseEntity<String> response = restTemplate.exchange(
             "/api/v1/slots/{slotId}/reservations",
-            new ReservationCreateRequest(request.userId(), request.waitlistId()),
+            HttpMethod.POST,
+            userEntity(
+                request.userId(),
+                new ReservationCreateRequest(request.userId(), request.waitlistId())
+            ),
             String.class,
             SLOT_ID
         );
@@ -195,19 +202,21 @@ class CoreReservationJourneyE2ETest {
     }
 
     private ResponseEntity<ReservationResponse> reserve(long userId, Long waitlistId) {
-        return restTemplate.postForEntity(
+        return restTemplate.exchange(
             "/api/v1/slots/{slotId}/reservations",
-            new ReservationCreateRequest(userId, waitlistId),
+            HttpMethod.POST,
+            userEntity(userId, new ReservationCreateRequest(userId, waitlistId)),
             ReservationResponse.class,
             SLOT_ID
         );
     }
 
     private void cancelReservation(long reservationId) {
+        long userId = reservationRepository.findById(reservationId).orElseThrow().getUserId();
         ResponseEntity<Void> response = restTemplate.exchange(
             "/api/v1/reservations/{reservationId}",
             HttpMethod.DELETE,
-            HttpEntity.EMPTY,
+            userEntity(userId),
             Void.class,
             reservationId
         );

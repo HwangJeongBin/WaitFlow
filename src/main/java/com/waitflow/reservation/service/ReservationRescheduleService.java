@@ -2,6 +2,7 @@ package com.waitflow.reservation.service;
 
 import com.waitflow.common.exception.BusinessException;
 import com.waitflow.common.exception.ErrorCode;
+import com.waitflow.common.security.DemoUserContext;
 import com.waitflow.reservation.domain.Reservation;
 import com.waitflow.reservation.domain.ReservationStatus;
 import com.waitflow.reservation.dto.ReservationResponse;
@@ -33,9 +34,14 @@ public class ReservationRescheduleService {
     }
 
     @Transactional
-    public ReservationResponse reschedule(long reservationId, long targetSlotId) {
+    public ReservationResponse reschedule(
+        long reservationId,
+        long targetSlotId,
+        long actorUserId
+    ) {
         Reservation reservation = reservationRepository.findByIdForUpdate(reservationId)
             .orElseThrow(() -> new BusinessException(ErrorCode.RESERVATION_NOT_FOUND));
+        DemoUserContext.verifyOwnership(actorUserId, reservation.getUserId());
         if (reservation.isCanceled()) {
             throw new BusinessException(ErrorCode.ALREADY_CANCELED);
         }

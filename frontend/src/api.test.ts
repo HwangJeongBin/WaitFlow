@@ -12,7 +12,9 @@ describe('reservation hold confirmation timeout', () => {
     vi.stubGlobal('fetch', fetchMock)
 
     await expect(api.getActiveReservationHold(1)).resolves.toBeUndefined()
-    expect(fetchMock).toHaveBeenCalledWith('/api/v1/users/1/holds/active', expect.any(Object))
+    expect(fetchMock).toHaveBeenCalledWith('/api/v1/users/1/holds/active', expect.objectContaining({
+      headers: expect.objectContaining({ 'X-WaitFlow-User-Id': '1' }),
+    }))
   })
 
   it('aborts a confirmation request after ten seconds and returns a dedicated error', async () => {
@@ -22,7 +24,7 @@ describe('reservation hold confirmation timeout', () => {
     }))
     vi.stubGlobal('fetch', fetchMock)
 
-    const confirmation = api.confirmReservationHold('hold-101')
+    const confirmation = api.confirmReservationHold('hold-101', 1)
     const rejected = expect(confirmation).rejects.toMatchObject({
       status: 0,
       code: 'REQUEST_TIMEOUT',

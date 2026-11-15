@@ -38,7 +38,7 @@ Slot.reservedCount = 해당 Slot의 활성 RESERVED Reservation 수
 | Waitlist Query | 100만 행 `OR` Query 238.809ms → 분리 Index Query 0.329ms | [Query 결과](docs/PERFORMANCE_RESULTS.md#2-운영-waitlist-query) |
 | Redis Cache | HTTP 처리량 개선 근거는 없지만 Slot Index Scan Median 4,003회 → 0회 | [Cache 결과](docs/PERFORMANCE_RESULTS.md#3-redis-slot-cache) |
 | 장애 격리 | Redis 중단 시 DB fallback, RabbitMQ 중단 시 Outbox `PENDING` 보존 | [장애 결과](docs/PERFORMANCE_RESULTS.md#5-장애와-전달-보장) |
-| 자동 검증 | 2026-11-07 Backend 회귀 126개와 실제 Browser 예약·운영 여정 검증 | [자동 검증](docs/PERFORMANCE_RESULTS.md#6-자동-검증-범위) |
+| 자동 검증 | 2026-11-07 Backend 회귀 131개와 실제 Browser 예약·운영 여정 검증 | [자동 검증](docs/PERFORMANCE_RESULTS.md#6-자동-검증-범위) |
 
 성능 수치는 로컬 단일 장비의 반복 측정 결과이며 운영 환경의 성능 보장이 아니다. Cache처럼
 기대와 다른 결과도 그대로 기록하고, 확인된 효과만 설계 근거로 사용한다.
@@ -122,6 +122,11 @@ GET /api/v1/admin/waitlists
 DELETE /api/v1/admin/waitlists/{waitlistId}
 GET /api/v1/admin/analytics
 ```
+
+일반 사용자 API 중 예약·대기·Hold 조회와 변경 요청은 현재 선택한 데모 사용자를
+`X-WaitFlow-User-Id` Header로 전달한다. Backend는 본문·Path의 사용자와 Header가
+일치하는지, 식별자로 변경하는 리소스가 해당 사용자 소유인지 확인한다. 이 Header는
+데모 환경의 소유권 경계이며 위조를 막는 실제 인증 수단은 아니다.
 
 전체 구성요소의 책임, 데이터 권한, 실패 정책과 현재 한계는
 [`docs/ARCHITECTURE.md`](docs/ARCHITECTURE.md)에 정리한다. 성능 비교는 단일 최고값이

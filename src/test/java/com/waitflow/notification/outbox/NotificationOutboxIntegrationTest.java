@@ -1,6 +1,7 @@
 package com.waitflow.notification.outbox;
 
 import static org.assertj.core.api.Assertions.assertThat;
+import static com.waitflow.support.UserApiTestRequest.userEntity;
 
 import com.waitflow.notification.service.NotificationService;
 import com.waitflow.notification.service.VacancyNotificationDispatcher;
@@ -207,9 +208,10 @@ class NotificationOutboxIntegrationTest {
     }
 
     private ReservationResponse reserve(long userId) {
-        ResponseEntity<ReservationResponse> response = restTemplate.postForEntity(
+        ResponseEntity<ReservationResponse> response = restTemplate.exchange(
             "/api/v1/slots/1/reservations",
-            new ReservationCreateRequest(userId),
+            HttpMethod.POST,
+            userEntity(userId, new ReservationCreateRequest(userId)),
             ReservationResponse.class
         );
         assertThat(response.getStatusCode()).isEqualTo(HttpStatus.CREATED);
@@ -221,7 +223,7 @@ class NotificationOutboxIntegrationTest {
         return restTemplate.exchange(
             "/api/v1/reservations/{reservationId}",
             HttpMethod.DELETE,
-            HttpEntity.EMPTY,
+            userEntity(1L),
             Void.class,
             reservationId
         );

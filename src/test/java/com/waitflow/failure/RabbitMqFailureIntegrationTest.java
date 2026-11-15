@@ -1,6 +1,7 @@
 package com.waitflow.failure;
 
 import static org.assertj.core.api.Assertions.assertThat;
+import static com.waitflow.support.UserApiTestRequest.userEntity;
 
 import com.waitflow.notification.outbox.NotificationOutboxRepository;
 import com.waitflow.notification.outbox.NotificationOutboxStatus;
@@ -88,9 +89,10 @@ class RabbitMqFailureIntegrationTest {
 
     @Test
     void commitsCancellationAndRetainsPendingOutboxWhenBrokerIsDown() {
-        ReservationResponse reservation = restTemplate.postForEntity(
+        ReservationResponse reservation = restTemplate.exchange(
             "/api/v1/slots/1/reservations",
-            new ReservationCreateRequest(1L),
+            HttpMethod.POST,
+            userEntity(1L, new ReservationCreateRequest(1L)),
             ReservationResponse.class
         ).getBody();
         assertThat(reservation).isNotNull();
@@ -101,7 +103,7 @@ class RabbitMqFailureIntegrationTest {
         ResponseEntity<Void> canceled = restTemplate.exchange(
             "/api/v1/reservations/{reservationId}",
             HttpMethod.DELETE,
-            HttpEntity.EMPTY,
+            userEntity(1L),
             Void.class,
             reservation.reservationId()
         );

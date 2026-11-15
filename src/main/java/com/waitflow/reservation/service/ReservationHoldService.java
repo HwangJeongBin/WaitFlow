@@ -2,6 +2,7 @@ package com.waitflow.reservation.service;
 
 import com.waitflow.common.exception.BusinessException;
 import com.waitflow.common.exception.ErrorCode;
+import com.waitflow.common.security.DemoUserContext;
 import com.waitflow.reservation.domain.ReservationHold;
 import com.waitflow.reservation.domain.ReservationStatus;
 import com.waitflow.reservation.dto.ReservationHoldCreateRequest;
@@ -78,10 +79,13 @@ public class ReservationHoldService {
         );
     }
 
-    public ReservationResponse confirm(String holdId) {
+    public ReservationResponse confirm(String holdId, long actorUserId) {
         return reservationRepository.findByHoldId(holdId)
-            .map(ReservationResponse::from)
-            .orElseGet(() -> confirmActiveHold(holdId));
+            .map(reservation -> {
+                DemoUserContext.verifyOwnership(actorUserId, reservation.getUserId());
+                return ReservationResponse.from(reservation);
+            })
+            .orElseGet(() -> confirmActiveHold(holdId, actorUserId));
     }
 
     @Transactional(readOnly = true)
@@ -93,13 +97,15 @@ public class ReservationHoldService {
             .map(ReservationHoldResponse::from);
     }
 
-    public void cancel(String holdId) {
+    public void cancel(String holdId, long actorUserId) {
         ReservationHold hold = getActiveHold(holdId);
+        DemoUserContext.verifyOwnership(actorUserId, hold.userId());
         holdStore.release(hold);
     }
 
-    private ReservationResponse confirmActiveHold(String holdId) {
+    private ReservationResponse confirmActiveHold(String holdId, long actorUserId) {
         ReservationHold hold = getActiveHold(holdId);
+        DemoUserContext.verifyOwnership(actorUserId, hold.userId());
         ReservationResponse response = confirmationService.confirm(hold);
         try {
             holdStore.release(hold);

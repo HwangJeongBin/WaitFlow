@@ -496,7 +496,7 @@ function App() {
 
     setActionKey(`hold-${currentDialog.hold.holdId}`)
     try {
-      await api.cancelReservationHold(currentDialog.hold.holdId)
+      await api.cancelReservationHold(currentDialog.hold.holdId, currentDialog.hold.userId)
     } catch (error) {
       if (!(error instanceof ApiError) || error.code !== 'HOLD_NOT_FOUND_OR_EXPIRED') {
         setNotice({ kind: 'error', message: '시간 확보를 바로 해제하지 못했어요. 잠시 후 자동으로 해제됩니다.' })
@@ -515,7 +515,7 @@ function App() {
     setActionKey(key)
     setNotice(null)
     try {
-      await api.confirmReservationHold(currentDialog.hold.holdId)
+      await api.confirmReservationHold(currentDialog.hold.holdId, selectedUserId)
       clearActiveHold(currentDialog.hold.userId, currentDialog.hold.holdId)
       unresolvedHoldIdRef.current = currentDialog.hold.holdId
       await refreshAll(selectedUserId).catch(() => undefined)
@@ -555,11 +555,11 @@ function App() {
     } else if (dialog.kind === 'condition') {
       completed = await runAction(`condition-${dialog.dateKey}`, () => api.joinConditionalWaitlist(selectedUserId, dialog.serviceName, `${dialog.dateKey}T00:00:00+09:00`, `${dialog.dateKey}T23:59:59+09:00`), '선택한 날짜에 자리가 생기면 알려드릴게요.')
     } else if (dialog.kind === 'reschedule' && rescheduleTarget) {
-      completed = await runAction(`reservation-${dialog.reservation.reservationId}`, () => api.rescheduleReservation(dialog.reservation.reservationId, rescheduleTarget.slotId), `${formatDate(rescheduleTarget.startAt)} ${formatTimeRange(rescheduleTarget.startAt, rescheduleTarget.endAt)}로 예약을 변경했습니다.`)
+      completed = await runAction(`reservation-${dialog.reservation.reservationId}`, () => api.rescheduleReservation(dialog.reservation.reservationId, rescheduleTarget.slotId, selectedUserId), `${formatDate(rescheduleTarget.startAt)} ${formatTimeRange(rescheduleTarget.startAt, rescheduleTarget.endAt)}로 예약을 변경했습니다.`)
     } else if (dialog.kind === 'cancel-reservation') {
-      completed = await runAction(`reservation-${dialog.reservation.reservationId}`, () => api.cancelReservation(dialog.reservation.reservationId), '예약을 취소했습니다.')
+      completed = await runAction(`reservation-${dialog.reservation.reservationId}`, () => api.cancelReservation(dialog.reservation.reservationId, selectedUserId), '예약을 취소했습니다.')
     } else if (dialog.kind === 'cancel-waitlist') {
-      completed = await runAction(`waitlist-${dialog.waitlist.waitlistId}`, () => api.cancelWaitlist(dialog.waitlist.waitlistId), '대기 신청을 취소했습니다.')
+      completed = await runAction(`waitlist-${dialog.waitlist.waitlistId}`, () => api.cancelWaitlist(dialog.waitlist.waitlistId, selectedUserId), '대기 신청을 취소했습니다.')
     }
     if (completed) { setDialog(null); setSelectedSlotId(null); setRescheduleDate(''); setRescheduleSlotId(null) }
   }

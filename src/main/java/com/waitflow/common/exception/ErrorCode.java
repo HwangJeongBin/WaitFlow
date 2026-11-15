@@ -4,6 +4,8 @@ import org.springframework.http.HttpStatus;
 
 public enum ErrorCode {
     INVALID_REQUEST(HttpStatus.BAD_REQUEST, "요청 값이 올바르지 않습니다."),
+    USER_CONTEXT_REQUIRED(HttpStatus.UNAUTHORIZED, "사용자 컨텍스트가 필요합니다."),
+    USER_CONTEXT_MISMATCH(HttpStatus.FORBIDDEN, "다른 사용자의 요청을 처리할 수 없습니다."),
     USER_NOT_FOUND(HttpStatus.NOT_FOUND, "사용자를 찾을 수 없습니다."),
     SLOT_NOT_FOUND(HttpStatus.NOT_FOUND, "예약 슬롯을 찾을 수 없습니다."),
     SLOT_ALREADY_EXISTS(HttpStatus.CONFLICT, "같은 서비스와 시작 시간의 일정이 이미 있습니다."),

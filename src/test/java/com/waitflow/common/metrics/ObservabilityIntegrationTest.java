@@ -1,6 +1,7 @@
 package com.waitflow.common.metrics;
 
 import static org.assertj.core.api.Assertions.assertThat;
+import static com.waitflow.support.UserApiTestRequest.userEntity;
 
 import com.waitflow.common.response.ErrorResponse;
 import com.waitflow.reservation.dto.ReservationCreateRequest;
@@ -11,6 +12,7 @@ import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.boot.test.web.client.TestRestTemplate;
 import org.springframework.boot.testcontainers.service.connection.ServiceConnection;
 import org.springframework.http.HttpStatus;
+import org.springframework.http.HttpMethod;
 import org.springframework.http.ResponseEntity;
 import org.springframework.test.annotation.DirtiesContext;
 import org.springframework.test.context.jdbc.Sql;
@@ -38,14 +40,16 @@ class ObservabilityIntegrationTest {
 
     @Test
     void exposesPrometheusMetricsForReservationOutcomes() {
-        ResponseEntity<ReservationResponse> created = restTemplate.postForEntity(
+        ResponseEntity<ReservationResponse> created = restTemplate.exchange(
             "/api/v1/slots/1/reservations",
-            new ReservationCreateRequest(1L),
+            HttpMethod.POST,
+            userEntity(1L, new ReservationCreateRequest(1L)),
             ReservationResponse.class
         );
-        ResponseEntity<ErrorResponse> rejected = restTemplate.postForEntity(
+        ResponseEntity<ErrorResponse> rejected = restTemplate.exchange(
             "/api/v1/slots/1/reservations",
-            new ReservationCreateRequest(2L),
+            HttpMethod.POST,
+            userEntity(2L, new ReservationCreateRequest(2L)),
             ErrorResponse.class
         );
 
