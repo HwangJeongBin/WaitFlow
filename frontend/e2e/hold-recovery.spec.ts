@@ -33,6 +33,7 @@ test('새로고침 후 진행 중인 Hold를 복원해 예약을 확정한다', 
     const request = route.request()
     const path = new URL(request.url()).pathname
 
+    if (path === '/api/v1/user/session') return route.fulfill({ json: { ...user, username: 'user1', role: 'USER' } })
     if (path === '/api/v1/users') return route.fulfill({ json: [user] })
     if (path === '/api/v1/slots') return route.fulfill({ json: [slot] })
     if (path === `/api/v1/users/${user.userId}/reservations`) {
@@ -69,6 +70,7 @@ test('새로고침 후 진행 중인 Hold를 복원해 예약을 확정한다', 
   })
 
   await page.setViewportSize({ width: 390, height: 844 })
+  await page.addInitScript((value) => sessionStorage.setItem('waitflow.user.authorization', value), `Basic ${Buffer.from('user1:waitflow-user').toString('base64')}`)
   await page.goto('/')
   await page.getByRole('button', { name: /10:00.*2자리 남음/ }).click()
   await page.getByRole('button', { name: '이 시간으로 예약하기' }).click()

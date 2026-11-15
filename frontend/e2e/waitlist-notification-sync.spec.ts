@@ -30,6 +30,7 @@ test('빈자리 알림 전환을 15초 주기 안에 화면에 반영한다', as
 
   await page.route('**/api/v1/**', async (route) => {
     const path = new URL(route.request().url()).pathname
+    if (path === '/api/v1/user/session') return route.fulfill({ json: { ...user, username: 'user1', role: 'USER' } })
     if (path === '/api/v1/users') return route.fulfill({ json: [user] })
     if (path === '/api/v1/slots') return route.fulfill({ json: [slot] })
     if (path === `/api/v1/users/${user.userId}/reservations`) return route.fulfill({ json: [] })
@@ -44,6 +45,7 @@ test('빈자리 알림 전환을 15초 주기 안에 화면에 반영한다', as
     return route.fulfill({ status: 404, json: { code: 'NOT_FOUND', message: 'Unhandled test route' } })
   })
 
+  await page.addInitScript((value) => sessionStorage.setItem('waitflow.user.authorization', value), `Basic ${Buffer.from('user1:waitflow-user').toString('base64')}`)
   await page.goto('/#my-bookings')
   await expect(page.getByText('알림 대기 중')).toBeVisible()
   notified = true

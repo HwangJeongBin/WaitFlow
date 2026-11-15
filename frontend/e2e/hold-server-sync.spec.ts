@@ -24,6 +24,7 @@ test('다른 화면에서 종료된 Hold를 5초 주기 안에 정리한다', as
 
   await page.route('**/api/v1/**', async (route) => {
     const path = new URL(route.request().url()).pathname
+    if (path === '/api/v1/user/session') return route.fulfill({ json: { ...user, username: 'user1', role: 'USER' } })
     if (path === '/api/v1/users') return route.fulfill({ json: [user] })
     if (path === '/api/v1/slots') return route.fulfill({ json: [slot] })
     if (path === `/api/v1/users/${user.userId}/reservations`) return route.fulfill({ json: [] })
@@ -34,6 +35,7 @@ test('다른 화면에서 종료된 Hold를 5초 주기 안에 정리한다', as
     return route.fulfill({ status: 404, json: { code: 'NOT_FOUND', message: 'Unhandled test route' } })
   })
 
+  await page.addInitScript((value) => sessionStorage.setItem('waitflow.user.authorization', value), `Basic ${Buffer.from('user1:waitflow-user').toString('base64')}`)
   await page.goto('/')
   await expect(page.getByRole('dialog')).toBeVisible()
   await expect.poll(() => page.evaluate(() => localStorage.getItem('waitflow.activeHold.1'))).not.toBeNull()

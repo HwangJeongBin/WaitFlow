@@ -1,5 +1,9 @@
 # 탭별 체험 사용자 세션 분리
 
+> **후속 변경**: 사용자 선택 저장 방식은
+> [Authenticated User Principal](authenticated-user-principal.md) 작업에서 탭별 Basic 인증
+> 세션으로 교체됐다. 이 문서는 당시 사용자 선택 동기화 문제와 판단을 보존한다.
+
 > **상태**: 검증 완료
 > **관련 Issue**: 없음
 

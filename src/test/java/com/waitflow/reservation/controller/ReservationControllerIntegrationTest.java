@@ -3,7 +3,6 @@ package com.waitflow.reservation.controller;
 import static org.assertj.core.api.Assertions.assertThat;
 
 import com.waitflow.common.response.ErrorResponse;
-import com.waitflow.common.security.DemoUserContext;
 import com.waitflow.reservation.domain.Reservation;
 import com.waitflow.reservation.domain.ReservationStatus;
 import com.waitflow.reservation.dto.ReservationCreateRequest;
@@ -94,7 +93,7 @@ class ReservationControllerIntegrationTest {
             ErrorResponse.class
         );
 
-        assertError(response, HttpStatus.UNAUTHORIZED, "USER_CONTEXT_REQUIRED");
+        assertError(response, HttpStatus.UNAUTHORIZED, "USER_AUTHENTICATION_REQUIRED");
     }
 
     @Test
@@ -134,7 +133,7 @@ class ReservationControllerIntegrationTest {
     }
 
     @Test
-    void rejectsReservationLookupForUnknownUser() {
+    void rejectsReservationLookupForUnknownCredentials() {
         ResponseEntity<ErrorResponse> response = restTemplate.exchange(
             "/api/v1/users/999999/reservations",
             HttpMethod.GET,
@@ -142,7 +141,7 @@ class ReservationControllerIntegrationTest {
             ErrorResponse.class
         );
 
-        assertError(response, HttpStatus.NOT_FOUND, "USER_NOT_FOUND");
+        assertError(response, HttpStatus.UNAUTHORIZED, "USER_AUTHENTICATION_REQUIRED");
     }
 
     @Test
@@ -578,7 +577,7 @@ class ReservationControllerIntegrationTest {
     }
 
     @Test
-    void rejectsUnknownUser() {
+    void rejectsUnknownUserCredentials() {
         ResponseEntity<ErrorResponse> response = createReservation(
             1L,
             999999L,
@@ -586,7 +585,7 @@ class ReservationControllerIntegrationTest {
             ErrorResponse.class
         );
 
-        assertError(response, HttpStatus.NOT_FOUND, "USER_NOT_FOUND");
+        assertError(response, HttpStatus.UNAUTHORIZED, "USER_AUTHENTICATION_REQUIRED");
         assertThat(slotRepository.findById(1L).orElseThrow().getReservedCount()).isZero();
     }
 
@@ -645,13 +644,13 @@ class ReservationControllerIntegrationTest {
     @Test
     void rollsBackIdempotencyKeyWhenReservationFails() {
         ResponseEntity<ErrorResponse> failed = createReservation(
-            1L,
             999999L,
+            1L,
             "reservation-create-retry-after-failure",
             ErrorResponse.class
         );
 
-        assertError(failed, HttpStatus.NOT_FOUND, "USER_NOT_FOUND");
+        assertError(failed, HttpStatus.NOT_FOUND, "SLOT_NOT_FOUND");
 
         ResponseEntity<ReservationResponse> retried = createReservation(
             1L,
@@ -767,7 +766,7 @@ class ReservationControllerIntegrationTest {
     ) {
         HttpHeaders headers = new HttpHeaders();
         headers.setContentType(MediaType.APPLICATION_JSON);
-        headers.set(DemoUserContext.HEADER_NAME, Long.toString(userId));
+        headers.setBasicAuth("user" + userId, "waitflow-user");
         if (idempotencyKey != null) {
             headers.set("Idempotency-Key", idempotencyKey);
         }
@@ -830,7 +829,7 @@ class ReservationControllerIntegrationTest {
 
     private static HttpHeaders userHeaders(long userId) {
         HttpHeaders headers = new HttpHeaders();
-        headers.set(DemoUserContext.HEADER_NAME, Long.toString(userId));
+        headers.setBasicAuth("user" + userId, "waitflow-user");
         return headers;
     }
 

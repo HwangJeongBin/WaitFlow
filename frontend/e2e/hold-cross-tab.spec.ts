@@ -32,6 +32,7 @@ test('한 탭의 Hold 생성과 확정 결과를 다른 탭에 반영한다', as
     const request = route.request()
     const path = new URL(request.url()).pathname
 
+    if (path === '/api/v1/user/session') return route.fulfill({ json: { ...user, username: 'user1', role: 'USER' } })
     if (path === '/api/v1/users') return route.fulfill({ json: [user] })
     if (path === '/api/v1/slots') return route.fulfill({ json: [slot] })
     if (path === `/api/v1/users/${user.userId}/reservations`) {
@@ -62,6 +63,11 @@ test('한 탭의 Hold 생성과 확정 결과를 다른 탭에 반영한다', as
   })
 
   const otherPage = await context.newPage()
+  const authorization = `Basic ${Buffer.from('user1:waitflow-user').toString('base64')}`
+  await Promise.all([
+    page.addInitScript((value) => sessionStorage.setItem('waitflow.user.authorization', value), authorization),
+    otherPage.addInitScript((value) => sessionStorage.setItem('waitflow.user.authorization', value), authorization),
+  ])
   await Promise.all([
     page.goto('/'),
     otherPage.goto('/'),

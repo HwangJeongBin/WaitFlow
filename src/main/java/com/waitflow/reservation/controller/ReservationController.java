@@ -8,6 +8,7 @@ import com.waitflow.reservation.dto.UserReservationResponse;
 import com.waitflow.reservation.service.ReservationService;
 import jakarta.validation.Valid;
 import java.util.List;
+import org.springframework.security.core.Authentication;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.annotation.DeleteMapping;
@@ -39,10 +40,10 @@ public class ReservationController {
     public ResponseEntity<ReservationResponse> create(
         @PathVariable long slotId,
         @RequestHeader(value = "Idempotency-Key", required = false) String idempotencyKey,
-        @RequestHeader(value = DemoUserContext.HEADER_NAME, required = false) Long actorUserId,
+        Authentication authentication,
         @Valid @RequestBody ReservationCreateRequest request
     ) {
-        userContext.requireMatchingUser(actorUserId, request.userId());
+        userContext.requireMatchingUser(authentication, request.userId());
         ReservationResponse response = reservationService.create(
             slotId,
             request,
@@ -54,11 +55,11 @@ public class ReservationController {
     @DeleteMapping("/reservations/{reservationId}")
     public ResponseEntity<Void> cancel(
         @PathVariable long reservationId,
-        @RequestHeader(value = DemoUserContext.HEADER_NAME, required = false) Long actorUserId
+        Authentication authentication
     ) {
         reservationService.cancelOwnedBy(
             reservationId,
-            userContext.requireUser(actorUserId)
+            userContext.requireUser(authentication)
         );
         return ResponseEntity.noContent().build();
     }
@@ -66,22 +67,22 @@ public class ReservationController {
     @PatchMapping("/reservations/{reservationId}/slot")
     public ResponseEntity<ReservationResponse> reschedule(
         @PathVariable long reservationId,
-        @RequestHeader(value = DemoUserContext.HEADER_NAME, required = false) Long actorUserId,
+        Authentication authentication,
         @Valid @RequestBody ReservationRescheduleRequest request
     ) {
         return ResponseEntity.ok(reservationService.reschedule(
             reservationId,
             request.targetSlotId(),
-            userContext.requireUser(actorUserId)
+            userContext.requireUser(authentication)
         ));
     }
 
     @GetMapping("/users/{userId}/reservations")
     public ResponseEntity<List<UserReservationResponse>> getUserReservations(
         @PathVariable long userId,
-        @RequestHeader(value = DemoUserContext.HEADER_NAME, required = false) Long actorUserId
+        Authentication authentication
     ) {
-        userContext.requireMatchingUser(actorUserId, userId);
+        userContext.requireMatchingUser(authentication, userId);
         return ResponseEntity.ok(reservationService.getUserReservations(userId));
     }
 }

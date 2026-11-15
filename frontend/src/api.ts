@@ -9,10 +9,12 @@ import type {
   Slot,
   SlotCreateInput,
   User,
+  UserSession,
   Waitlist,
 } from './types'
 
 const ADMIN_AUTHORIZATION_KEY = 'waitflow.admin.authorization'
+const USER_AUTHORIZATION_KEY = 'waitflow.user.authorization'
 const HOLD_CONFIRM_TIMEOUT_MS = 10_000
 
 function isAbortError(error: unknown) {
@@ -80,11 +82,12 @@ function adminRequest<T>(path: string, init?: RequestInit): Promise<T> {
   })
 }
 
-function userRequest<T>(userId: number, path: string, init?: RequestInit): Promise<T> {
+function userRequest<T>(path: string, init?: RequestInit): Promise<T> {
+  const authorization = sessionStorage.getItem(USER_AUTHORIZATION_KEY)
   return request<T>(path, {
     ...init,
     headers: {
-      'X-WaitFlow-User-Id': String(userId),
+      ...(authorization ? { Authorization: authorization } : {}),
       ...init?.headers,
     },
   })
@@ -112,6 +115,27 @@ export const api = {
     }
   },
   logoutAdmin: () => sessionStorage.removeItem(ADMIN_AUTHORIZATION_KEY),
+  loginUser: async (username: string, password: string) => {
+    const authorization = encodeBasicAuthorization(username, password)
+    const session = await request<UserSession>('/api/v1/user/session', {
+      headers: { Authorization: authorization },
+    })
+    sessionStorage.setItem(USER_AUTHORIZATION_KEY, authorization)
+    return session
+  },
+  restoreUserSession: async () => {
+    if (!sessionStorage.getItem(USER_AUTHORIZATION_KEY)) return null
+    try {
+      return await userRequest<UserSession>('/api/v1/user/session')
+    } catch (error) {
+      if (error instanceof ApiError && error.status === 401) {
+        sessionStorage.removeItem(USER_AUTHORIZATION_KEY)
+        return null
+      }
+      throw error
+    }
+  },
+  logoutUser: () => sessionStorage.removeItem(USER_AUTHORIZATION_KEY),
   getAdminReservations: () =>
     adminRequest<AdminReservation[]>('/api/v1/admin/reservations'),
   getAdminAnalytics: () =>
@@ -140,27 +164,27 @@ export const api = {
       body: JSON.stringify({ status }),
     }),
   getReservations: (userId: number) =>
-    userRequest<Reservation[]>(userId, `/api/v1/users/${userId}/reservations`),
+    userRequest<Reservation[]>(`/api/v1/users/${userId}/reservations`),
   getWaitlists: (userId: number) =>
-    userRequest<Waitlist[]>(userId, `/api/v1/users/${userId}/waitlists`),
+    userRequest<Waitlist[]>(`/api/v1/users/${userId}/waitlists`),
   createReservation: (slotId: number, userId: number, waitlistId?: number) =>
-    userRequest<Reservation>(userId, `/api/v1/slots/${slotId}/reservations`, {
+    userRequest<Reservation>(`/api/v1/slots/${slotId}/reservations`, {
       method: 'POST',
       headers: { 'Idempotency-Key': crypto.randomUUID() },
       body: JSON.stringify({ userId, waitlistId }),
     }),
   createReservationHold: (slotId: number, userId: number) =>
-    userRequest<ReservationHold>(userId, `/api/v1/slots/${slotId}/holds`, {
+    userRequest<ReservationHold>(`/api/v1/slots/${slotId}/holds`, {
       method: 'POST',
       body: JSON.stringify({ userId }),
     }),
   getActiveReservationHold: (userId: number) =>
-    userRequest<ReservationHold | undefined>(userId, `/api/v1/users/${userId}/holds/active`),
+    userRequest<ReservationHold | undefined>(`/api/v1/users/${userId}/holds/active`),
   confirmReservationHold: async (holdId: string, userId: number) => {
     const controller = new AbortController()
     const timeout = window.setTimeout(() => controller.abort(), HOLD_CONFIRM_TIMEOUT_MS)
     try {
-      return await userRequest<Reservation>(userId, `/api/v1/holds/${holdId}/confirm`, {
+      return await userRequest<Reservation>(`/api/v1/holds/${holdId}/confirm`, {
         method: 'POST',
         signal: controller.signal,
       })
@@ -177,19 +201,18 @@ export const api = {
     }
   },
   cancelReservationHold: (holdId: string, userId: number) =>
-    userRequest<void>(userId, `/api/v1/holds/${holdId}`, { method: 'DELETE' }),
+    userRequest<void>(`/api/v1/holds/${holdId}`, { method: 'DELETE' }),
   cancelReservation: (reservationId: number, userId: number) =>
-    userRequest<void>(userId, `/api/v1/reservations/${reservationId}`, { method: 'DELETE' }),
+    userRequest<void>(`/api/v1/reservations/${reservationId}`, { method: 'DELETE' }),
   rescheduleReservation: (reservationId: number, targetSlotId: number, userId: number) =>
     userRequest<Pick<Reservation, 'reservationId' | 'slotId' | 'userId' | 'status'>>(
-      userId,
       `/api/v1/reservations/${reservationId}/slot`, {
       method: 'PATCH',
       body: JSON.stringify({ targetSlotId }),
       },
     ),
   joinWaitlist: (slotId: number, userId: number) =>
-    userRequest(userId, `/api/v1/slots/${slotId}/waitlists`, {
+    userRequest(`/api/v1/slots/${slotId}/waitlists`, {
       method: 'POST',
       body: JSON.stringify({ userId }),
     }),
@@ -198,10 +221,10 @@ export const api = {
     serviceName: string,
     availableFrom: string,
     availableUntil: string,
-  ) => userRequest(userId, '/api/v1/waitlists/conditions', {
+  ) => userRequest('/api/v1/waitlists/conditions', {
     method: 'POST',
     body: JSON.stringify({ userId, serviceName, availableFrom, availableUntil }),
   }),
   cancelWaitlist: (waitlistId: number, userId: number) =>
-    userRequest<void>(userId, `/api/v1/waitlists/${waitlistId}`, { method: 'DELETE' }),
+    userRequest<void>(`/api/v1/waitlists/${waitlistId}`, { method: 'DELETE' }),
 }

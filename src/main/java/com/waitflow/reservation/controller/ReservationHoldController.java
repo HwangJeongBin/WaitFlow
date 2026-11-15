@@ -8,12 +8,12 @@ import com.waitflow.reservation.service.ReservationHoldService;
 import jakarta.validation.Valid;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
+import org.springframework.security.core.Authentication;
 import org.springframework.web.bind.annotation.DeleteMapping;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PathVariable;
 import org.springframework.web.bind.annotation.PostMapping;
 import org.springframework.web.bind.annotation.RequestBody;
-import org.springframework.web.bind.annotation.RequestHeader;
 import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RestController;
 
@@ -35,10 +35,10 @@ public class ReservationHoldController {
     @PostMapping("/slots/{slotId}/holds")
     public ResponseEntity<ReservationHoldResponse> create(
         @PathVariable long slotId,
-        @RequestHeader(value = DemoUserContext.HEADER_NAME, required = false) Long actorUserId,
+        Authentication authentication,
         @Valid @RequestBody ReservationHoldCreateRequest request
     ) {
-        userContext.requireMatchingUser(actorUserId, request.userId());
+        userContext.requireMatchingUser(authentication, request.userId());
         return ResponseEntity
             .status(HttpStatus.CREATED)
             .body(holdService.create(slotId, request));
@@ -47,9 +47,9 @@ public class ReservationHoldController {
     @GetMapping("/users/{userId}/holds/active")
     public ResponseEntity<ReservationHoldResponse> findActive(
         @PathVariable long userId,
-        @RequestHeader(value = DemoUserContext.HEADER_NAME, required = false) Long actorUserId
+        Authentication authentication
     ) {
-        userContext.requireMatchingUser(actorUserId, userId);
+        userContext.requireMatchingUser(authentication, userId);
         return holdService.findActiveByUserId(userId)
             .map(ResponseEntity::ok)
             .orElseGet(() -> ResponseEntity.noContent().build());
@@ -58,19 +58,19 @@ public class ReservationHoldController {
     @PostMapping("/holds/{holdId}/confirm")
     public ResponseEntity<ReservationResponse> confirm(
         @PathVariable String holdId,
-        @RequestHeader(value = DemoUserContext.HEADER_NAME, required = false) Long actorUserId
+        Authentication authentication
     ) {
         return ResponseEntity
             .status(HttpStatus.CREATED)
-            .body(holdService.confirm(holdId, userContext.requireUser(actorUserId)));
+            .body(holdService.confirm(holdId, userContext.requireUser(authentication)));
     }
 
     @DeleteMapping("/holds/{holdId}")
     public ResponseEntity<Void> cancel(
         @PathVariable String holdId,
-        @RequestHeader(value = DemoUserContext.HEADER_NAME, required = false) Long actorUserId
+        Authentication authentication
     ) {
-        holdService.cancel(holdId, userContext.requireUser(actorUserId));
+        holdService.cancel(holdId, userContext.requireUser(authentication));
         return ResponseEntity.noContent().build();
     }
 }

@@ -1,6 +1,5 @@
 package com.waitflow.support;
 
-import com.waitflow.common.security.DemoUserContext;
 import org.springframework.http.HttpEntity;
 import org.springframework.http.HttpHeaders;
 
@@ -19,7 +18,7 @@ public final class UserApiTestRequest {
 
     private static HttpHeaders headers(long userId) {
         HttpHeaders headers = new HttpHeaders();
-        headers.set(DemoUserContext.HEADER_NAME, Long.toString(userId));
+        headers.setBasicAuth("user" + userId, "waitflow-user");
         return headers;
     }
 }

@@ -1,5 +1,9 @@
 # 새로고침 후 예약 Hold 복구
 
+> **후속 변경**: `waitflow.userId` 선택값은
+> [Authenticated User Principal](authenticated-user-principal.md) 작업에서 서버가 검증한 사용자
+> Principal과 탭별 인증 세션으로 교체됐다. 사용자별 Hold 키 구조와 복구 정책은 유지한다.
+
 > **상태**: 검증 완료
 > **관련 Issue**: 없음
 

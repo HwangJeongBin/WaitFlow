@@ -7,9 +7,10 @@ test('사용자가 시간을 확보하고 예약을 확정한 뒤 내 예약에�
 
   try {
     await page.goto('/')
+    await page.getByLabel('아이디').fill('user10')
+    await page.getByLabel('비밀번호').fill('waitflow-user')
+    await page.getByRole('button', { name: '로그인', exact: true }).click()
     await expect(page.getByRole('heading', { name: /언제 방문하시겠어요/ })).toBeVisible()
-
-    await page.getByLabel('체험 사용자 선택').selectOption('10')
     await expect(page.locator('.booking-layout')).toHaveAttribute('aria-busy', 'false')
 
     let selectedService: string | undefined
@@ -72,7 +73,7 @@ test('사용자가 시간을 확보하고 예약을 확정한 뒤 내 예약에�
   } finally {
     if (reservationId !== undefined) {
       const cleanup = await request.delete(`/api/v1/reservations/${reservationId}`, {
-        headers: { 'X-WaitFlow-User-Id': '10' },
+        headers: { Authorization: `Basic ${Buffer.from('user10:waitflow-user').toString('base64')}` },
       })
       expect(cleanup.ok()).toBeTruthy()
     }

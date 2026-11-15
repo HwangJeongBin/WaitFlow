@@ -75,6 +75,7 @@ management:
 
 waitflow:
   demo:
+    user-password: ${WAITFLOW_DEMO_USER_PASSWORD:waitflow-user}
     schedule:
       enabled: ${WAITFLOW_DEMO_SCHEDULE_ENABLED:false}
       days-ahead: ${WAITFLOW_DEMO_SCHEDULE_DAYS_AHEAD:14}

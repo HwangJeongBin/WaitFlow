@@ -3,7 +3,6 @@ package com.waitflow.waitlist.controller;
 import static org.assertj.core.api.Assertions.assertThat;
 
 import com.waitflow.common.response.ErrorResponse;
-import com.waitflow.common.security.DemoUserContext;
 import com.waitflow.reservation.dto.ReservationCreateRequest;
 import com.waitflow.reservation.dto.ReservationResponse;
 import com.waitflow.waitlist.domain.Waitlist;
@@ -265,7 +264,7 @@ class WaitlistControllerIntegrationTest {
 
     private static HttpHeaders userHeaders(long userId) {
         HttpHeaders headers = new HttpHeaders();
-        headers.set(DemoUserContext.HEADER_NAME, Long.toString(userId));
+        headers.setBasicAuth("user" + userId, "waitflow-user");
         return headers;
     }
 

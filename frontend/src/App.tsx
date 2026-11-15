@@ -3,9 +3,9 @@ import { ApiError, api } from './api'
 import AccessibleDialog from './AccessibleDialog'
 import AdminLogin from './AdminLogin'
 import AdminPanel from './AdminPanel'
-import { loadDemoUserId, saveDemoUserId } from './demoUserStorage'
+import CustomerLogin from './CustomerLogin'
 import { clearActiveHold, isActiveHoldStorageKey, loadActiveHold, parseActiveHold, saveActiveHold } from './holdStorage'
-import type { AdminSession, Reservation, ReservationHold, Slot, User, Waitlist } from './types'
+import type { AdminSession, Reservation, ReservationHold, Slot, UserSession, Waitlist } from './types'
 
 type Notice = { kind: 'success' | 'error'; message: string } | null
 type CustomerSection = 'booking' | 'my-bookings'
@@ -77,7 +77,8 @@ function App() {
   const [adminMode, setAdminMode] = useState(false)
   const [adminSession, setAdminSession] = useState<AdminSession | null>(null)
   const [adminChecking, setAdminChecking] = useState(false)
-  const [users, setUsers] = useState<User[]>([])
+  const [customerSession, setCustomerSession] = useState<UserSession | null>(null)
+  const [customerChecking, setCustomerChecking] = useState(true)
   const [slots, setSlots] = useState<Slot[]>([])
   const [reservations, setReservations] = useState<Reservation[]>([])
   const [waitlists, setWaitlists] = useState<Waitlist[]>([])
@@ -155,17 +156,18 @@ function App() {
     let active = true
     async function initialize() {
       try {
-        const [nextUsers, nextSlots] = await Promise.all([api.getUsers(), api.getSlots()])
+        const [nextSession, nextSlots] = await Promise.all([api.restoreUserSession(), api.getSlots()])
         if (!active) return
-        setUsers(nextUsers)
+        setCustomerSession(nextSession)
         setSlots(nextSlots)
-        const storedUserId = loadDemoUserId()
-        const initialUser = nextUsers.find((user) => user.userId === storedUserId) ?? nextUsers[0]
-        setSelectedUserId(initialUser?.userId ?? null)
+        setSelectedUserId(nextSession?.userId ?? null)
       } catch (error) {
         if (active) setNotice({ kind: 'error', message: getErrorMessage(error) })
       } finally {
-        if (active) setInitialLoading(false)
+        if (active) {
+          setCustomerChecking(false)
+          setInitialLoading(false)
+        }
       }
     }
     void initialize()
@@ -232,7 +234,6 @@ function App() {
 
   useEffect(() => {
     if (selectedUserId === null) return
-    saveDemoUserId(selectedUserId)
     setNotice(null)
     void loadActivity(selectedUserId).catch((error: unknown) => setNotice({ kind: 'error', message: getErrorMessage(error) }))
   }, [loadActivity, selectedUserId])
@@ -380,7 +381,7 @@ function App() {
     .sort((a, b) => new Date(a.startAt).getTime() - new Date(b.startAt).getTime()), [reservations])
   const activeWaitlists = useMemo(() => waitlists.filter((waitlist) => ACTIVE_WAITLIST_STATUSES.has(waitlist.status)), [waitlists])
   const historyItems = useMemo(() => reservations.filter((reservation) => reservation.status === 'CANCELED' || new Date(reservation.endAt).getTime() <= Date.now()), [reservations])
-  const selectedUser = users.find((user) => user.userId === selectedUserId)
+  const selectedUser = customerSession
   const selectedServiceInfo = selectedService ? getService(selectedService) : null
 
   const serviceDateSlots = useMemo(() => {
@@ -628,18 +629,31 @@ function App() {
     setAdminSession(null)
   }
 
+  function authenticateCustomer(session: UserSession) {
+    setCustomerSession(session)
+    setSelectedUserId(session.userId)
+    setNotice(null)
+  }
+
+  function logoutCustomer() {
+    api.logoutUser()
+    setCustomerSession(null)
+    setSelectedUserId(null)
+    setReservations([])
+    setWaitlists([])
+    setDialog(null)
+  }
+
   return (
     <div className={`app-shell ${adminMode ? 'is-admin' : 'is-customer'}`}>
       <header className="topbar">
         <a className="brand" href="#top" aria-label="WaitFlow 홈"><span className="brand-mark" aria-hidden="true"><span /><span /><span /></span><span>WaitFlow</span></a>
         <nav aria-label="주요 메뉴">{adminMode ? <button className="mode-toggle" type="button" onClick={() => showCustomerSection('booking')}>고객 화면</button> : <><button type="button" onClick={() => showCustomerSection('booking')}>예약하기</button><button type="button" onClick={() => showCustomerSection('my-bookings')}>내 예약</button><button className="mode-toggle" type="button" onClick={() => void openAdmin()}>운영 관리</button></>}</nav>
-        {adminMode ? <span className="admin-mode-badge">{adminSession ? `${adminSession.username} · ADMIN` : '운영자 로그인'}</span> : <div className="account-picker">
+        {adminMode ? <span className="admin-mode-badge">{adminSession ? `${adminSession.username} · ADMIN` : '운영자 로그인'}</span> : customerSession ? <div className="account-picker">
           <span className="avatar" aria-hidden="true">{selectedUser?.name?.slice(0, 1) ?? 'U'}</span>
-          <label className="sr-only" htmlFor="demo-user">체험 사용자 선택</label>
-          <select id="demo-user" value={selectedUserId ?? ''} onChange={(event) => setSelectedUserId(Number(event.target.value))} disabled={users.length === 0}>
-            {users.map((user) => <option key={user.userId} value={user.userId}>{user.name}</option>)}
-          </select>
-        </div>}
+          <span>{customerSession.name}</span>
+          <button type="button" onClick={logoutCustomer}>로그아웃</button>
+        </div> : <span className="admin-mode-badge">고객 로그인</span>}
       </header>
 
       {adminMode ? adminChecking
@@ -647,7 +661,11 @@ function App() {
         : adminSession
           ? <AdminPanel slots={slots} username={adminSession.username} onBack={() => showCustomerSection('booking')} onLogout={logoutAdmin} onUnauthorized={logoutAdmin} onSlotsChange={refreshSlots} />
           : <AdminLogin onAuthenticated={setAdminSession} onBack={() => showCustomerSection('booking')} />
-        : <main id="top">
+        : customerChecking
+          ? <main className="admin-login-page"><div className="loading-copy">고객 세션을 확인하는 중…</div></main>
+          : !customerSession
+            ? <CustomerLogin onAuthenticated={authenticateCustomer} onAdmin={() => void openAdmin()} />
+            : <main id="top">
         <section className="welcome" aria-labelledby="welcome-title">
           <div>
             <p className="eyebrow">간편한 예약과 빈자리 알림</p>
@@ -745,12 +763,12 @@ function App() {
 
       <footer><div className="brand brand--footer"><span className="brand-mark" aria-hidden="true"><span /><span /><span /></span><span>WaitFlow</span></div><p>원하는 시간은 예약하고, 빈자리는 기다리지 말고 알림받으세요.</p></footer>
 
-      {!adminMode && <nav className="mobile-navigation" aria-label="모바일 주요 메뉴">
+      {!adminMode && customerSession && <nav className="mobile-navigation" aria-label="모바일 주요 메뉴">
         <button type="button" aria-current={customerSection === 'booking' ? 'page' : undefined} onClick={() => showCustomerSection('booking')}><span className="mobile-nav-icon mobile-nav-icon--booking" aria-hidden="true" /><span>예약</span></button>
         <button type="button" aria-current={customerSection === 'my-bookings' ? 'page' : undefined} onClick={() => showCustomerSection('my-bookings')}><span className="mobile-nav-icon mobile-nav-icon--history" aria-hidden="true" /><span>내 예약</span>{activeReservations.length + activeWaitlists.length > 0 && <strong aria-label={`진행 중 ${activeReservations.length + activeWaitlists.length}건`}>{activeReservations.length + activeWaitlists.length}</strong>}</button>
       </nav>}
 
-      {!adminMode && bookingInView && <aside className="mobile-booking-action" aria-label="모바일 예약 요약" aria-live="polite">
+      {!adminMode && customerSession && bookingInView && <aside className="mobile-booking-action" aria-label="모바일 예약 요약" aria-live="polite">
         <div><span>{selectedServiceInfo?.name ?? '예약 정보'}</span><strong>{selectedSlot ? `${formatDate(selectedSlot.startAt)} · ${timeFormatter.format(new Date(selectedSlot.startAt))}` : '시간을 선택해 주세요'}</strong></div>
         <button type="button" disabled={selectedSlotActionDisabled} onClick={runSelectedSlotAction}>{selectedSlotActionLabel}</button>
       </aside>}

@@ -112,6 +112,7 @@ POST /api/v1/slots/{slotId}/waitlists
 POST /api/v1/waitlists/conditions
 DELETE /api/v1/waitlists/{waitlistId}
 GET /api/v1/users/{userId}/waitlists
+GET /api/v1/user/session
 GET /api/v1/admin/session
 POST /api/v1/admin/slots
 PATCH /api/v1/admin/slots/{slotId}/capacity
@@ -123,10 +124,11 @@ DELETE /api/v1/admin/waitlists/{waitlistId}
 GET /api/v1/admin/analytics
 ```
 
-일반 사용자 API 중 예약·대기·Hold 조회와 변경 요청은 현재 선택한 데모 사용자를
-`X-WaitFlow-User-Id` Header로 전달한다. Backend는 본문·Path의 사용자와 Header가
-일치하는지, 식별자로 변경하는 리소스가 해당 사용자 소유인지 확인한다. 이 Header는
-데모 환경의 소유권 경계이며 위조를 막는 실제 인증 수단은 아니다.
+일반 사용자 API 중 예약·대기·Hold 조회와 변경 요청은 HTTP Basic으로 인증한다.
+로컬 데모 계정은 `user1`~`user10`, 기본 비밀번호는 `waitflow-user`이며
+`WAITFLOW_DEMO_USER_PASSWORD`로 변경할 수 있다. Backend는 인증된 Principal의 사용자 ID와
+본문·Path·변경 대상 리소스의 소유권을 비교한다. 운영자 `admin`과 일반 사용자는 역할이
+분리되어 서로의 보호 API에 접근할 수 없다.
 
 전체 구성요소의 책임, 데이터 권한, 실패 정책과 현재 한계는
 [`docs/ARCHITECTURE.md`](docs/ARCHITECTURE.md)에 정리한다. 성능 비교는 단일 최고값이
@@ -249,7 +251,8 @@ Windows PowerShell에서는 `./mvnw.cmd spring-boot:run`을 사용한다.
 Spring Security HTTP Basic과 `ADMIN` 권한으로 보호되며, 실제 환경에서는 반드시
 `WAITFLOW_ADMIN_USERNAME`, `WAITFLOW_ADMIN_PASSWORD` 환경변수로 값을 교체한다.
 프런트엔드는 로그인 자격을 현재 브라우저 탭의 `sessionStorage`에만 보관하고 로그아웃 시
-즉시 삭제한다.
+즉시 삭제한다. 고객은 `user1`~`user10` 중 하나로 로그인하며 새로고침할 때 서버의
+`/api/v1/user/session`에서 자격과 사용자 정보를 다시 검증한다.
 
 Frontend는 별도 터미널에서 실행한다. Vite 개발 서버가 `/api` 요청을 Spring Boot로
 전달하므로 로컬 CORS 설정은 필요하지 않다.
@@ -264,9 +267,9 @@ Frontend는 사용자가 서비스, 달력 날짜, 시간을 순서대로 선택
 내역을 구분해 확인하고 각각의 활성 신청을 취소할 수 있다. 고객 화면은 15초 간격과 화면 Focus
 복귀 시 대기 상태를 갱신해 자리가 열리면 `지금 예약 가능` 안내와 예약 버튼을 표시한다.
 Flyway는 새 Database에 실행 시점 기준 7일 일정을 Seed하고, Compose 데모에서는 Backend가
-시작 시점과 매일 00:05에 서울 시간 기준 향후 14일 일정을 중복 없이 보충한다. 체험 사용자
-선택은 탭별 `sessionStorage`에 보관하므로 서로 다른 사용자로 연 탭을 새로고침해도 각 선택이
-유지된다.
+시작 시점과 매일 00:05에 서울 시간 기준 향후 14일 일정을 중복 없이 보충한다. 고객 인증은
+탭별 `sessionStorage`에 보관하므로 서로 다른 계정으로 연 탭을 새로고침해도 각 세션이
+독립적으로 유지된다.
 
 상단의 `운영 관리`에서 운영자 로그인 화면으로 전환할 수 있다. 인증된 운영자는 새 Slot을 만들고,
 현재 예약 인원보다 작지 않은 범위에서 정원을 변경하며, 일정을 삭제하지 않고

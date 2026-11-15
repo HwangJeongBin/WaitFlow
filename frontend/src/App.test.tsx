@@ -3,11 +3,15 @@ import userEvent from '@testing-library/user-event'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import App from './App'
 import { ApiError, api } from './api'
-import { DEMO_USER_STORAGE_KEY } from './demoUserStorage'
 import { activeHoldStorageKey, saveActiveHold } from './holdStorage'
-import type { Reservation, ReservationHold, Slot, User, Waitlist } from './types'
+import type { Reservation, ReservationHold, Slot, UserSession, Waitlist } from './types'
 
-const user: User = { userId: 1, name: '테스트 사용자' }
+const user: UserSession = {
+  userId: 1,
+  name: '테스트 사용자',
+  username: 'user1',
+  role: 'USER',
+}
 const activeHoldKey = activeHoldStorageKey(user.userId)
 const slot: Slot = {
   slotId: 101,
@@ -62,7 +66,7 @@ function hold(expiresInMs = 30_000): ReservationHold {
 }
 
 function mockInitialData() {
-  vi.spyOn(api, 'getUsers').mockResolvedValue([user])
+  vi.spyOn(api, 'restoreUserSession').mockResolvedValue(user)
   vi.spyOn(api, 'getSlots').mockResolvedValue([slot])
   vi.spyOn(api, 'getReservations').mockResolvedValue([])
   vi.spyOn(api, 'getWaitlists').mockResolvedValue([])
@@ -107,45 +111,30 @@ describe('mobile customer navigation', () => {
   })
 })
 
-describe('demo user session', () => {
-  const otherUser: User = { userId: 2, name: '다른 사용자' }
-
-  function mockUsers() {
-    vi.spyOn(api, 'getUsers').mockResolvedValue([user, otherUser])
-    vi.spyOn(api, 'getSlots').mockResolvedValue([slot])
-    vi.spyOn(api, 'getReservations').mockResolvedValue([])
-    vi.spyOn(api, 'getWaitlists').mockResolvedValue([])
-    vi.spyOn(api, 'getActiveReservationHold').mockResolvedValue(undefined)
-  }
-
-  it('restores the selected user from the current tab session', async () => {
-    sessionStorage.setItem(DEMO_USER_STORAGE_KEY, String(otherUser.userId))
-    localStorage.setItem(DEMO_USER_STORAGE_KEY, String(user.userId))
-    mockUsers()
+describe('authenticated user session', () => {
+  it('restores the authenticated customer for the current tab', async () => {
+    mockInitialData()
 
     render(<App />)
 
-    const picker = await screen.findByLabelText('체험 사용자 선택') as HTMLSelectElement
-    await waitFor(() => expect(picker.value).toBe(String(otherUser.userId)))
-    expect(sessionStorage.getItem(DEMO_USER_STORAGE_KEY)).toBe(String(otherUser.userId))
-    expect(localStorage.getItem(DEMO_USER_STORAGE_KEY)).toBeNull()
+    expect(await screen.findByText(user.name)).toBeTruthy()
+    expect(api.restoreUserSession).toHaveBeenCalledOnce()
+    expect(screen.queryByRole('heading', { name: '고객 로그인' })).toBeNull()
   })
 
-  it('falls back to the first user when the tab session user no longer exists', async () => {
-    sessionStorage.setItem(DEMO_USER_STORAGE_KEY, '999')
-    mockUsers()
+  it('shows the customer login when no session can be restored', async () => {
+    vi.spyOn(api, 'restoreUserSession').mockResolvedValue(null)
+    vi.spyOn(api, 'getSlots').mockResolvedValue([slot])
 
     render(<App />)
 
-    const picker = await screen.findByLabelText('체험 사용자 선택') as HTMLSelectElement
-    await waitFor(() => expect(picker.value).toBe(String(user.userId)))
-    await waitFor(() => expect(sessionStorage.getItem(DEMO_USER_STORAGE_KEY)).toBe(String(user.userId)))
+    expect(await screen.findByRole('heading', { name: '고객 로그인' })).toBeTruthy()
   })
 })
 
 describe('waitlist notification synchronization', () => {
   function mockWaitlistTransition() {
-    vi.spyOn(api, 'getUsers').mockResolvedValue([user])
+    vi.spyOn(api, 'restoreUserSession').mockResolvedValue(user)
     vi.spyOn(api, 'getSlots').mockResolvedValue([slot])
     vi.spyOn(api, 'getReservations').mockResolvedValue([])
     vi.spyOn(api, 'getWaitlists')
@@ -266,6 +255,7 @@ describe('reservation hold flow', () => {
     render(<App />)
     expect(await screen.findByRole('dialog')).toBeTruthy()
 
+    await act(async () => { await Promise.resolve() })
     fireEvent.focus(window)
 
     await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull())
@@ -284,6 +274,7 @@ describe('reservation hold flow', () => {
     render(<App />)
     expect(await screen.findByRole('dialog')).toBeTruthy()
 
+    await act(async () => { await Promise.resolve() })
     fireEvent.focus(window)
 
     await waitFor(() => expect(api.getActiveReservationHold).toHaveBeenCalledOnce())
@@ -499,7 +490,7 @@ describe('reservation hold flow', () => {
 
 describe('reservation reschedule flow', () => {
   function mockReservationData() {
-    vi.spyOn(api, 'getUsers').mockResolvedValue([user])
+    vi.spyOn(api, 'restoreUserSession').mockResolvedValue(user)
     vi.spyOn(api, 'getSlots').mockResolvedValue([slot, targetSlot])
     vi.spyOn(api, 'getReservations').mockResolvedValue([reservation])
     vi.spyOn(api, 'getWaitlists').mockResolvedValue([])

@@ -4,16 +4,20 @@ import { api } from './api'
 afterEach(() => {
   vi.useRealTimers()
   vi.unstubAllGlobals()
+  sessionStorage.clear()
 })
 
 describe('reservation hold confirmation timeout', () => {
   it('returns no active hold when the server responds with no content', async () => {
+    sessionStorage.setItem('waitflow.user.authorization', 'Basic dXNlcjE6d2FpdGZsb3ctdXNlcg==')
     const fetchMock = vi.fn().mockResolvedValue(new Response(null, { status: 204 }))
     vi.stubGlobal('fetch', fetchMock)
 
     await expect(api.getActiveReservationHold(1)).resolves.toBeUndefined()
     expect(fetchMock).toHaveBeenCalledWith('/api/v1/users/1/holds/active', expect.objectContaining({
-      headers: expect.objectContaining({ 'X-WaitFlow-User-Id': '1' }),
+      headers: expect.objectContaining({
+        Authorization: 'Basic dXNlcjE6d2FpdGZsb3ctdXNlcg==',
+      }),
     }))
   })
 

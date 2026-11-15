@@ -26,6 +26,13 @@ export type AdminSession = {
   role: 'ADMIN'
 }
 
+export type UserSession = {
+  userId: number
+  name: string
+  username: string
+  role: 'USER'
+}
+
 export type ReservationStatus = 'RESERVED' | 'CANCELED'
 
 export type Reservation = {

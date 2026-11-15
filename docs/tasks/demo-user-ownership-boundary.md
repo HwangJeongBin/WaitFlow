@@ -1,5 +1,9 @@
 # Demo User Ownership Boundary
 
+> **후속 변경**: 이 작업의 Header 기반 사용자 컨텍스트는
+> [Authenticated User Principal](authenticated-user-principal.md) 작업에서 인증 Principal로
+> 교체됐다. Service 소유권 검증은 그대로 유지한다.
+
 > **상태**: 검증 완료  
 > **관련 Issue**: 없음
 
