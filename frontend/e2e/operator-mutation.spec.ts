@@ -50,6 +50,11 @@ test('운영자가 일정의 정원과 상태를 변경한 뒤 원래 값으로 
     const changedStatus = await statusResponse.json() as { status: 'OPEN' | 'CLOSED' }
     expect(changedStatus.status).toBe(originalStatus === 'OPEN' ? 'CLOSED' : 'OPEN')
     await expect(page.locator('.notice')).toContainText(originalStatus === 'OPEN' ? '일정을 마감했습니다.' : '일정을 다시 열었습니다.')
+
+    const auditCard = page.locator('.admin-audit-card')
+    await expect(auditCard).toContainText('운영 상태 변경')
+    await expect(auditCard).toContainText('정원 변경')
+    await expect(auditCard).toContainText(`SLOT #${slotId}`)
   } finally {
     if (slotId !== undefined && originalStatus !== undefined) {
       const restoreStatus = await request.patch(`/api/v1/admin/slots/${slotId}/status`, {

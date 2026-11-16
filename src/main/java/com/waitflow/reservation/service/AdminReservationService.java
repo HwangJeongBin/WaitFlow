@@ -1,5 +1,7 @@
 package com.waitflow.reservation.service;
 
+import com.waitflow.audit.domain.AdminAuditAction;
+import com.waitflow.audit.service.AdminAuditService;
 import com.waitflow.reservation.domain.Reservation;
 import com.waitflow.reservation.dto.AdminReservationResponse;
 import com.waitflow.reservation.repository.ReservationRepository;
@@ -21,17 +23,20 @@ public class AdminReservationService {
     private final UserRepository userRepository;
     private final SlotRepository slotRepository;
     private final ReservationService reservationService;
+    private final AdminAuditService adminAuditService;
 
     public AdminReservationService(
         ReservationRepository reservationRepository,
         UserRepository userRepository,
         SlotRepository slotRepository,
-        ReservationService reservationService
+        ReservationService reservationService,
+        AdminAuditService adminAuditService
     ) {
         this.reservationRepository = reservationRepository;
         this.userRepository = userRepository;
         this.slotRepository = slotRepository;
         this.reservationService = reservationService;
+        this.adminAuditService = adminAuditService;
     }
 
     @Transactional(readOnly = true)
@@ -54,7 +59,15 @@ public class AdminReservationService {
             .toList();
     }
 
-    public void cancel(long reservationId) {
+    @Transactional
+    public void cancel(long reservationId, String actorUsername) {
         reservationService.cancel(reservationId);
+        adminAuditService.record(
+            actorUsername,
+            AdminAuditAction.RESERVATION_CANCELED,
+            "RESERVATION",
+            reservationId,
+            "관리자에 의한 고객 예약 취소"
+        );
     }
 }

@@ -97,6 +97,23 @@ export type AdminAnalytics = {
   waitlistConversionRate: number
 }
 
+export type AdminAuditAction =
+  | 'SLOT_CREATED'
+  | 'SLOT_CAPACITY_UPDATED'
+  | 'SLOT_STATUS_UPDATED'
+  | 'RESERVATION_CANCELED'
+  | 'WAITLIST_CANCELED'
+
+export type AdminAuditLog = {
+  auditLogId: number
+  actorUsername: string
+  action: AdminAuditAction
+  targetType: 'SLOT' | 'RESERVATION' | 'WAITLIST'
+  targetId: number
+  description: string
+  createdAt: string
+}
+
 export type ApiErrorBody = {
   code: string
   message: string

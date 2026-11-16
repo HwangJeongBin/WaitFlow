@@ -4,6 +4,7 @@ import com.waitflow.waitlist.dto.AdminWaitlistResponse;
 import com.waitflow.waitlist.service.AdminWaitlistService;
 import java.util.List;
 import org.springframework.http.ResponseEntity;
+import org.springframework.security.core.Authentication;
 import org.springframework.web.bind.annotation.DeleteMapping;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PathVariable;
@@ -26,8 +27,11 @@ public class AdminWaitlistController {
     }
 
     @DeleteMapping("/{waitlistId}")
-    public ResponseEntity<Void> cancel(@PathVariable long waitlistId) {
-        adminWaitlistService.cancel(waitlistId);
+    public ResponseEntity<Void> cancel(
+        @PathVariable long waitlistId,
+        Authentication authentication
+    ) {
+        adminWaitlistService.cancel(waitlistId, authentication.getName());
         return ResponseEntity.noContent().build();
     }
 }

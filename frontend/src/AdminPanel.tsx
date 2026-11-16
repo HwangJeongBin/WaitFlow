@@ -2,6 +2,7 @@ import { useEffect, useMemo, useState } from 'react'
 import { ApiError, api } from './api'
 import AccessibleDialog from './AccessibleDialog'
 import AdminAnalyticsPanel from './AdminAnalyticsPanel'
+import AdminAuditLogPanel from './AdminAuditLogPanel'
 import AdminWaitlistPanel from './AdminWaitlistPanel'
 import type { AdminReservation, Slot } from './types'
 
@@ -226,6 +227,8 @@ export default function AdminPanel({ slots, username, onBack, onLogout, onUnauth
       </section>
 
       <AdminWaitlistPanel onUnauthorized={onUnauthorized} onChange={() => setAnalyticsVersion((version) => version + 1)} />
+
+      <AdminAuditLogPanel refreshKey={analyticsVersion} onUnauthorized={onUnauthorized} />
 
       {cancelCandidate && <AccessibleDialog labelledBy="admin-cancel-title" busy={actionKey !== null} onClose={() => setCancelCandidate(null)}><span className="dialog-icon dialog-icon--danger" aria-hidden="true">!</span><h2 id="admin-cancel-title">이 예약을 취소할까요?</h2><p>{cancelCandidate.userName}님의 {serviceLabel(cancelCandidate.serviceName)} 예약입니다. 취소된 자리는 다음 대기자에게 안내돼요.</p><div className="dialog-actions"><button type="button" className="dialog-secondary" disabled={actionKey !== null} onClick={() => setCancelCandidate(null)}>돌아가기</button><button type="button" className="dialog-danger" disabled={actionKey !== null} onClick={() => void cancelReservation()}>{actionKey ? '취소 중…' : '예약 취소하기'}</button></div></AccessibleDialog>}
     </main>

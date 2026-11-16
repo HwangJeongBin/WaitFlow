@@ -2,6 +2,8 @@ package com.waitflow.reservation.controller;
 
 import static org.assertj.core.api.Assertions.assertThat;
 
+import com.waitflow.audit.domain.AdminAuditAction;
+import com.waitflow.audit.repository.AdminAuditLogRepository;
 import com.waitflow.reservation.domain.Reservation;
 import com.waitflow.reservation.domain.ReservationStatus;
 import com.waitflow.reservation.dto.AdminReservationResponse;
@@ -45,6 +47,9 @@ class AdminReservationControllerIntegrationTest {
     @Autowired
     private ReservationRepository reservationRepository;
 
+    @Autowired
+    private AdminAuditLogRepository auditLogRepository;
+
     @Test
     void listsReservationWithCustomerAndCancelsThroughExistingPolicy() {
         User user = userRepository.saveAndFlush(new User("운영 테스트 고객"));
@@ -87,6 +92,12 @@ class AdminReservationControllerIntegrationTest {
             .get()
             .extracting(Slot::getRemainingCapacity)
             .isEqualTo(2);
+        assertThat(auditLogRepository.findAll()).singleElement().satisfies(log -> {
+            assertThat(log.getActorUsername()).isEqualTo("admin");
+            assertThat(log.getAction()).isEqualTo(AdminAuditAction.RESERVATION_CANCELED);
+            assertThat(log.getTargetType()).isEqualTo("RESERVATION");
+            assertThat(log.getTargetId()).isEqualTo(reservation.getId());
+        });
     }
 
     @Test

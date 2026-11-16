@@ -2,6 +2,9 @@ package com.waitflow.slot.controller;
 
 import static org.assertj.core.api.Assertions.assertThat;
 
+import com.waitflow.audit.domain.AdminAuditAction;
+import com.waitflow.audit.dto.AdminAuditLogResponse;
+import com.waitflow.audit.repository.AdminAuditLogRepository;
 import com.waitflow.common.response.ErrorResponse;
 import com.waitflow.slot.domain.Slot;
 import com.waitflow.slot.domain.SlotStatus;
@@ -42,6 +45,9 @@ class SlotAdminControllerIntegrationTest {
 
     @Autowired
     private SlotRepository slotRepository;
+
+    @Autowired
+    private AdminAuditLogRepository auditLogRepository;
 
     @Test
     void createsUpdatesAndClosesSlot() {
@@ -84,6 +90,22 @@ class SlotAdminControllerIntegrationTest {
         assertThat(closed.getBody()).isNotNull();
         assertThat(closed.getBody().status()).isEqualTo(SlotStatus.CLOSED);
         assertThat(closed.getBody().available()).isFalse();
+
+        ResponseEntity<AdminAuditLogResponse[]> auditLogs = adminRestTemplate()
+            .getForEntity("/api/v1/admin/audit-logs", AdminAuditLogResponse[].class);
+        assertThat(auditLogs.getStatusCode()).isEqualTo(HttpStatus.OK);
+        assertThat(auditLogs.getBody()).isNotNull();
+        assertThat(auditLogs.getBody()).extracting(AdminAuditLogResponse::action)
+            .containsExactly(
+                AdminAuditAction.SLOT_STATUS_UPDATED,
+                AdminAuditAction.SLOT_CAPACITY_UPDATED,
+                AdminAuditAction.SLOT_CREATED
+            );
+        assertThat(auditLogs.getBody()).allSatisfy(log -> {
+            assertThat(log.actorUsername()).isEqualTo(ADMIN_USERNAME);
+            assertThat(log.targetType()).isEqualTo("SLOT");
+            assertThat(log.targetId()).isEqualTo(slotId);
+        });
     }
 
     @Test
@@ -109,6 +131,7 @@ class SlotAdminControllerIntegrationTest {
         slot.reserve();
         slot.reserve();
         slot = slotRepository.saveAndFlush(slot);
+        long auditLogsBefore = auditLogRepository.count();
 
         ResponseEntity<ErrorResponse> response = exchange(
             slot.getId(),
@@ -122,6 +145,7 @@ class SlotAdminControllerIntegrationTest {
             "SLOT_CAPACITY_BELOW_RESERVED",
             "정원을 현재 예약 인원보다 작게 변경할 수 없습니다."
         ));
+        assertThat(auditLogRepository.count()).isEqualTo(auditLogsBefore);
     }
 
     private <T> ResponseEntity<T> exchange(

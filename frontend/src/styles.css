@@ -191,6 +191,15 @@ main { width: min(calc(100% - 48px), 1160px); margin: 0 auto; }
 .history-item strong { font-size: .8rem; }
 .history-item div span, .history-item > span { color: var(--subtle); font-size: .7rem; }
 
+.admin-audit-card { margin-top: 24px; padding: 30px; border-radius: 24px; background: var(--surface); }
+.admin-audit-list { display: grid; margin-top: 20px; border-top: 1px solid var(--line); }
+.admin-audit-item { display: grid; grid-template-columns: 110px minmax(0, 1fr) auto; align-items: center; gap: 18px; padding: 17px 0; border-bottom: 1px solid var(--line); }
+.admin-audit-action { width: fit-content; padding: 7px 10px; border-radius: 999px; color: #3562d9; background: #edf3ff; font-size: .7rem; font-weight: 800; }
+.admin-audit-item div { min-width: 0; }
+.admin-audit-item strong { display: block; overflow: hidden; font-size: .82rem; text-overflow: ellipsis; white-space: nowrap; }
+.admin-audit-item p { margin: 5px 0 0; color: var(--subtle); font-size: .7rem; }
+.admin-audit-item time { color: var(--subtle); font-size: .7rem; white-space: nowrap; }
+
 footer { display: flex; align-items: center; justify-content: space-between; padding: 36px max(24px, calc((100vw - 1160px) / 2)); color: var(--subtle); background: var(--surface); }
 .brand--footer { color: var(--muted); }
 footer p { margin: 0; font-size: .76rem; }
@@ -420,6 +429,12 @@ footer p { margin: 0; font-size: .76rem; }
   .admin-reservation-time { grid-column: 2; }
   .admin-reservation-cancel, .admin-reservation-canceled-at { grid-column: 2; justify-self: start; }
   .admin-reservation-cancel { min-height: 44px; }
+  .admin-audit-card { padding: 22px 18px; border-radius: 21px; }
+  .admin-audit-item { grid-template-columns: 1fr auto; gap: 10px 14px; }
+  .admin-audit-action { grid-column: 1; }
+  .admin-audit-item div { grid-column: 1 / -1; grid-row: 2; }
+  .admin-audit-item time { grid-column: 2; grid-row: 1; }
+  .admin-audit-item strong { overflow-wrap: anywhere; white-space: normal; }
   .admin-login-back { min-height: 44px; padding: 0 12px; }
   .notice button { width: 44px; height: 44px; padding: 0; }
   .dialog-backdrop { padding: 16px 12px calc(12px + env(safe-area-inset-bottom)); place-items: end center; }

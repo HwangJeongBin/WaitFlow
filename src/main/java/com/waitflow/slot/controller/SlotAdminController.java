@@ -8,6 +8,7 @@ import com.waitflow.slot.service.SlotAdminService;
 import jakarta.validation.Valid;
 import java.net.URI;
 import org.springframework.http.ResponseEntity;
+import org.springframework.security.core.Authentication;
 import org.springframework.web.bind.annotation.PatchMapping;
 import org.springframework.web.bind.annotation.PathVariable;
 import org.springframework.web.bind.annotation.PostMapping;
@@ -27,9 +28,10 @@ public class SlotAdminController {
 
     @PostMapping
     public ResponseEntity<SlotResponse> create(
-        @Valid @RequestBody SlotCreateRequest request
+        @Valid @RequestBody SlotCreateRequest request,
+        Authentication authentication
     ) {
-        SlotResponse response = slotAdminService.create(request);
+        SlotResponse response = slotAdminService.create(request, authentication.getName());
         return ResponseEntity
             .created(URI.create("/api/v1/slots/" + response.slotId()))
             .body(response);
@@ -38,16 +40,26 @@ public class SlotAdminController {
     @PatchMapping("/{slotId}/capacity")
     public ResponseEntity<SlotResponse> updateCapacity(
         @PathVariable long slotId,
-        @Valid @RequestBody SlotCapacityUpdateRequest request
+        @Valid @RequestBody SlotCapacityUpdateRequest request,
+        Authentication authentication
     ) {
-        return ResponseEntity.ok(slotAdminService.updateCapacity(slotId, request));
+        return ResponseEntity.ok(slotAdminService.updateCapacity(
+            slotId,
+            request,
+            authentication.getName()
+        ));
     }
 
     @PatchMapping("/{slotId}/status")
     public ResponseEntity<SlotResponse> updateStatus(
         @PathVariable long slotId,
-        @Valid @RequestBody SlotStatusUpdateRequest request
+        @Valid @RequestBody SlotStatusUpdateRequest request,
+        Authentication authentication
     ) {
-        return ResponseEntity.ok(slotAdminService.updateStatus(slotId, request));
+        return ResponseEntity.ok(slotAdminService.updateStatus(
+            slotId,
+            request,
+            authentication.getName()
+        ));
     }
 }

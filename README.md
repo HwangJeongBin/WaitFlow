@@ -122,6 +122,7 @@ DELETE /api/v1/admin/reservations/{reservationId}
 GET /api/v1/admin/waitlists
 DELETE /api/v1/admin/waitlists/{waitlistId}
 GET /api/v1/admin/analytics
+GET /api/v1/admin/audit-logs
 ```
 
 일반 사용자 API 중 예약·대기·Hold 조회와 변경 요청은 HTTP Basic으로 인증한다.
@@ -147,7 +148,7 @@ GET /api/v1/admin/analytics
 | 비동기 알림 신뢰성 | 완료 | RabbitMQ retry/DLQ + Transactional Outbox + 중복 멱등성 |
 | 부하·장애·관측성 | 완료 | k6 반복 결과, 인프라 중단 테스트, Prometheus/Grafana |
 | 사용자 예약 Frontend | 완료 | 단위 테스트와 Playwright Desktop·Mobile 실제 예약 여정 E2E 검증 |
-| 운영자 일정·예약·대기·분석 | 완료 | API·단위 테스트와 Playwright 세션·정원·상태 변경 E2E 검증 |
+| 운영자 일정·예약·대기·분석·감사 | 완료 | 변경 Transaction 감사 로그, API·단위 테스트와 Playwright 운영 E2E 검증 |
 | 자동 CI | 완료 | Backend·Frontend 검증 후 Full-stack Container Smoke 수행 |
 | 컨테이너 Full-stack 데모 | 완료 | App Profile 하나로 Frontend·Backend·필수 인프라 기동 |
 | 공개 운영 배포 | 범위 밖 | 외부 IdP, Secret 순환, 장기 Metric 보관 정책 필요 |
@@ -281,6 +282,8 @@ Flyway는 새 Database에 실행 시점 기준 7일 일정을 Seed하고, Compos
 In-memory 방식이며, 공개 운영에서는 외부 IdP나 별도 관리자 계정 저장소로 교체해야 한다.
 
 운영자는 최근 대기 신청 100건을 고객명·서비스·신청 유형·상태와 함께 조회할 수 있다.
+일정 등록·정원·운영 상태 변경과 관리자 예약·대기 취소는 성공한 도메인 변경과 같은
+PostgreSQL Transaction에서 감사 로그로 저장되며, 운영 화면은 최근 50건을 표시한다.
 `WAITING`, `NOTIFIED` 신청은 운영 화면에서 취소할 수 있고, 이미 예약으로 전환된
 `RESERVED` 신청과 취소 이력은 변경하지 않고 보존한다.
 

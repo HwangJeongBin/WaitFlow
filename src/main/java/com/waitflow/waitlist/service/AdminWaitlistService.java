@@ -1,5 +1,7 @@
 package com.waitflow.waitlist.service;
 
+import com.waitflow.audit.domain.AdminAuditAction;
+import com.waitflow.audit.service.AdminAuditService;
 import com.waitflow.slot.domain.Slot;
 import com.waitflow.slot.repository.SlotRepository;
 import com.waitflow.user.domain.User;
@@ -23,17 +25,20 @@ public class AdminWaitlistService {
     private final UserRepository userRepository;
     private final SlotRepository slotRepository;
     private final WaitlistService waitlistService;
+    private final AdminAuditService adminAuditService;
 
     public AdminWaitlistService(
         WaitlistRepository waitlistRepository,
         UserRepository userRepository,
         SlotRepository slotRepository,
-        WaitlistService waitlistService
+        WaitlistService waitlistService,
+        AdminAuditService adminAuditService
     ) {
         this.waitlistRepository = waitlistRepository;
         this.userRepository = userRepository;
         this.slotRepository = slotRepository;
         this.waitlistService = waitlistService;
+        this.adminAuditService = adminAuditService;
     }
 
     @Transactional(readOnly = true)
@@ -61,7 +66,15 @@ public class AdminWaitlistService {
             .toList();
     }
 
-    public void cancel(long waitlistId) {
+    @Transactional
+    public void cancel(long waitlistId, String actorUsername) {
         waitlistService.cancel(waitlistId);
+        adminAuditService.record(
+            actorUsername,
+            AdminAuditAction.WAITLIST_CANCELED,
+            "WAITLIST",
+            waitlistId,
+            "관리자에 의한 고객 대기 취소"
+        );
     }
 }

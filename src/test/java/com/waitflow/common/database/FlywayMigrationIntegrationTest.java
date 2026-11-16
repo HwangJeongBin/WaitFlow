@@ -32,10 +32,11 @@ class FlywayMigrationIntegrationTest {
 
         MigrateResult result = flyway.migrate();
 
-        assertThat(result.migrationsExecuted).isEqualTo(12);
-        assertThat(flyway.info().current().getVersion().getVersion()).isEqualTo("12");
+        assertThat(result.migrationsExecuted).isEqualTo(13);
+        assertThat(flyway.info().current().getVersion().getVersion()).isEqualTo("13");
         assertThat(count(FRESH_SCHEMA, "users")).isEqualTo(10);
         assertThat(count(FRESH_SCHEMA, "slots")).isEqualTo(66);
+        assertThat(count(FRESH_SCHEMA, "admin_audit_logs")).isZero();
         assertThat(reservationCountMismatch(FRESH_SCHEMA)).isZero();
     }
 
@@ -50,11 +51,12 @@ class FlywayMigrationIntegrationTest {
         Flyway upgraded = configuration(LEGACY_SCHEMA, true).load();
         MigrateResult result = upgraded.migrate();
 
-        assertThat(result.migrationsExecuted).isEqualTo(7);
-        assertThat(upgraded.info().current().getVersion().getVersion()).isEqualTo("12");
+        assertThat(result.migrationsExecuted).isEqualTo(8);
+        assertThat(upgraded.info().current().getVersion().getVersion()).isEqualTo("13");
         assertThat(historyCount(LEGACY_SCHEMA, "BASELINE", "5")).isEqualTo(1);
         assertThat(count(LEGACY_SCHEMA, "users")).isEqualTo(10);
         assertThat(count(LEGACY_SCHEMA, "slots")).isEqualTo(66);
+        assertThat(count(LEGACY_SCHEMA, "admin_audit_logs")).isZero();
         assertThat(reservationCountMismatch(LEGACY_SCHEMA)).isZero();
     }
 
@@ -71,7 +73,9 @@ class FlywayMigrationIntegrationTest {
             VALUES (1, 1, 'RESERVED')
             """);
 
-        Flyway reconciled = configuration(RECONCILIATION_SCHEMA, false).load();
+        Flyway reconciled = configuration(RECONCILIATION_SCHEMA, false)
+            .target("12")
+            .load();
         MigrateResult result = reconciled.migrate();
 
         assertThat(result.migrationsExecuted).isEqualTo(1);

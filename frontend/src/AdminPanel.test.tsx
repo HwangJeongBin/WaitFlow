@@ -47,6 +47,7 @@ beforeEach(() => {
   })
   vi.spyOn(api, 'getAdminReservations').mockResolvedValue([])
   vi.spyOn(api, 'getAdminWaitlists').mockResolvedValue([])
+  vi.spyOn(api, 'getAdminAuditLogs').mockResolvedValue([])
 })
 
 afterEach(() => {

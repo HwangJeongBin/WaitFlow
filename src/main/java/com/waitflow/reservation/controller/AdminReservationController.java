@@ -4,6 +4,7 @@ import com.waitflow.reservation.dto.AdminReservationResponse;
 import com.waitflow.reservation.service.AdminReservationService;
 import java.util.List;
 import org.springframework.http.ResponseEntity;
+import org.springframework.security.core.Authentication;
 import org.springframework.web.bind.annotation.DeleteMapping;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PathVariable;
@@ -26,8 +27,11 @@ public class AdminReservationController {
     }
 
     @DeleteMapping("/{reservationId}")
-    public ResponseEntity<Void> cancel(@PathVariable long reservationId) {
-        adminReservationService.cancel(reservationId);
+    public ResponseEntity<Void> cancel(
+        @PathVariable long reservationId,
+        Authentication authentication
+    ) {
+        adminReservationService.cancel(reservationId, authentication.getName());
         return ResponseEntity.noContent().build();
     }
 }

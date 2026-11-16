@@ -2,6 +2,8 @@ package com.waitflow.waitlist.controller;
 
 import static org.assertj.core.api.Assertions.assertThat;
 
+import com.waitflow.audit.domain.AdminAuditAction;
+import com.waitflow.audit.repository.AdminAuditLogRepository;
 import com.waitflow.slot.domain.Slot;
 import com.waitflow.slot.repository.SlotRepository;
 import com.waitflow.user.domain.User;
@@ -46,6 +48,9 @@ class AdminWaitlistControllerIntegrationTest {
     @Autowired
     private WaitlistRepository waitlistRepository;
 
+    @Autowired
+    private AdminAuditLogRepository auditLogRepository;
+
     @Test
     void listsWaitlistWithCustomerAndCancelsActiveEntry() {
         User user = userRepository.saveAndFlush(new User("대기 테스트 고객"));
@@ -85,6 +90,12 @@ class AdminWaitlistControllerIntegrationTest {
             .get()
             .extracting(Waitlist::getStatus)
             .isEqualTo(WaitlistStatus.CANCELED);
+        assertThat(auditLogRepository.findAll()).singleElement().satisfies(log -> {
+            assertThat(log.getActorUsername()).isEqualTo("admin");
+            assertThat(log.getAction()).isEqualTo(AdminAuditAction.WAITLIST_CANCELED);
+            assertThat(log.getTargetType()).isEqualTo("WAITLIST");
+            assertThat(log.getTargetId()).isEqualTo(waitlist.getId());
+        });
     }
 
     @Test

@@ -27,6 +27,10 @@ Spring Boot Modular Monolith
 커밋돼야 하는 변경은 로컬 DB Transaction으로 처리하고, 외부 인프라와의 경계는 실패
 정책을 명시한다.
 
+관리자 일정·예약·대기 변경은 도메인 변경과 같은 PostgreSQL Transaction에서 append-only
+감사 로그를 저장한다. 따라서 실패하거나 Rollback된 변경은 운영 이력에 남지 않으며,
+최근 이력 API는 Entity 대신 별도 Response DTO로 최대 50건을 제공한다.
+
 ## 목표 Business Invariant
 
 일반 실행은 다음 조건을 항상 만족해야 한다.
