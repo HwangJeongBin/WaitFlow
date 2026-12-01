@@ -26,6 +26,27 @@ docker compose --profile observability up -d prometheus alertmanager grafana
 Grafana의 Prometheus Datasource와 `WaitFlow Overview` Dashboard는 시작 시 자동으로
 Provisioning된다.
 
+## HTTP 요청 추적
+
+모든 HTTP 응답은 `X-Request-Id` Header를 포함한다. Client가 영숫자와 `._:-`만 포함한
+1~64자 ID를 보내면 그대로 이어받고, Header가 없거나 형식이 잘못되면 서버가 UUID를
+생성한다. Filter는 Spring Security보다 먼저 실행되므로 정상 응답뿐 아니라 `401`·`403`
+응답도 같은 방식으로 추적할 수 있다.
+
+요청 처리 중 서버 로그에는 `[requestId:{값}]`이 추가된다. 요청 완료나 예외 발생 후에는
+MDC 값을 정리해 Thread Pool의 다음 요청으로 누출되지 않도록 한다. 요청 ID는 종류가 계속
+증가하므로 Prometheus Metric Tag에는 넣지 않는다.
+
+```powershell
+curl.exe -i `
+  -H "X-Request-Id: local-check-1" `
+  http://localhost:8080/api/v1/slots
+```
+
+응답 Header의 `X-Request-Id`로 같은 ID가 포함된 애플리케이션 로그를 검색할 수 있다.
+RabbitMQ Message와 Webhook Delivery는 각각 Event ID와 Delivery ID를 사용하며, 이번 HTTP
+요청 ID를 비동기 경계 너머로 전파하지 않는다.
+
 ## 수집 지표
 
 ### 애플리케이션 기본 지표

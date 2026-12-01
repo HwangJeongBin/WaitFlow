@@ -135,6 +135,8 @@ GET /api/v1/admin/audit-logs
 [`docs/ARCHITECTURE.md`](docs/ARCHITECTURE.md)에 정리한다. 성능 비교는 단일 최고값이
 아니라 5회 반복 Median을 사용하는
 [`실험 프로토콜`](docs/experiments/EXPERIMENT_PROTOCOL.md)을 이후 재측정 기준으로 삼는다.
+모든 HTTP 응답은 `X-Request-Id`를 제공하며 같은 ID가 서버 MDC 로그에 기록되어 특정
+성공·오류 요청을 로그와 연결할 수 있다.
 
 ## 현재 구현 상태
 
