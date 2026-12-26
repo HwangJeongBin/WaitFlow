@@ -16,6 +16,16 @@ public record DemoUserPrincipal(
     private static final List<GrantedAuthority> AUTHORITIES =
         List.of(new SimpleGrantedAuthority("ROLE_USER"));
 
+    /** Session에 비밀번호 해시를 남기지 않기 위한 사본을 만든다. */
+    DemoUserPrincipal withoutPassword() {
+        return new DemoUserPrincipal(userId, displayName, username, null);
+    }
+
+    @Override
+    public String toString() {
+        return "DemoUserPrincipal[userId=" + userId + "]";
+    }
+
     @Override
     public Collection<? extends GrantedAuthority> getAuthorities() {
         return AUTHORITIES;

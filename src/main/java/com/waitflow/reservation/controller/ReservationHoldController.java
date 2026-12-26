@@ -1,11 +1,9 @@
 package com.waitflow.reservation.controller;
 
 import com.waitflow.common.security.DemoUserContext;
-import com.waitflow.reservation.dto.ReservationHoldCreateRequest;
 import com.waitflow.reservation.dto.ReservationHoldResponse;
 import com.waitflow.reservation.dto.ReservationResponse;
 import com.waitflow.reservation.service.ReservationHoldService;
-import jakarta.validation.Valid;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
 import org.springframework.security.core.Authentication;
@@ -13,7 +11,6 @@ import org.springframework.web.bind.annotation.DeleteMapping;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PathVariable;
 import org.springframework.web.bind.annotation.PostMapping;
-import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RestController;
 
@@ -35,22 +32,18 @@ public class ReservationHoldController {
     @PostMapping("/slots/{slotId}/holds")
     public ResponseEntity<ReservationHoldResponse> create(
         @PathVariable long slotId,
-        Authentication authentication,
-        @Valid @RequestBody ReservationHoldCreateRequest request
-    ) {
-        userContext.requireMatchingUser(authentication, request.userId());
-        return ResponseEntity
-            .status(HttpStatus.CREATED)
-            .body(holdService.create(slotId, request));
-    }
-
-    @GetMapping("/users/{userId}/holds/active")
-    public ResponseEntity<ReservationHoldResponse> findActive(
-        @PathVariable long userId,
         Authentication authentication
     ) {
-        userContext.requireMatchingUser(authentication, userId);
-        return holdService.findActiveByUserId(userId)
+        return ResponseEntity
+            .status(HttpStatus.CREATED)
+            .body(holdService.create(slotId, userContext.requireUser(authentication)));
+    }
+
+    @GetMapping("/me/holds/active")
+    public ResponseEntity<ReservationHoldResponse> findActive(
+        Authentication authentication
+    ) {
+        return holdService.findActiveByUserId(userContext.requireUser(authentication))
             .map(ResponseEntity::ok)
             .orElseGet(() -> ResponseEntity.noContent().build());
     }

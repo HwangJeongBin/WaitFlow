@@ -1,5 +1,6 @@
 package com.waitflow.experiment;
 
+import static com.waitflow.support.UserApiTestRequest.signIn;
 import static com.waitflow.support.UserApiTestRequest.userEntity;
 import static org.assertj.core.api.Assertions.assertThat;
 
@@ -236,6 +237,8 @@ class OutboxBrokerFailureExperiment {
         long disconnectedAt = System.nanoTime();
         enableProxy(false);
 
+        // 측정 구간에 로그인 시간이 섞이지 않도록 취소할 사용자를 미리 로그인시킨다.
+        signIn(restTemplate, reservations.stream().mapToLong(row -> row[1]).toArray());
         long cancelStarted = System.nanoTime();
         Map<Integer, Long> statuses = cancelAll(reservations);
         result.put("cancelElapsedMs", since(cancelStarted));

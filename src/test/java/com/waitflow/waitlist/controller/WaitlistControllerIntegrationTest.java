@@ -1,5 +1,6 @@
 package com.waitflow.waitlist.controller;
 
+import static com.waitflow.support.UserApiTestRequest.userEntity;
 import static org.assertj.core.api.Assertions.assertThat;
 
 import com.waitflow.common.response.ErrorResponse;
@@ -9,7 +10,6 @@ import com.waitflow.waitlist.domain.Waitlist;
 import com.waitflow.waitlist.domain.WaitlistStatus;
 import com.waitflow.waitlist.domain.WaitlistType;
 import com.waitflow.waitlist.dto.ConditionalWaitlistCreateRequest;
-import com.waitflow.waitlist.dto.WaitlistCreateRequest;
 import com.waitflow.waitlist.dto.WaitlistResponse;
 import com.waitflow.waitlist.repository.WaitlistRepository;
 import java.time.OffsetDateTime;
@@ -18,8 +18,6 @@ import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.boot.test.web.client.TestRestTemplate;
 import org.springframework.boot.testcontainers.service.connection.ServiceConnection;
-import org.springframework.http.HttpEntity;
-import org.springframework.http.HttpHeaders;
 import org.springframework.http.HttpMethod;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
@@ -66,7 +64,7 @@ class WaitlistControllerIntegrationTest {
         ResponseEntity<ErrorResponse> response = restTemplate.exchange(
             "/api/v1/slots/1/waitlists",
             HttpMethod.POST,
-            userEntity(1L, new WaitlistCreateRequest(1L)),
+            userEntity(1L),
             ErrorResponse.class
         );
 
@@ -82,7 +80,7 @@ class WaitlistControllerIntegrationTest {
         ResponseEntity<ErrorResponse> response = restTemplate.exchange(
             "/api/v1/slots/1/waitlists",
             HttpMethod.POST,
-            userEntity(1L, new WaitlistCreateRequest(1L)),
+            userEntity(1L),
             ErrorResponse.class
         );
 
@@ -97,7 +95,7 @@ class WaitlistControllerIntegrationTest {
         ResponseEntity<ErrorResponse> response = restTemplate.exchange(
             "/api/v1/slots/1/waitlists",
             HttpMethod.POST,
-            userEntity(1L, new WaitlistCreateRequest(1L)),
+            userEntity(1L),
             ErrorResponse.class
         );
 
@@ -148,7 +146,7 @@ class WaitlistControllerIntegrationTest {
         register(2L, 1L);
 
         ResponseEntity<WaitlistResponse[]> response = restTemplate.exchange(
-            "/api/v1/users/1/waitlists",
+            "/api/v1/me/waitlists",
             HttpMethod.GET,
             userEntity(1L),
             WaitlistResponse[].class
@@ -172,7 +170,6 @@ class WaitlistControllerIntegrationTest {
         ReservationResponse reservation = reserve(1L, 10L).getBody();
         assertThat(reservation).isNotNull();
         ConditionalWaitlistCreateRequest request = new ConditionalWaitlistCreateRequest(
-            1L,
             "premium wash",
             OffsetDateTime.parse("2026-10-25T18:00:00+09:00"),
             OffsetDateTime.parse("2026-10-25T21:00:00+09:00")
@@ -205,7 +202,6 @@ class WaitlistControllerIntegrationTest {
     @Test
     void rejectsConditionWhenMatchingSlotIsAlreadyAvailable() {
         ConditionalWaitlistCreateRequest request = new ConditionalWaitlistCreateRequest(
-            1L,
             "Premium Wash",
             OffsetDateTime.parse("2026-10-25T19:00:00+09:00"),
             OffsetDateTime.parse("2026-10-25T20:00:00+09:00")
@@ -225,7 +221,7 @@ class WaitlistControllerIntegrationTest {
         return restTemplate.exchange(
             "/api/v1/slots/{slotId}/reservations",
             HttpMethod.POST,
-            userEntity(userId, new ReservationCreateRequest(userId)),
+            userEntity(userId, new ReservationCreateRequest(null)),
             ReservationResponse.class,
             slotId
         );
@@ -235,7 +231,7 @@ class WaitlistControllerIntegrationTest {
         return restTemplate.exchange(
             "/api/v1/slots/{slotId}/waitlists",
             HttpMethod.POST,
-            userEntity(userId, new WaitlistCreateRequest(userId)),
+            userEntity(userId),
             WaitlistResponse.class,
             slotId
         );
@@ -252,20 +248,6 @@ class WaitlistControllerIntegrationTest {
             responseType,
             waitlistId
         );
-    }
-
-    private static HttpEntity<Void> userEntity(long userId) {
-        return new HttpEntity<>(userHeaders(userId));
-    }
-
-    private static <T> HttpEntity<T> userEntity(long userId, T body) {
-        return new HttpEntity<>(body, userHeaders(userId));
-    }
-
-    private static HttpHeaders userHeaders(long userId) {
-        HttpHeaders headers = new HttpHeaders();
-        headers.setBasicAuth("user" + userId, "waitflow-user");
-        return headers;
     }
 
     private static void assertError(

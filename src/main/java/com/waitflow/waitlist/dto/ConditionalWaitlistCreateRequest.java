@@ -7,7 +7,6 @@ import jakarta.validation.constraints.Size;
 import java.time.OffsetDateTime;
 
 public record ConditionalWaitlistCreateRequest(
-    @NotNull Long userId,
     @NotBlank @Size(max = 100) String serviceName,
     @NotNull OffsetDateTime availableFrom,
     @NotNull OffsetDateTime availableUntil

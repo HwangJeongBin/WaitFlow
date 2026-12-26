@@ -52,6 +52,18 @@ spring:
       pool:
         size: ${WAITFLOW_SCHEDULING_POOL_SIZE:2}
 
+server:
+  # 프록시가 전달한 X-Forwarded-Proto로 HTTPS 여부를 판단해 Cookie의 Secure 속성을 켠다.
+  forward-headers-strategy: native
+  servlet:
+    session:
+      timeout: ${WAITFLOW_SESSION_TIMEOUT:30m}
+      tracking-modes: cookie
+      cookie:
+        name: WAITFLOW_SESSION
+        http-only: true
+        same-site: lax
+
 springdoc:
   swagger-ui:
     path: /swagger-ui.html
@@ -82,7 +94,7 @@ management:
 
 waitflow:
   demo:
-    user-password: ${WAITFLOW_DEMO_USER_PASSWORD:waitflow-user}
+    user-password: ${WAITFLOW_DEMO_USER_PASSWORD:}
     schedule:
       enabled: ${WAITFLOW_DEMO_SCHEDULE_ENABLED:false}
       days-ahead: ${WAITFLOW_DEMO_SCHEDULE_DAYS_AHEAD:14}

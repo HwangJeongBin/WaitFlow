@@ -1,15 +1,16 @@
 package com.waitflow.user.controller;
 
+import static com.waitflow.support.UserApiTestRequest.userEntity;
 import static org.assertj.core.api.Assertions.assertThat;
 
 import com.waitflow.user.domain.User;
-import com.waitflow.user.dto.UserResponse;
 import com.waitflow.user.repository.UserRepository;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.boot.test.web.client.TestRestTemplate;
 import org.springframework.boot.testcontainers.service.connection.ServiceConnection;
+import org.springframework.http.HttpMethod;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
 import org.testcontainers.containers.PostgreSQLContainer;
@@ -31,20 +32,25 @@ class UserControllerIntegrationTest {
     @Autowired
     private UserRepository userRepository;
 
+    /** 가입자 목록과 ID는 누구에게도 공개하지 않는다. */
     @Test
-    void getsSeededUsersOrderedById() {
+    void doesNotExposeUserList() {
         userRepository.saveAndFlush(new User("User 11"));
 
-        ResponseEntity<UserResponse[]> response = restTemplate.getForEntity(
+        ResponseEntity<String> anonymous = restTemplate.getForEntity(
             "/api/v1/users",
-            UserResponse[].class
+            String.class
+        );
+        ResponseEntity<String> signedIn = restTemplate.exchange(
+            "/api/v1/users",
+            HttpMethod.GET,
+            userEntity(1L),
+            String.class
         );
 
-        assertThat(response.getStatusCode()).isEqualTo(HttpStatus.OK);
-        assertThat(response.getBody()).isNotNull();
-        assertThat(response.getBody()).hasSize(10);
-        assertThat(response.getBody())
-            .extracting(UserResponse::userId)
-            .containsExactly(1L, 2L, 3L, 4L, 5L, 6L, 7L, 8L, 9L, 10L);
+        assertThat(anonymous.getStatusCode()).isEqualTo(HttpStatus.NOT_FOUND);
+        assertThat(signedIn.getStatusCode()).isEqualTo(HttpStatus.NOT_FOUND);
+        assertThat(anonymous.getBody()).doesNotContain("User 1");
+        assertThat(signedIn.getBody()).doesNotContain("User 1");
     }
 }

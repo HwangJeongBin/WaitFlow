@@ -41,12 +41,12 @@ public class ReservationController {
         @PathVariable long slotId,
         @RequestHeader(value = "Idempotency-Key", required = false) String idempotencyKey,
         Authentication authentication,
-        @Valid @RequestBody ReservationCreateRequest request
+        @Valid @RequestBody(required = false) ReservationCreateRequest request
     ) {
-        userContext.requireMatchingUser(authentication, request.userId());
         ReservationResponse response = reservationService.create(
             slotId,
-            request,
+            userContext.requireUser(authentication),
+            request == null ? null : request.waitlistId(),
             idempotencyKey
         );
         return ResponseEntity.status(HttpStatus.CREATED).body(response);
@@ -77,13 +77,13 @@ public class ReservationController {
         ));
     }
 
-    @GetMapping("/users/{userId}/reservations")
+    @GetMapping("/me/reservations")
     public ResponseEntity<List<UserReservationResponse>> getUserReservations(
-        @PathVariable long userId,
         Authentication authentication
     ) {
-        userContext.requireMatchingUser(authentication, userId);
-        return ResponseEntity.ok(reservationService.getUserReservations(userId));
+        return ResponseEntity.ok(
+            reservationService.getUserReservations(userContext.requireUser(authentication))
+        );
     }
 }
 

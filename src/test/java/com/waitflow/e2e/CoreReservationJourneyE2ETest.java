@@ -1,6 +1,7 @@
 package com.waitflow.e2e;
 
 import static org.assertj.core.api.Assertions.assertThat;
+import static com.waitflow.support.UserApiTestRequest.signIn;
 import static com.waitflow.support.UserApiTestRequest.userEntity;
 
 import com.fasterxml.jackson.databind.ObjectMapper;
@@ -13,7 +14,6 @@ import com.waitflow.slot.domain.Slot;
 import com.waitflow.slot.repository.SlotRepository;
 import com.waitflow.waitlist.domain.WaitlistStatus;
 import com.waitflow.waitlist.dto.ConditionalWaitlistCreateRequest;
-import com.waitflow.waitlist.dto.WaitlistCreateRequest;
 import com.waitflow.waitlist.dto.WaitlistResponse;
 import com.waitflow.waitlist.repository.WaitlistRepository;
 import java.time.OffsetDateTime;
@@ -28,7 +28,6 @@ import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.boot.test.web.client.TestRestTemplate;
 import org.springframework.boot.testcontainers.service.connection.ServiceConnection;
-import org.springframework.http.HttpEntity;
 import org.springframework.http.HttpMethod;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
@@ -136,7 +135,7 @@ class CoreReservationJourneyE2ETest {
         ResponseEntity<WaitlistResponse> response = restTemplate.exchange(
             "/api/v1/slots/{slotId}/waitlists",
             HttpMethod.POST,
-            userEntity(userId, new WaitlistCreateRequest(userId)),
+            userEntity(userId),
             WaitlistResponse.class,
             SLOT_ID
         );
@@ -147,7 +146,6 @@ class CoreReservationJourneyE2ETest {
 
     private WaitlistResponse registerConditionWaitlist(long userId) {
         ConditionalWaitlistCreateRequest request = new ConditionalWaitlistCreateRequest(
-            userId,
             "premium wash",
             OffsetDateTime.parse("2026-10-25T18:00:00+09:00"),
             OffsetDateTime.parse("2026-10-25T21:00:00+09:00")
@@ -165,6 +163,7 @@ class CoreReservationJourneyE2ETest {
 
     private List<ClaimAttempt> claimConcurrently(ClaimRequest first, ClaimRequest second)
         throws Exception {
+        signIn(restTemplate, first.userId(), second.userId());
         CountDownLatch ready = new CountDownLatch(2);
         CountDownLatch start = new CountDownLatch(1);
         ExecutorService executor = Executors.newFixedThreadPool(2);
@@ -198,7 +197,7 @@ class CoreReservationJourneyE2ETest {
             HttpMethod.POST,
             userEntity(
                 request.userId(),
-                new ReservationCreateRequest(request.userId(), request.waitlistId())
+                new ReservationCreateRequest(request.waitlistId())
             ),
             String.class,
             SLOT_ID
@@ -210,7 +209,7 @@ class CoreReservationJourneyE2ETest {
         return restTemplate.exchange(
             "/api/v1/slots/{slotId}/reservations",
             HttpMethod.POST,
-            userEntity(userId, new ReservationCreateRequest(userId, waitlistId)),
+            userEntity(userId, new ReservationCreateRequest(waitlistId)),
             ReservationResponse.class,
             SLOT_ID
         );

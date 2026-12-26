@@ -4,6 +4,8 @@ import org.springframework.http.HttpStatus;
 
 public enum ErrorCode {
     INVALID_REQUEST(HttpStatus.BAD_REQUEST, "요청 값이 올바르지 않습니다."),
+    LOGIN_FAILED(HttpStatus.UNAUTHORIZED, "아이디 또는 비밀번호가 올바르지 않습니다."),
+    LOGIN_ID_UNAVAILABLE(HttpStatus.CONFLICT, "사용할 수 없는 아이디입니다."),
     USER_CONTEXT_REQUIRED(HttpStatus.UNAUTHORIZED, "사용자 컨텍스트가 필요합니다."),
     USER_CONTEXT_MISMATCH(HttpStatus.FORBIDDEN, "다른 사용자의 요청을 처리할 수 없습니다."),
     USER_NOT_FOUND(HttpStatus.NOT_FOUND, "사용자를 찾을 수 없습니다."),

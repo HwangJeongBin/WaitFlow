@@ -1,8 +1,3 @@
-export type User = {
-  userId: number
-  name: string
-}
-
 export type Slot = {
   slotId: number
   serviceName: string

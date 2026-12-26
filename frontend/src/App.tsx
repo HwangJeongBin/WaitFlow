@@ -1,10 +1,11 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
-import { ApiError, api } from './api'
+import { ApiError, USER_SESSION_EXPIRED_EVENT, api } from './api'
 import AccessibleDialog from './AccessibleDialog'
 import AdminLogin from './AdminLogin'
 import AdminPanel from './AdminPanel'
 import CustomerLogin from './CustomerLogin'
 import { clearActiveHold, isActiveHoldStorageKey, loadActiveHold, parseActiveHold, saveActiveHold } from './holdStorage'
+import { USER_SESSION_CHANGE_KEY, announceUserSessionChange } from './sessionSync'
 import type { AdminSession, Reservation, ReservationHold, Slot, UserSession, Waitlist } from './types'
 
 type Notice = { kind: 'success' | 'error'; message: string } | null
@@ -79,6 +80,7 @@ function App() {
   const [adminChecking, setAdminChecking] = useState(false)
   const [customerSession, setCustomerSession] = useState<UserSession | null>(null)
   const [customerChecking, setCustomerChecking] = useState(true)
+  const [loginNotice, setLoginNotice] = useState('')
   const [slots, setSlots] = useState<Slot[]>([])
   const [reservations, setReservations] = useState<Reservation[]>([])
   const [waitlists, setWaitlists] = useState<Waitlist[]>([])
@@ -109,8 +111,10 @@ function App() {
   const recoveredHoldUserIdRef = useRef<number | null>(null)
   const dialogStateRef = useRef<DialogAction>(null)
   const waitlistsStateRef = useRef<Waitlist[]>([])
+  const currentUserIdRef = useRef<number | null>(null)
   dialogStateRef.current = dialog
   waitlistsStateRef.current = waitlists
+  currentUserIdRef.current = selectedUserId
 
   useEffect(() => {
     if (window.location.hash === '#admin') {
@@ -136,10 +140,55 @@ function App() {
     return () => observer.disconnect()
   }, [adminMode, customerChecking, customerSignedIn])
 
+  const applyCustomerSession = useCallback((session: UserSession | null) => {
+    setCustomerSession(session)
+    setSelectedUserId(session?.userId ?? null)
+    setReservations([])
+    setWaitlists([])
+    setDialog(null)
+    setActionKey(null)
+    setTimedOutHoldId(null)
+    confirmingHoldIdRef.current = null
+    unresolvedHoldIdRef.current = null
+    recoveredHoldUserIdRef.current = null
+  }, [])
+
+  useEffect(() => {
+    function handleExpiredSession() {
+      if (currentUserIdRef.current === null) return
+      applyCustomerSession(null)
+      setLoginNotice('로그인이 만료되었어요. 다시 로그인해 주세요.')
+    }
+
+    // 같은 브라우저의 탭은 세션을 공유하므로 다른 탭의 로그인·로그아웃을 따라간다.
+    async function handleSessionStorage(event: StorageEvent) {
+      if (event.key !== USER_SESSION_CHANGE_KEY) return
+      try {
+        const session = await api.restoreUserSession()
+        if ((session?.userId ?? null) === currentUserIdRef.current) return
+        applyCustomerSession(session)
+        setLoginNotice(session ? '' : '다른 창에서 로그아웃했어요.')
+      } catch {
+        // 확인하지 못한 계정으로 계속 요청하지 않도록 화면을 닫는다.
+        applyCustomerSession(null)
+        setLoginNotice('로그인 상태를 확인하지 못했어요. 다시 로그인해 주세요.')
+      }
+    }
+
+    const handleStorage = (event: StorageEvent) => { void handleSessionStorage(event) }
+    window.addEventListener(USER_SESSION_EXPIRED_EVENT, handleExpiredSession)
+    window.addEventListener('storage', handleStorage)
+    return () => {
+      window.removeEventListener(USER_SESSION_EXPIRED_EVENT, handleExpiredSession)
+      window.removeEventListener('storage', handleStorage)
+    }
+  }, [applyCustomerSession])
+
   const loadActivity = useCallback(async (userId: number) => {
     setActivityLoading(true)
     try {
-      const [nextReservations, nextWaitlists] = await Promise.all([api.getReservations(userId), api.getWaitlists(userId)])
+      const [nextReservations, nextWaitlists] = await Promise.all([api.getReservations(), api.getWaitlists()])
+      if (currentUserIdRef.current !== userId) return
       setReservations(nextReservations)
       setWaitlists(nextWaitlists)
     } finally { setActivityLoading(false) }
@@ -195,7 +244,7 @@ function App() {
     if (loadActiveHold(selectedUserId) !== null) return
 
     let active = true
-    void api.getActiveReservationHold(selectedUserId)
+    void api.getActiveReservationHold()
       .then((hold) => {
         if (!active || !hold) return
         const heldSlot = slots.find((slot) => slot.slotId === hold.slotId)
@@ -276,7 +325,7 @@ function App() {
       if (checking || confirmingHoldIdRef.current === activeDialog.hold.holdId || unresolvedHoldIdRef.current === activeDialog.hold.holdId) return
       checking = true
       try {
-        const serverHold = await api.getActiveReservationHold(activeUserId)
+        const serverHold = await api.getActiveReservationHold()
         if (!active || confirmingHoldIdRef.current === activeDialog.hold.holdId || unresolvedHoldIdRef.current === activeDialog.hold.holdId) return
         if (serverHold?.holdId === activeDialog.hold.holdId) return
 
@@ -324,8 +373,8 @@ function App() {
         const previousWaitlists = waitlistsStateRef.current
         const [nextSlots, nextReservations, nextWaitlists] = await Promise.all([
           api.getSlots(),
-          api.getReservations(activeUserId),
-          api.getWaitlists(activeUserId),
+          api.getReservations(),
+          api.getWaitlists(),
         ])
         if (!active) return
 
@@ -462,7 +511,7 @@ function App() {
     setActionKey(`slot-${slot.slotId}`)
     setNotice(null)
     try {
-      const hold = await api.createReservationHold(slot.slotId, selectedUserId)
+      const hold = await api.createReservationHold(slot.slotId)
       saveActiveHold(hold)
       unresolvedHoldIdRef.current = null
       setTimedOutHoldId(null)
@@ -499,7 +548,7 @@ function App() {
 
     setActionKey(`hold-${currentDialog.hold.holdId}`)
     try {
-      await api.cancelReservationHold(currentDialog.hold.holdId, currentDialog.hold.userId)
+      await api.cancelReservationHold(currentDialog.hold.holdId)
     } catch (error) {
       if (!(error instanceof ApiError) || error.code !== 'HOLD_NOT_FOUND_OR_EXPIRED') {
         setNotice({ kind: 'error', message: '시간 확보를 바로 해제하지 못했어요. 잠시 후 자동으로 해제됩니다.' })
@@ -518,7 +567,7 @@ function App() {
     setActionKey(key)
     setNotice(null)
     try {
-      await api.confirmReservationHold(currentDialog.hold.holdId, selectedUserId)
+      await api.confirmReservationHold(currentDialog.hold.holdId)
       clearActiveHold(currentDialog.hold.userId, currentDialog.hold.holdId)
       unresolvedHoldIdRef.current = currentDialog.hold.holdId
       await refreshAll(selectedUserId).catch(() => undefined)
@@ -552,17 +601,17 @@ function App() {
       completed = await confirmHeldReservation(dialog)
     } else if (dialog.kind === 'reserve') {
       const notifiedWaitlist = waitlistFor(dialog.slot.slotId)
-      completed = await runAction(`slot-${dialog.slot.slotId}`, () => api.createReservation(dialog.slot.slotId, selectedUserId, notifiedWaitlist?.waitlistId), `${formatDate(dialog.slot.startAt)} 예약이 완료되었습니다.`)
+      completed = await runAction(`slot-${dialog.slot.slotId}`, () => api.createReservation(dialog.slot.slotId, notifiedWaitlist?.waitlistId), `${formatDate(dialog.slot.startAt)} 예약이 완료되었습니다.`)
     } else if (dialog.kind === 'wait') {
-      completed = await runAction(`slot-${dialog.slot.slotId}`, () => api.joinWaitlist(dialog.slot.slotId, selectedUserId), '빈자리가 생기면 바로 알려드릴게요.')
+      completed = await runAction(`slot-${dialog.slot.slotId}`, () => api.joinWaitlist(dialog.slot.slotId), '빈자리가 생기면 바로 알려드릴게요.')
     } else if (dialog.kind === 'condition') {
-      completed = await runAction(`condition-${dialog.dateKey}`, () => api.joinConditionalWaitlist(selectedUserId, dialog.serviceName, `${dialog.dateKey}T00:00:00+09:00`, `${dialog.dateKey}T23:59:59+09:00`), '선택한 날짜에 자리가 생기면 알려드릴게요.')
+      completed = await runAction(`condition-${dialog.dateKey}`, () => api.joinConditionalWaitlist(dialog.serviceName, `${dialog.dateKey}T00:00:00+09:00`, `${dialog.dateKey}T23:59:59+09:00`), '선택한 날짜에 자리가 생기면 알려드릴게요.')
     } else if (dialog.kind === 'reschedule' && rescheduleTarget) {
-      completed = await runAction(`reservation-${dialog.reservation.reservationId}`, () => api.rescheduleReservation(dialog.reservation.reservationId, rescheduleTarget.slotId, selectedUserId), `${formatDate(rescheduleTarget.startAt)} ${formatTimeRange(rescheduleTarget.startAt, rescheduleTarget.endAt)}로 예약을 변경했습니다.`)
+      completed = await runAction(`reservation-${dialog.reservation.reservationId}`, () => api.rescheduleReservation(dialog.reservation.reservationId, rescheduleTarget.slotId), `${formatDate(rescheduleTarget.startAt)} ${formatTimeRange(rescheduleTarget.startAt, rescheduleTarget.endAt)}로 예약을 변경했습니다.`)
     } else if (dialog.kind === 'cancel-reservation') {
-      completed = await runAction(`reservation-${dialog.reservation.reservationId}`, () => api.cancelReservation(dialog.reservation.reservationId, selectedUserId), '예약을 취소했습니다.')
+      completed = await runAction(`reservation-${dialog.reservation.reservationId}`, () => api.cancelReservation(dialog.reservation.reservationId), '예약을 취소했습니다.')
     } else if (dialog.kind === 'cancel-waitlist') {
-      completed = await runAction(`waitlist-${dialog.waitlist.waitlistId}`, () => api.cancelWaitlist(dialog.waitlist.waitlistId, selectedUserId), '대기 신청을 취소했습니다.')
+      completed = await runAction(`waitlist-${dialog.waitlist.waitlistId}`, () => api.cancelWaitlist(dialog.waitlist.waitlistId), '대기 신청을 취소했습니다.')
     }
     if (completed) { setDialog(null); setSelectedSlotId(null); setRescheduleDate(''); setRescheduleSlotId(null) }
   }
@@ -632,18 +681,23 @@ function App() {
   }
 
   function authenticateCustomer(session: UserSession) {
-    setCustomerSession(session)
-    setSelectedUserId(session.userId)
+    applyCustomerSession(session)
+    setLoginNotice('')
     setNotice(null)
+    announceUserSessionChange()
   }
 
-  function logoutCustomer() {
-    api.logoutUser()
-    setCustomerSession(null)
-    setSelectedUserId(null)
-    setReservations([])
-    setWaitlists([])
-    setDialog(null)
+  async function logoutCustomer() {
+    try {
+      await api.logoutUser()
+    } catch (error) {
+      setNotice({ kind: 'error', message: `로그아웃하지 못했어요. ${getErrorMessage(error)}` })
+      return
+    }
+    applyCustomerSession(null)
+    setLoginNotice('')
+    setNotice(null)
+    announceUserSessionChange()
   }
 
   return (
@@ -654,7 +708,7 @@ function App() {
         {adminMode ? <span className="admin-mode-badge">{adminSession ? `${adminSession.username} · ADMIN` : '운영자 로그인'}</span> : customerSession ? <div className="account-picker">
           <span className="avatar" aria-hidden="true">{selectedUser?.name?.slice(0, 1) ?? 'U'}</span>
           <span>{customerSession.name}</span>
-          <button type="button" onClick={logoutCustomer}>로그아웃</button>
+          <button type="button" onClick={() => void logoutCustomer()}>로그아웃</button>
         </div> : <span className="admin-mode-badge">고객 로그인</span>}
       </header>
 
@@ -666,7 +720,7 @@ function App() {
         : customerChecking
           ? <main className="admin-login-page"><div className="loading-copy">고객 세션을 확인하는 중…</div></main>
           : !customerSession
-            ? <CustomerLogin onAuthenticated={authenticateCustomer} onAdmin={() => void openAdmin()} />
+            ? <CustomerLogin notice={loginNotice} onAuthenticated={authenticateCustomer} onAdmin={() => void openAdmin()} />
             : <main id="top">
         <section className="welcome" aria-labelledby="welcome-title">
           <div>

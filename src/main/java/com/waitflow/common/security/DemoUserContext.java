@@ -16,12 +16,6 @@ public class DemoUserContext {
         return principal.userId();
     }
 
-    public long requireMatchingUser(Authentication authentication, long requestedUserId) {
-        long actorUserId = requireUser(authentication);
-        verifyOwnership(actorUserId, requestedUserId);
-        return actorUserId;
-    }
-
     public static void verifyOwnership(long actorUserId, long ownerUserId) {
         if (actorUserId != ownerUserId) {
             throw new BusinessException(ErrorCode.USER_CONTEXT_MISMATCH);

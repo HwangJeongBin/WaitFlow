@@ -1,6 +1,7 @@
 package com.waitflow.experiment;
 
 import static org.assertj.core.api.Assertions.assertThat;
+import static com.waitflow.support.UserApiTestRequest.signIn;
 import static com.waitflow.support.UserApiTestRequest.userEntity;
 
 import com.waitflow.reservation.domain.ReservationStatus;
@@ -16,6 +17,7 @@ import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Executors;
 import java.util.concurrent.Future;
 import java.util.concurrent.TimeUnit;
+import java.util.stream.LongStream;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
@@ -76,6 +78,10 @@ class PessimisticLockReservationConcurrencyExperiment {
             FROM generate_series(?, ?) AS id
             ON CONFLICT (id) DO NOTHING
             """, FIRST_USER_ID, FIRST_USER_ID + REQUEST_COUNT - 1);
+        signIn(
+            restTemplate,
+            LongStream.range(FIRST_USER_ID, FIRST_USER_ID + REQUEST_COUNT).toArray()
+        );
     }
 
     @Test
@@ -96,7 +102,7 @@ class PessimisticLockReservationConcurrencyExperiment {
                     ResponseEntity<Void> response = restTemplate.exchange(
                         "/api/v1/slots/{slotId}/reservations",
                         HttpMethod.POST,
-                        userEntity(userId, new ReservationCreateRequest(userId)),
+                        userEntity(userId, new ReservationCreateRequest(null)),
                         Void.class,
                         SLOT_ID
                     );

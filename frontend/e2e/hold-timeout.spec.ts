@@ -1,4 +1,5 @@
 import { expect, test } from '@playwright/test'
+import { CSRF_TOKEN, fulfillCsrfToken } from './support/session'
 
 const user = { userId: 1, name: '타임아웃 테스트 사용자' }
 const slot = {
@@ -33,12 +34,12 @@ test('확정 응답이 지연되면 같은 Hold로 예약 상태를 다시 확�
     const path = new URL(request.url()).pathname
 
     if (path === '/api/v1/user/session') return route.fulfill({ json: { ...user, username: 'user1', role: 'USER' } })
-    if (path === '/api/v1/users') return route.fulfill({ json: [user] })
+    if (path === '/api/v1/auth/csrf') return fulfillCsrfToken(route)
     if (path === '/api/v1/slots') return route.fulfill({ json: [slot] })
-    if (path === `/api/v1/users/${user.userId}/reservations`) {
+    if (path === '/api/v1/me/reservations') {
       return route.fulfill({ json: confirmed ? [reservation] : [] })
     }
-    if (path === `/api/v1/users/${user.userId}/waitlists`) return route.fulfill({ json: [] })
+    if (path === '/api/v1/me/waitlists') return route.fulfill({ json: [] })
     if (path === `/api/v1/slots/${slot.slotId}/holds` && request.method() === 'POST') {
       return route.fulfill({
         status: 201,
@@ -53,6 +54,7 @@ test('확정 응답이 지연되면 같은 Hold로 예약 상태를 다시 확�
     }
     if (path === '/api/v1/holds/hold-timeout/confirm' && request.method() === 'POST') {
       confirmationAttempts += 1
+      expect(request.headers()['x-xsrf-token']).toBe(CSRF_TOKEN)
       if (confirmationAttempts === 1) {
         await new Promise((resolve) => setTimeout(resolve, 11_000))
         try {
@@ -69,7 +71,6 @@ test('확정 응답이 지연되면 같은 Hold로 예약 상태를 다시 확�
   })
 
   await page.setViewportSize({ width: 390, height: 844 })
-  await page.addInitScript((value) => sessionStorage.setItem('waitflow.user.authorization', value), `Basic ${Buffer.from('user1:waitflow-user').toString('base64')}`)
   await page.goto('/')
   await page.getByRole('button', { name: /10:00.*2자리 남음/ }).click()
   await page.getByRole('button', { name: '이 시간으로 예약하기' }).click()

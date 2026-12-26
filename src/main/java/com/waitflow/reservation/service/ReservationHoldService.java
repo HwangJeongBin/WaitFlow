@@ -5,7 +5,6 @@ import com.waitflow.common.exception.ErrorCode;
 import com.waitflow.common.security.DemoUserContext;
 import com.waitflow.reservation.domain.ReservationHold;
 import com.waitflow.reservation.domain.ReservationStatus;
-import com.waitflow.reservation.dto.ReservationHoldCreateRequest;
 import com.waitflow.reservation.dto.ReservationHoldResponse;
 import com.waitflow.reservation.dto.ReservationResponse;
 import com.waitflow.reservation.repository.ReservationRepository;
@@ -50,9 +49,8 @@ public class ReservationHoldService {
     @Transactional(readOnly = true)
     public ReservationHoldResponse create(
         long slotId,
-        ReservationHoldCreateRequest request
+        long userId
     ) {
-        long userId = request.userId();
         if (!userRepository.existsById(userId)) {
             throw new BusinessException(ErrorCode.USER_NOT_FOUND);
         }

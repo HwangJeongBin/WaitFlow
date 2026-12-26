@@ -11,12 +11,6 @@ public class UserAuthenticationController {
 
     @GetMapping("/session")
     public UserSessionResponse session(Authentication authentication) {
-        DemoUserPrincipal principal = (DemoUserPrincipal) authentication.getPrincipal();
-        return new UserSessionResponse(
-            principal.userId(),
-            principal.displayName(),
-            principal.username(),
-            "USER"
-        );
+        return UserSessionResponse.from((DemoUserPrincipal) authentication.getPrincipal());
     }
 }

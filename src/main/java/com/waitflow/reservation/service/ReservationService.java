@@ -5,7 +5,6 @@ import com.waitflow.common.exception.ErrorCode;
 import com.waitflow.common.metrics.WaitflowMetrics;
 import com.waitflow.common.security.DemoUserContext;
 import com.waitflow.reservation.domain.Reservation;
-import com.waitflow.reservation.dto.ReservationCreateRequest;
 import com.waitflow.reservation.dto.ReservationResponse;
 import com.waitflow.reservation.dto.UserReservationResponse;
 import com.waitflow.reservation.event.ReservationCanceledEvent;
@@ -82,16 +81,17 @@ public class ReservationService {
 
     public ReservationResponse create(
         long slotId,
-        ReservationCreateRequest request,
+        long userId,
+        Long waitlistId,
         String idempotencyKey
     ) {
         try {
             ReservationCreationResult result = reservationIdempotencyService.execute(
                 idempotencyKey,
                 slotId,
-                request.userId(),
-                request.waitlistId(),
-                () -> createReservation(slotId, request)
+                userId,
+                waitlistId,
+                () -> createReservation(slotId, userId, waitlistId)
             );
             if (result.created()) {
                 slotCache.evict(slotId);
@@ -109,29 +109,30 @@ public class ReservationService {
 
     private ReservationResponse createReservation(
         long slotId,
-        ReservationCreateRequest request
+        long userId,
+        Long waitlistId
     ) {
         waitlistReservationService.validateClaim(
             slotId,
-            request.userId(),
-            request.waitlistId()
+            userId,
+            waitlistId
         );
         ReservationResponse response;
         if (atomicUpdateEnabled) {
-            response = atomicReservationService.create(slotId, request);
+            response = atomicReservationService.create(slotId, userId);
         } else if (optimisticLockEnabled) {
-            response = optimisticReservationService.create(slotId, request);
+            response = optimisticReservationService.create(slotId, userId);
         } else {
             response = reservationCreationService.create(
                 slotId,
-                request,
+                userId,
                 pessimisticLockEnabled
             );
         }
         waitlistReservationService.completeReservation(
             slotId,
-            request.userId(),
-            request.waitlistId()
+            userId,
+            waitlistId
         );
         return response;
     }

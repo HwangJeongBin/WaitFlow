@@ -1,5 +1,8 @@
 # 탭별 체험 사용자 세션 분리
 
+> **후속 변경**: 사용자 HTTP Basic과 요청의 `userId`는 서버 Session 로그인으로 대체됐다. 현재 동작은
+> [사용자 로그인](../USER_LOGIN.md)을 기준으로 한다.
+
 > **후속 변경**: 사용자 선택 저장 방식은
 > [Authenticated User Principal](authenticated-user-principal.md) 작업에서 탭별 Basic 인증
 > 세션으로 교체됐다. 이 문서는 당시 사용자 선택 동기화 문제와 판단을 보존한다.

@@ -1,11 +1,11 @@
 package com.waitflow.reservation.controller;
 
+import static com.waitflow.support.UserApiTestRequest.userEntity;
 import static org.assertj.core.api.Assertions.assertThat;
 
 import com.waitflow.common.response.ErrorResponse;
 import com.waitflow.reservation.domain.ReservationStatus;
 import com.waitflow.reservation.dto.ReservationCreateRequest;
-import com.waitflow.reservation.dto.ReservationHoldCreateRequest;
 import com.waitflow.reservation.dto.ReservationHoldResponse;
 import com.waitflow.reservation.dto.ReservationResponse;
 import com.waitflow.reservation.repository.ReservationRepository;
@@ -27,8 +27,6 @@ import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.boot.test.web.client.TestRestTemplate;
 import org.springframework.boot.testcontainers.service.connection.ServiceConnection;
 import org.springframework.data.redis.core.StringRedisTemplate;
-import org.springframework.http.HttpEntity;
-import org.springframework.http.HttpHeaders;
 import org.springframework.http.HttpMethod;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
@@ -178,7 +176,7 @@ class ReservationHoldControllerIntegrationTest {
         assertThat(created).isNotNull();
 
         ResponseEntity<ReservationHoldResponse> active = restTemplate.exchange(
-            "/api/v1/users/1/holds/active",
+            "/api/v1/me/holds/active",
             HttpMethod.GET,
             userEntity(1L),
             ReservationHoldResponse.class
@@ -191,7 +189,7 @@ class ReservationHoldControllerIntegrationTest {
             created.holdId()
         );
         ResponseEntity<ReservationHoldResponse> released = restTemplate.exchange(
-            "/api/v1/users/1/holds/active",
+            "/api/v1/me/holds/active",
             HttpMethod.GET,
             userEntity(1L),
             ReservationHoldResponse.class
@@ -238,7 +236,7 @@ class ReservationHoldControllerIntegrationTest {
         ResponseEntity<ReservationResponse> directReservation = restTemplate.exchange(
             "/api/v1/slots/1/reservations",
             HttpMethod.POST,
-            userEntity(2L, new ReservationCreateRequest(2L)),
+            userEntity(2L, new ReservationCreateRequest(null)),
             ReservationResponse.class
         );
 
@@ -337,7 +335,7 @@ class ReservationHoldControllerIntegrationTest {
         return restTemplate.exchange(
             "/api/v1/slots/{slotId}/holds",
             HttpMethod.POST,
-            userEntity(userId, new ReservationHoldCreateRequest(userId)),
+            userEntity(userId),
             responseType,
             slotId
         );
@@ -351,20 +349,6 @@ class ReservationHoldControllerIntegrationTest {
             responseType,
             holdId
         );
-    }
-
-    private static HttpEntity<Void> userEntity(long userId) {
-        return new HttpEntity<>(userHeaders(userId));
-    }
-
-    private static <T> HttpEntity<T> userEntity(long userId, T body) {
-        return new HttpEntity<>(body, userHeaders(userId));
-    }
-
-    private static HttpHeaders userHeaders(long userId) {
-        HttpHeaders headers = new HttpHeaders();
-        headers.setBasicAuth("user" + userId, "waitflow-user");
-        return headers;
     }
 
     private ResponseEntity<ReservationResponse> getCompletedResponse(

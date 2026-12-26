@@ -1,7 +1,6 @@
 package com.waitflow.waitlist.controller;
 
 import com.waitflow.common.security.DemoUserContext;
-import com.waitflow.waitlist.dto.WaitlistCreateRequest;
 import com.waitflow.waitlist.dto.ConditionalWaitlistCreateRequest;
 import com.waitflow.waitlist.dto.WaitlistResponse;
 import com.waitflow.waitlist.service.WaitlistService;
@@ -33,11 +32,12 @@ public class WaitlistController {
     @PostMapping("/slots/{slotId}/waitlists")
     public ResponseEntity<WaitlistResponse> register(
         @PathVariable long slotId,
-        Authentication authentication,
-        @Valid @RequestBody WaitlistCreateRequest request
+        Authentication authentication
     ) {
-        userContext.requireMatchingUser(authentication, request.userId());
-        WaitlistResponse response = waitlistService.register(slotId, request);
+        WaitlistResponse response = waitlistService.register(
+            slotId,
+            userContext.requireUser(authentication)
+        );
         return ResponseEntity.status(HttpStatus.CREATED).body(response);
     }
 
@@ -46,8 +46,10 @@ public class WaitlistController {
         Authentication authentication,
         @Valid @RequestBody ConditionalWaitlistCreateRequest request
     ) {
-        userContext.requireMatchingUser(authentication, request.userId());
-        WaitlistResponse response = waitlistService.registerCondition(request);
+        WaitlistResponse response = waitlistService.registerCondition(
+            userContext.requireUser(authentication),
+            request
+        );
         return ResponseEntity.status(HttpStatus.CREATED).body(response);
     }
 
@@ -60,13 +62,13 @@ public class WaitlistController {
         return ResponseEntity.noContent().build();
     }
 
-    @GetMapping("/users/{userId}/waitlists")
+    @GetMapping("/me/waitlists")
     public ResponseEntity<List<WaitlistResponse>> getUserWaitlists(
-        @PathVariable long userId,
         Authentication authentication
     ) {
-        userContext.requireMatchingUser(authentication, userId);
-        return ResponseEntity.ok(waitlistService.getUserWaitlists(userId));
+        return ResponseEntity.ok(
+            waitlistService.getUserWaitlists(userContext.requireUser(authentication))
+        );
     }
 }
 

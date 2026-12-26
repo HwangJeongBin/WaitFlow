@@ -1,4 +1,5 @@
 import { expect, test, type Locator, type Page } from '@playwright/test'
+import { demoUserPassword } from './support/session'
 
 const SERVICE_NAMES = ['스탠다드 세차', '실내 클리닝', '프리미엄 세차']
 
@@ -17,7 +18,8 @@ async function expectTouchTarget(locator: Locator) {
 
 test('모바일 고객이 예약 화면을 탐색하고 확보한 시간을 해제한다', async ({ page }) => {
   await page.goto('/')
-  await page.getByLabel('비밀번호').fill('waitflow-user')
+  await page.getByLabel('아이디').fill('user1')
+  await page.getByLabel('비밀번호').fill(demoUserPassword())
   await page.getByRole('button', { name: '로그인', exact: true }).click()
   await expect(page.getByRole('heading', { name: /언제 방문하시겠어요/ })).toBeVisible()
   await expectNoHorizontalOverflow(page)

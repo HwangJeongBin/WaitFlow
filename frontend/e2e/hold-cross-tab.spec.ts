@@ -1,4 +1,5 @@
 import { expect, test } from '@playwright/test'
+import { CSRF_TOKEN, fulfillCsrfToken } from './support/session'
 
 const user = { userId: 1, name: '탭 동기화 사용자' }
 const slot = {
@@ -33,15 +34,16 @@ test('한 탭의 Hold 생성과 확정 결과를 다른 탭에 반영한다', as
     const path = new URL(request.url()).pathname
 
     if (path === '/api/v1/user/session') return route.fulfill({ json: { ...user, username: 'user1', role: 'USER' } })
-    if (path === '/api/v1/users') return route.fulfill({ json: [user] })
+    if (path === '/api/v1/auth/csrf') return fulfillCsrfToken(route)
     if (path === '/api/v1/slots') return route.fulfill({ json: [slot] })
-    if (path === `/api/v1/users/${user.userId}/reservations`) {
+    if (path === '/api/v1/me/reservations') {
       return route.fulfill({ json: confirmed ? [reservation] : [] })
     }
-    if (path === `/api/v1/users/${user.userId}/waitlists`) return route.fulfill({ json: [] })
-    if (path === `/api/v1/users/${user.userId}/holds/active`) return route.fulfill({ status: 204 })
+    if (path === '/api/v1/me/waitlists') return route.fulfill({ json: [] })
+    if (path === '/api/v1/me/holds/active') return route.fulfill({ status: 204 })
     if (path === `/api/v1/slots/${slot.slotId}/holds` && request.method() === 'POST') {
       holdRequests += 1
+      expect(request.headers()['x-xsrf-token']).toBe(CSRF_TOKEN)
       return route.fulfill({
         status: 201,
         json: {
@@ -55,6 +57,7 @@ test('한 탭의 Hold 생성과 확정 결과를 다른 탭에 반영한다', as
     }
     if (path === '/api/v1/holds/hold-cross-tab/confirm' && request.method() === 'POST') {
       confirmationRequests += 1
+      expect(request.headers()['x-xsrf-token']).toBe(CSRF_TOKEN)
       confirmed = true
       return route.fulfill({ json: reservation })
     }
@@ -63,11 +66,6 @@ test('한 탭의 Hold 생성과 확정 결과를 다른 탭에 반영한다', as
   })
 
   const otherPage = await context.newPage()
-  const authorization = `Basic ${Buffer.from('user1:waitflow-user').toString('base64')}`
-  await Promise.all([
-    page.addInitScript((value) => sessionStorage.setItem('waitflow.user.authorization', value), authorization),
-    otherPage.addInitScript((value) => sessionStorage.setItem('waitflow.user.authorization', value), authorization),
-  ])
   await Promise.all([
     page.goto('/'),
     otherPage.goto('/'),

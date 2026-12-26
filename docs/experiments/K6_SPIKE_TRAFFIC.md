@@ -26,6 +26,11 @@ docker compose exec postgres psql -U waitflow -d waitflow -f /load-tests/prepare
 docker compose exec redis redis-cli DEL slot:1
 ```
 
+예약 부하 시험의 사용자도 로그인해야 한다. Backend를 `WAITFLOW_DEMO_USER_PASSWORD`와 함께 먼저
+실행한 뒤 위 SQL을 실행하고, k6에도 같은 값을 전달한다. 설정 방법은
+[사용자 로그인](../USER_LOGIN.md#데모-계정)에 있다. 로그인은 `setup`에서 끝내므로 예약 요청의
+응답 시간에는 포함되지 않는다.
+
 일반 실행에서는 원자적 조건부 UPDATE가 기본적으로 활성화된다.
 
 ```text

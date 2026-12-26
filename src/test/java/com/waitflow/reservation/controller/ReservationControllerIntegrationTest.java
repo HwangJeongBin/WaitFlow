@@ -1,5 +1,8 @@
 package com.waitflow.reservation.controller;
 
+import static com.waitflow.support.UserApiTestRequest.signIn;
+import static com.waitflow.support.UserApiTestRequest.userEntity;
+import static com.waitflow.support.UserApiTestRequest.userHeaders;
 import static org.assertj.core.api.Assertions.assertThat;
 
 import com.waitflow.common.response.ErrorResponse;
@@ -19,6 +22,7 @@ import com.waitflow.waitlist.repository.WaitlistRepository;
 import java.time.OffsetDateTime;
 import java.util.HashSet;
 import java.util.List;
+import java.util.Map;
 import java.util.concurrent.CountDownLatch;
 import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Executors;
@@ -89,7 +93,7 @@ class ReservationControllerIntegrationTest {
     @Test
     void requiresUserContextForUserApi() {
         ResponseEntity<ErrorResponse> response = restTemplate.getForEntity(
-            "/api/v1/users/1/reservations",
+            "/api/v1/me/reservations",
             ErrorResponse.class
         );
 
@@ -97,16 +101,18 @@ class ReservationControllerIntegrationTest {
     }
 
     @Test
-    void rejectsUserContextThatDoesNotMatchRequestBody() {
-        ResponseEntity<ErrorResponse> response = restTemplate.exchange(
+    void ignoresUserIdInRequestBodyAndUsesSessionUser() {
+        ResponseEntity<ReservationResponse> response = restTemplate.exchange(
             "/api/v1/slots/1/reservations",
             HttpMethod.POST,
-            userEntity(2L, new ReservationCreateRequest(1L)),
-            ErrorResponse.class
+            userEntity(2L, Map.of("userId", 1L)),
+            ReservationResponse.class
         );
 
-        assertError(response, HttpStatus.FORBIDDEN, "USER_CONTEXT_MISMATCH");
-        assertThat(reservationRepository.count()).isZero();
+        assertThat(response.getStatusCode()).isEqualTo(HttpStatus.CREATED);
+        assertThat(reservationRepository.findAll())
+            .extracting(Reservation::getUserId)
+            .containsExactly(2L);
     }
 
     @Test
@@ -117,7 +123,7 @@ class ReservationControllerIntegrationTest {
         assertThat(second).isNotNull();
 
         ResponseEntity<UserReservationResponse[]> response = restTemplate.exchange(
-            "/api/v1/users/1/reservations",
+            "/api/v1/me/reservations",
             HttpMethod.GET,
             userEntity(1L),
             UserReservationResponse[].class
@@ -135,7 +141,7 @@ class ReservationControllerIntegrationTest {
     @Test
     void rejectsReservationLookupForUnknownCredentials() {
         ResponseEntity<ErrorResponse> response = restTemplate.exchange(
-            "/api/v1/users/999999/reservations",
+            "/api/v1/me/reservations",
             HttpMethod.GET,
             userEntity(999999L),
             ErrorResponse.class
@@ -151,7 +157,7 @@ class ReservationControllerIntegrationTest {
         ResponseEntity<ErrorResponse> response = restTemplate.exchange(
             "/api/v1/slots/2/reservations",
             HttpMethod.POST,
-            userEntity(1L, new ReservationCreateRequest(1L)),
+            userEntity(1L, new ReservationCreateRequest(null)),
             ErrorResponse.class
         );
 
@@ -166,7 +172,7 @@ class ReservationControllerIntegrationTest {
         ResponseEntity<ErrorResponse> response = restTemplate.exchange(
             "/api/v1/slots/1/reservations",
             HttpMethod.POST,
-            userEntity(2L, new ReservationCreateRequest(2L)),
+            userEntity(2L, new ReservationCreateRequest(null)),
             ErrorResponse.class
         );
 
@@ -325,6 +331,7 @@ class ReservationControllerIntegrationTest {
         second.markNotified();
         second = waitlistRepository.saveAndFlush(second);
 
+        signIn(restTemplate, 2L, 3L);
         ExecutorService executor = Executors.newFixedThreadPool(2);
         CountDownLatch ready = new CountDownLatch(2);
         CountDownLatch start = new CountDownLatch(1);
@@ -680,6 +687,7 @@ class ReservationControllerIntegrationTest {
     @Test
     void serializesConcurrentRequestsWithTheSameIdempotencyKey() throws Exception {
         int requestCount = 10;
+        signIn(restTemplate, 1L);
         ExecutorService executor = Executors.newFixedThreadPool(requestCount);
         CountDownLatch ready = new CountDownLatch(requestCount);
         CountDownLatch start = new CountDownLatch(1);
@@ -728,7 +736,7 @@ class ReservationControllerIntegrationTest {
         return restTemplate.exchange(
             "/api/v1/slots/{slotId}/reservations",
             HttpMethod.POST,
-            userEntity(userId, new ReservationCreateRequest(userId, waitlistId)),
+            userEntity(userId, new ReservationCreateRequest(waitlistId)),
             ReservationResponse.class,
             slotId
         );
@@ -764,16 +772,15 @@ class ReservationControllerIntegrationTest {
         String idempotencyKey,
         Class<T> responseType
     ) {
-        HttpHeaders headers = new HttpHeaders();
+        HttpHeaders headers = userHeaders(userId);
         headers.setContentType(MediaType.APPLICATION_JSON);
-        headers.setBasicAuth("user" + userId, "waitflow-user");
         if (idempotencyKey != null) {
             headers.set("Idempotency-Key", idempotencyKey);
         }
         return restTemplate.exchange(
             "/api/v1/slots/{slotId}/reservations",
             HttpMethod.POST,
-            new HttpEntity<>(new ReservationCreateRequest(userId, waitlistId), headers),
+            new HttpEntity<>(new ReservationCreateRequest(waitlistId), headers),
             responseType,
             slotId
         );
@@ -817,20 +824,6 @@ class ReservationControllerIntegrationTest {
             responseType,
             reservationId
         );
-    }
-
-    private static HttpEntity<Void> userEntity(long userId) {
-        return new HttpEntity<>(userHeaders(userId));
-    }
-
-    private static <T> HttpEntity<T> userEntity(long userId, T body) {
-        return new HttpEntity<>(body, userHeaders(userId));
-    }
-
-    private static HttpHeaders userHeaders(long userId) {
-        HttpHeaders headers = new HttpHeaders();
-        headers.setBasicAuth("user" + userId, "waitflow-user");
-        return headers;
     }
 
     private static void assertError(

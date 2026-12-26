@@ -17,7 +17,6 @@ import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.boot.test.web.client.TestRestTemplate;
 import org.springframework.boot.testcontainers.service.connection.ServiceConnection;
 import org.springframework.data.redis.core.StringRedisTemplate;
-import org.springframework.http.HttpEntity;
 import org.springframework.http.HttpMethod;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
@@ -133,7 +132,7 @@ class SlotCacheIntegrationTest {
         ResponseEntity<ReservationResponse> created = restTemplate.exchange(
             "/api/v1/slots/1/reservations",
             HttpMethod.POST,
-            userEntity(1L, new ReservationCreateRequest(1L)),
+            userEntity(1L, new ReservationCreateRequest(null)),
             ReservationResponse.class
         );
 
@@ -162,7 +161,7 @@ class SlotCacheIntegrationTest {
         ResponseEntity<ReservationResponse> created = restTemplate.exchange(
             "/api/v1/slots/1/reservations",
             HttpMethod.POST,
-            userEntity(1L, new ReservationCreateRequest(1L)),
+            userEntity(1L, new ReservationCreateRequest(null)),
             ReservationResponse.class
         );
         assertThat(created.getStatusCode()).isEqualTo(HttpStatus.CREATED);
