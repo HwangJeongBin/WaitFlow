@@ -1,0 +1,373 @@
+{
+  "runId" : "2026-12-26_outbox-outage_toxiproxy-disabled_run-4",
+  "warmup" : false,
+  "startedAt" : "2026-12-26T18:05:27.762266+09:00",
+  "environment" : {
+    "commit" : "04180a9df709b7bdfbac284ae7618f4962d8cab9",
+    "os" : "Windows 11",
+    "java" : "21.0.9",
+    "processors" : 12,
+    "hikariMaximumPoolSize" : 10,
+    "postgres" : "postgres:17-alpine",
+    "rabbitmq" : "rabbitmq:4-alpine",
+    "toxiproxy" : "ghcr.io/shopify/toxiproxy:2.12.0",
+    "cancelThreads" : 8
+  },
+  "listenerCountBefore" : 4000.0,
+  "cancelElapsedMs" : 22402.4564,
+  "cancelStatusCounts" : {
+    "204" : 1000
+  },
+  "cancelSucceeded" : 1000,
+  "atRecovery" : {
+    "pending" : 1000,
+    "published" : 0,
+    "inboxEvents" : 0,
+    "waitlistsNotified" : 0,
+    "deliveryRows" : 0
+  },
+  "attemptsAtRecovery" : {
+    "0" : 352,
+    "1" : 54,
+    "2" : 31,
+    "3" : 50,
+    "4" : 79,
+    "5" : 192,
+    "6" : 242
+  },
+  "outageMs" : 60047.2241,
+  "firstPublishedAfterMs" : 1046.1541,
+  "allPublishedAfterMs" : 32214.5231,
+  "allNotifiedAfterMs" : 35057.224,
+  "completed" : true,
+  "final" : {
+    "pending" : 0,
+    "published" : 1000,
+    "inboxEvents" : 1000,
+    "waitlistsNotified" : 1000,
+    "deliveryRows" : 1000
+  },
+  "finalAttempts" : {
+    "0" : 352,
+    "1" : 54,
+    "2" : 31,
+    "3" : 50,
+    "4" : 79,
+    "5" : 192,
+    "6" : 242
+  },
+  "brokerReceived" : {
+    "messages" : 1000,
+    "uniqueEvents" : 1000,
+    "eventsPublishedMoreThanOnce" : 0,
+    "maxCopiesPerEvent" : 1
+  },
+  "finalQueues" : [ "waitflow.notification.vacancy.dlq\t0\t0", "experiment.audit\t0\t0", "waitflow.notification.vacancy\t0\t0" ],
+  "lostEvents" : 0,
+  "listenerInvocations" : 1000.0,
+  "duplicateDeliveriesSkipped" : 0.0,
+  "waitlistsWithMultipleDeliveries" : 0,
+  "expectedEvents" : 1000,
+  "transactionHeldMs" : {
+    "count" : 47,
+    "min" : 101.029301,
+    "median" : 761.941,
+    "max" : 1879.759601,
+    "sum" : 38098.034094
+  },
+  "dispatchMs" : {
+    "count" : 3994,
+    "min" : 1.5885,
+    "median" : 6.4886,
+    "max" : 62.828999,
+    "sum" : 30265.945927
+  },
+  "dispatchFailures" : {
+    "AmqpIOException: java.io.IOException" : 2994
+  },
+  "transactions" : [ {
+    "startedAtEpochMs" : 1798275928524,
+    "heldMs" : 222.6384,
+    "events" : 16,
+    "failures" : 16,
+    "outcome" : "COMMITTED"
+  }, {
+    "startedAtEpochMs" : 1798275929753,
+    "heldMs" : 858.403299,
+    "events" : 78,
+    "failures" : 78,
+    "outcome" : "COMMITTED"
+  }, {
+    "startedAtEpochMs" : 1798275931612,
+    "heldMs" : 1258.3918,
+    "events" : 100,
+    "failures" : 100,
+    "outcome" : "COMMITTED"
+  }, {
+    "startedAtEpochMs" : 1798275933879,
+    "heldMs" : 1879.759601,
+    "events" : 100,
+    "failures" : 100,
+    "outcome" : "COMMITTED"
+  }, {
+    "startedAtEpochMs" : 1798275936767,
+    "heldMs" : 1712.2025,
+    "events" : 100,
+    "failures" : 100,
+    "outcome" : "COMMITTED"
+  }, {
+    "startedAtEpochMs" : 1798275939491,
+    "heldMs" : 1395.078299,
+    "events" : 100,
+    "failures" : 100,
+    "outcome" : "COMMITTED"
+  }, {
+    "startedAtEpochMs" : 1798275941899,
+    "heldMs" : 1651.9463,
+    "events" : 100,
+    "failures" : 100,
+    "outcome" : "COMMITTED"
+  }, {
+    "startedAtEpochMs" : 1798275944568,
+    "heldMs" : 1041.823299,
+    "events" : 100,
+    "failures" : 100,
+    "outcome" : "COMMITTED"
+  }, {
+    "startedAtEpochMs" : 1798275946628,
+    "heldMs" : 1630.5131,
+    "events" : 100,
+    "failures" : 100,
+    "outcome" : "COMMITTED"
+  }, {
+    "startedAtEpochMs" : 1798275949273,
+    "heldMs" : 1373.806599,
+    "events" : 100,
+    "failures" : 100,
+    "outcome" : "COMMITTED"
+  }, {
+    "startedAtEpochMs" : 1798275951656,
+    "heldMs" : 815.886499,
+    "events" : 100,
+    "failures" : 100,
+    "outcome" : "COMMITTED"
+  }, {
+    "startedAtEpochMs" : 1798275953487,
+    "heldMs" : 772.7749,
+    "events" : 100,
+    "failures" : 100,
+    "outcome" : "COMMITTED"
+  }, {
+    "startedAtEpochMs" : 1798275955264,
+    "heldMs" : 816.843299,
+    "events" : 100,
+    "failures" : 100,
+    "outcome" : "COMMITTED"
+  }, {
+    "startedAtEpochMs" : 1798275957086,
+    "heldMs" : 736.2615,
+    "events" : 100,
+    "failures" : 100,
+    "outcome" : "COMMITTED"
+  }, {
+    "startedAtEpochMs" : 1798275958828,
+    "heldMs" : 613.8847,
+    "events" : 100,
+    "failures" : 100,
+    "outcome" : "COMMITTED"
+  }, {
+    "startedAtEpochMs" : 1798275960452,
+    "heldMs" : 698.2005,
+    "events" : 100,
+    "failures" : 100,
+    "outcome" : "COMMITTED"
+  }, {
+    "startedAtEpochMs" : 1798275962155,
+    "heldMs" : 583.807599,
+    "events" : 100,
+    "failures" : 100,
+    "outcome" : "COMMITTED"
+  }, {
+    "startedAtEpochMs" : 1798275963742,
+    "heldMs" : 761.941,
+    "events" : 100,
+    "failures" : 100,
+    "outcome" : "COMMITTED"
+  }, {
+    "startedAtEpochMs" : 1798275965510,
+    "heldMs" : 777.3581,
+    "events" : 100,
+    "failures" : 100,
+    "outcome" : "COMMITTED"
+  }, {
+    "startedAtEpochMs" : 1798275967298,
+    "heldMs" : 741.235001,
+    "events" : 100,
+    "failures" : 100,
+    "outcome" : "COMMITTED"
+  }, {
+    "startedAtEpochMs" : 1798275969053,
+    "heldMs" : 486.4575,
+    "events" : 100,
+    "failures" : 100,
+    "outcome" : "COMMITTED"
+  }, {
+    "startedAtEpochMs" : 1798275970556,
+    "heldMs" : 796.0588,
+    "events" : 100,
+    "failures" : 100,
+    "outcome" : "COMMITTED"
+  }, {
+    "startedAtEpochMs" : 1798275972361,
+    "heldMs" : 733.7346,
+    "events" : 100,
+    "failures" : 100,
+    "outcome" : "COMMITTED"
+  }, {
+    "startedAtEpochMs" : 1798275974109,
+    "heldMs" : 675.920799,
+    "events" : 100,
+    "failures" : 100,
+    "outcome" : "COMMITTED"
+  }, {
+    "startedAtEpochMs" : 1798275975801,
+    "heldMs" : 712.7485,
+    "events" : 100,
+    "failures" : 100,
+    "outcome" : "COMMITTED"
+  }, {
+    "startedAtEpochMs" : 1798275977528,
+    "heldMs" : 1107.4605,
+    "events" : 100,
+    "failures" : 100,
+    "outcome" : "COMMITTED"
+  }, {
+    "startedAtEpochMs" : 1798275979645,
+    "heldMs" : 994.5296,
+    "events" : 100,
+    "failures" : 100,
+    "outcome" : "COMMITTED"
+  }, {
+    "startedAtEpochMs" : 1798275981655,
+    "heldMs" : 593.363499,
+    "events" : 100,
+    "failures" : 100,
+    "outcome" : "COMMITTED"
+  }, {
+    "startedAtEpochMs" : 1798275983256,
+    "heldMs" : 718.7215,
+    "events" : 100,
+    "failures" : 100,
+    "outcome" : "COMMITTED"
+  }, {
+    "startedAtEpochMs" : 1798275984989,
+    "heldMs" : 757.3459,
+    "events" : 100,
+    "failures" : 100,
+    "outcome" : "COMMITTED"
+  }, {
+    "startedAtEpochMs" : 1798275986749,
+    "heldMs" : 1059.0592,
+    "events" : 100,
+    "failures" : 100,
+    "outcome" : "COMMITTED"
+  }, {
+    "startedAtEpochMs" : 1798275988815,
+    "heldMs" : 414.8452,
+    "events" : 100,
+    "failures" : 0,
+    "outcome" : "COMMITTED"
+  }, {
+    "startedAtEpochMs" : 1798275990240,
+    "heldMs" : 421.3934,
+    "events" : 100,
+    "failures" : 0,
+    "outcome" : "COMMITTED"
+  }, {
+    "startedAtEpochMs" : 1798275991677,
+    "heldMs" : 656.430601,
+    "events" : 100,
+    "failures" : 0,
+    "outcome" : "COMMITTED"
+  }, {
+    "startedAtEpochMs" : 1798275993346,
+    "heldMs" : 852.4213,
+    "events" : 100,
+    "failures" : 0,
+    "outcome" : "COMMITTED"
+  }, {
+    "startedAtEpochMs" : 1798275995204,
+    "heldMs" : 878.5282,
+    "events" : 100,
+    "failures" : 0,
+    "outcome" : "COMMITTED"
+  }, {
+    "startedAtEpochMs" : 1798275997088,
+    "heldMs" : 1402.310601,
+    "events" : 100,
+    "failures" : 0,
+    "outcome" : "COMMITTED"
+  }, {
+    "startedAtEpochMs" : 1798275999510,
+    "heldMs" : 932.9529,
+    "events" : 100,
+    "failures" : 0,
+    "outcome" : "COMMITTED"
+  }, {
+    "startedAtEpochMs" : 1798276001456,
+    "heldMs" : 1091.415199,
+    "events" : 100,
+    "failures" : 0,
+    "outcome" : "COMMITTED"
+  }, {
+    "startedAtEpochMs" : 1798276003564,
+    "heldMs" : 830.362599,
+    "events" : 74,
+    "failures" : 0,
+    "outcome" : "COMMITTED"
+  }, {
+    "startedAtEpochMs" : 1798276005406,
+    "heldMs" : 101.029301,
+    "events" : 11,
+    "failures" : 0,
+    "outcome" : "COMMITTED"
+  }, {
+    "startedAtEpochMs" : 1798276008571,
+    "heldMs" : 454.7789,
+    "events" : 36,
+    "failures" : 0,
+    "outcome" : "COMMITTED"
+  }, {
+    "startedAtEpochMs" : 1798276010043,
+    "heldMs" : 179.0111,
+    "events" : 10,
+    "failures" : 0,
+    "outcome" : "COMMITTED"
+  }, {
+    "startedAtEpochMs" : 1798276014289,
+    "heldMs" : 316.2339,
+    "events" : 28,
+    "failures" : 0,
+    "outcome" : "COMMITTED"
+  }, {
+    "startedAtEpochMs" : 1798276015621,
+    "heldMs" : 176.8427,
+    "events" : 14,
+    "failures" : 0,
+    "outcome" : "COMMITTED"
+  }, {
+    "startedAtEpochMs" : 1798276018874,
+    "heldMs" : 256.4337,
+    "events" : 17,
+    "failures" : 0,
+    "outcome" : "COMMITTED"
+  }, {
+    "startedAtEpochMs" : 1798276020144,
+    "heldMs" : 154.8878,
+    "events" : 10,
+    "failures" : 0,
+    "outcome" : "COMMITTED"
+  } ],
+  "valid" : true,
+  "finishedAt" : "2026-12-26T18:07:10.704850500+09:00"
+}
