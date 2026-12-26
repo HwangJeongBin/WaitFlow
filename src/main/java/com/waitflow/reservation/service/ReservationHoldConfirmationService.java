@@ -8,6 +8,7 @@ import com.waitflow.reservation.domain.ReservationStatus;
 import com.waitflow.reservation.dto.ReservationResponse;
 import com.waitflow.reservation.repository.ReservationRepository;
 import com.waitflow.slot.repository.SlotRepository;
+import com.waitflow.waitlist.service.WaitlistReservationService;
 import org.springframework.dao.DataIntegrityViolationException;
 import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.stereotype.Service;
@@ -18,15 +19,18 @@ public class ReservationHoldConfirmationService {
 
     private final ReservationRepository reservationRepository;
     private final SlotRepository slotRepository;
+    private final WaitlistReservationService waitlistReservationService;
     private final JdbcTemplate jdbcTemplate;
 
     public ReservationHoldConfirmationService(
         ReservationRepository reservationRepository,
         SlotRepository slotRepository,
+        WaitlistReservationService waitlistReservationService,
         JdbcTemplate jdbcTemplate
     ) {
         this.reservationRepository = reservationRepository;
         this.slotRepository = slotRepository;
+        this.waitlistReservationService = waitlistReservationService;
         this.jdbcTemplate = jdbcTemplate;
     }
 
@@ -58,16 +62,19 @@ public class ReservationHoldConfirmationService {
             throw new BusinessException(ErrorCode.SLOT_FULL);
         }
 
+        ReservationResponse response;
         try {
             Reservation reservation = Reservation.createFromHold(
                 hold.userId(),
                 hold.slotId(),
                 hold.holdId()
             );
-            return ReservationResponse.from(reservationRepository.saveAndFlush(reservation));
+            response = ReservationResponse.from(reservationRepository.saveAndFlush(reservation));
         } catch (DataIntegrityViolationException exception) {
             throw new BusinessException(ErrorCode.ALREADY_RESERVED);
         }
+        waitlistReservationService.completeReservation(hold.slotId(), hold.userId(), null);
+        return response;
     }
 
     private void lock(String holdId) {

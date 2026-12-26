@@ -10,6 +10,7 @@ import com.waitflow.reservation.event.ReservationCanceledEvent;
 import com.waitflow.reservation.repository.ReservationRepository;
 import com.waitflow.slot.domain.Slot;
 import com.waitflow.slot.repository.SlotRepository;
+import com.waitflow.waitlist.service.WaitlistReservationService;
 import java.util.List;
 import org.springframework.context.ApplicationEventPublisher;
 import org.springframework.dao.DataIntegrityViolationException;
@@ -21,15 +22,18 @@ public class ReservationRescheduleService {
 
     private final ReservationRepository reservationRepository;
     private final SlotRepository slotRepository;
+    private final WaitlistReservationService waitlistReservationService;
     private final ApplicationEventPublisher eventPublisher;
 
     public ReservationRescheduleService(
         ReservationRepository reservationRepository,
         SlotRepository slotRepository,
+        WaitlistReservationService waitlistReservationService,
         ApplicationEventPublisher eventPublisher
     ) {
         this.reservationRepository = reservationRepository;
         this.slotRepository = slotRepository;
+        this.waitlistReservationService = waitlistReservationService;
         this.eventPublisher = eventPublisher;
     }
 
@@ -79,6 +83,11 @@ public class ReservationRescheduleService {
             throw new BusinessException(ErrorCode.ALREADY_RESERVED);
         }
 
+        waitlistReservationService.completeReservation(
+            targetSlotId,
+            reservation.getUserId(),
+            null
+        );
         eventPublisher.publishEvent(ReservationCanceledEvent.create(sourceSlotId));
         return ReservationResponse.from(reservation);
     }

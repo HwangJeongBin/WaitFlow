@@ -438,6 +438,42 @@ class ReservationControllerIntegrationTest {
     }
 
     @Test
+    void requeuesNotifiedUsersWhenRescheduleTakesLastCapacity() {
+        createReservation(2L, 2L);
+        ReservationResponse created = createReservation(1L, 1L).getBody();
+        assertThat(created).isNotNull();
+        Waitlist notified = Waitlist.create(3L, 2L);
+        notified.markNotified();
+        notified = waitlistRepository.saveAndFlush(notified);
+
+        ResponseEntity<ReservationResponse> response = rescheduleReservation(
+            created.reservationId(),
+            2L,
+            ReservationResponse.class
+        );
+
+        assertThat(response.getStatusCode()).isEqualTo(HttpStatus.OK);
+        Waitlist requeued = waitlistRepository.findById(notified.getId()).orElseThrow();
+        assertThat(requeued.getStatus()).isEqualTo(WaitlistStatus.WAITING);
+        assertThat(requeued.getMatchedSlotId()).isNull();
+        assertThat(requeued.getNotifiedAt()).isNull();
+    }
+
+    @Test
+    void keepsNotifiedUsersWhenRescheduleLeavesCapacity() {
+        ReservationResponse created = createReservation(1L, 1L).getBody();
+        assertThat(created).isNotNull();
+        Waitlist notified = Waitlist.create(3L, 2L);
+        notified.markNotified();
+        notified = waitlistRepository.saveAndFlush(notified);
+
+        rescheduleReservation(created.reservationId(), 2L, ReservationResponse.class);
+
+        assertThat(waitlistRepository.findById(notified.getId()).orElseThrow().getStatus())
+            .isEqualTo(WaitlistStatus.NOTIFIED);
+    }
+
+    @Test
     void keepsOriginalReservationWhenRescheduleTargetIsFull() {
         ReservationResponse original = createReservation(1L, 1L).getBody();
         assertThat(original).isNotNull();
