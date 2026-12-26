@@ -9,7 +9,6 @@ import jakarta.persistence.GenerationType;
 import jakarta.persistence.Id;
 import jakarta.persistence.PrePersist;
 import jakarta.persistence.Table;
-import java.time.Duration;
 import java.time.OffsetDateTime;
 import java.time.ZoneOffset;
 import java.util.UUID;
@@ -55,6 +54,12 @@ public class NotificationOutboxEvent {
     @Column(name = "last_error", length = 500)
     private String lastError;
 
+    @Column(name = "claim_token")
+    private UUID claimToken;
+
+    @Column(name = "lease_until")
+    private OffsetDateTime leaseUntil;
+
     protected NotificationOutboxEvent() {
     }
 
@@ -87,28 +92,6 @@ public class NotificationOutboxEvent {
         if (nextAttemptAt == null) {
             nextAttemptAt = now;
         }
-    }
-
-    public void markPublished() {
-        if (status != NotificationOutboxStatus.PENDING) {
-            throw new IllegalStateException("Only a pending outbox event can be published");
-        }
-        status = NotificationOutboxStatus.PUBLISHED;
-        publishedAt = OffsetDateTime.now(ZoneOffset.UTC);
-        lastError = null;
-    }
-
-    public void markFailed(RuntimeException exception, Duration retryDelay) {
-        if (status != NotificationOutboxStatus.PENDING) {
-            throw new IllegalStateException("Only a pending outbox event can fail");
-        }
-        attempts++;
-        nextAttemptAt = OffsetDateTime.now(ZoneOffset.UTC).plus(retryDelay);
-        String message = exception.getMessage();
-        if (message == null || message.isBlank()) {
-            message = exception.getClass().getSimpleName();
-        }
-        lastError = message.substring(0, Math.min(message.length(), 500));
     }
 
     public Long getId() {
@@ -145,5 +128,13 @@ public class NotificationOutboxEvent {
 
     public String getLastError() {
         return lastError;
+    }
+
+    public UUID getClaimToken() {
+        return claimToken;
+    }
+
+    public OffsetDateTime getLeaseUntil() {
+        return leaseUntil;
     }
 }

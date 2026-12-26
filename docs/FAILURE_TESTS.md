@@ -42,6 +42,19 @@ Outbox: PENDING 유지
 `NotificationOutboxIntegrationTest`는 첫 발행 실패 뒤 attempts와 다음 시도 시각이
 갱신되고, 재시도 성공 시 `PUBLISHED`와 `NOTIFIED`로 전이되는 것까지 검증한다.
 
+`NotificationOutboxLeaseIntegrationTest`는 발행 과정이 중간에 끊긴 상황을 검증한다. 종료는
+다음 단계를 호출하지 않고 임대 만료 시각을 과거로 옮겨 재현하며, 실제 프로세스를 죽이지는
+않는다.
+
+| 상황 | 결과 |
+| --- | --- |
+| 작업을 가져온 직후 종료 | 임대 만료 뒤 다시 발행하고 한 번 알림 |
+| Broker가 받은 뒤 완료 표시 전 종료 | 두 번 소비, Inbox 1건, 알림 시각 불변 |
+| 임대를 잃은 작업자의 늦은 결과 | 반영하지 않음 |
+| 두 작업자 동시 실행 | 같은 이벤트를 함께 가져가지 않음 |
+| 라우팅되지 않은 메시지 | ack가 와도 실패로 기록하고 재시도 |
+| 전송 중 연결 중단 | 예외가 난 1건만 실패, 나머지는 바로 반납 |
+
 ## 중복 Consumer 처리
 
 발행 성공과 Outbox 상태 커밋 사이에 장애가 발생하면 메시지가 중복될 수 있다. 알림
@@ -64,7 +77,7 @@ Slot.reservedCount = 활성 RESERVED Reservation 수
 
 ```shell
 ./mvnw.cmd -Dtest=RedisFailureIntegrationTest,RabbitMqFailureIntegrationTest test
-./mvnw.cmd -Dtest=NotificationOutboxIntegrationTest,NotificationServiceIntegrationTest,ReservationHoldControllerIntegrationTest test
+./mvnw.cmd -Dtest=NotificationOutboxIntegrationTest,NotificationOutboxLeaseIntegrationTest,NotificationServiceIntegrationTest,ReservationHoldControllerIntegrationTest test
 ```
 
 Docker가 실행 중이어야 하며 Testcontainers가 필요한 인프라를 생성하고 종료한다.

@@ -9,7 +9,7 @@ groups:
           component: notification-outbox
         annotations:
           summary: WaitFlow notification Outbox backlog is large
-          description: More than 100 notification events have remained pending for 10 minutes.
+          description: More than 100 notification events (PENDING or PUBLISHING) have remained unpublished for 10 minutes.
 
       - alert: WaitflowOutboxOldestPendingTooOld
         expr: waitflow_notification_outbox_oldest_age_seconds{application="waitflow"} > 300
@@ -19,7 +19,7 @@ groups:
           component: notification-outbox
         annotations:
           summary: WaitFlow notification Outbox delivery is stalled
-          description: The oldest pending notification event is over 5 minutes old.
+          description: The oldest unpublished notification event (PENDING or PUBLISHING) is over 5 minutes old.
 
   - name: waitflow-notification-delivery
     rules:

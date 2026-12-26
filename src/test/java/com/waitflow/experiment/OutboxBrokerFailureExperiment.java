@@ -8,8 +8,7 @@ import com.rabbitmq.client.AMQP;
 import com.rabbitmq.client.Channel;
 import com.rabbitmq.client.Connection;
 import com.rabbitmq.client.ConnectionFactory;
-import com.waitflow.experiment.OutboxExperimentProbe.DispatchCall;
-import com.waitflow.experiment.OutboxExperimentProbe.PublishTransaction;
+import com.waitflow.experiment.OutboxExperimentProbe.PublishBatch;
 import com.waitflow.notification.messaging.RabbitNotificationConfiguration;
 import com.waitflow.notification.service.VacancyNotificationDispatcher;
 import com.zaxxer.hikari.HikariDataSource;
@@ -37,7 +36,6 @@ import java.util.concurrent.Executors;
 import java.util.concurrent.Future;
 import java.util.function.BooleanSupplier;
 import java.util.function.ToDoubleFunction;
-import java.util.stream.Collectors;
 import org.junit.jupiter.api.AfterAll;
 import org.junit.jupiter.api.BeforeAll;
 import org.junit.jupiter.api.Test;
@@ -300,7 +298,7 @@ class OutboxBrokerFailureExperiment {
         long started = System.nanoTime();
         cancelInOneTransaction();
         boolean published = await(Duration.ofMinutes(20), () -> count(
-            "SELECT count(*) FROM notification_outbox WHERE status = 'PENDING'"
+            "SELECT count(*) FROM notification_outbox WHERE status <> 'PUBLISHED'"
         ) == 0);
         result.put("publishElapsedMs", since(started));
         result.put("hikari", sampler.finish());
@@ -338,7 +336,7 @@ class OutboxBrokerFailureExperiment {
             objectMapper.writerWithDefaultPrettyPrinter()
                 .writeValue(OUTPUT.resolve(runId + ".json").toFile(), result);
             Map<String, Object> brief = new LinkedHashMap<>(result);
-            brief.keySet().removeAll(List.of("environment", "transactions", "dispatches"));
+            brief.keySet().removeAll(List.of("environment", "batches"));
             System.out.println("OUTBOX_EXPERIMENT_RESULT "
                 + objectMapper.writeValueAsString(brief));
         }
@@ -486,17 +484,19 @@ class OutboxBrokerFailureExperiment {
             """));
         result.put("expectedEvents", expected);
 
-        List<PublishTransaction> transactions = probe.transactions();
-        List<DispatchCall> dispatches = probe.dispatches();
-        result.put("transactionHeldMs", stats(transactions, PublishTransaction::heldMs));
-        result.put("dispatchMs", stats(dispatches, DispatchCall::elapsedMs));
-        result.put("dispatchFailures", dispatches.stream()
-            .filter(call -> call.failure() != null)
-            .collect(Collectors.groupingBy(DispatchCall::failure, Collectors.counting())));
-        result.put("transactions", transactions);
-        if (dispatches.size() <= 200) {
-            result.put("dispatches", dispatches);
-        }
+        List<PublishBatch> batches = probe.batches();
+        List<PublishBatch> finished = batches.stream()
+            .filter(batch -> batch.recordHeldMs() != null)
+            .toList();
+        result.put("claimTransactionHeldMs", stats(finished, PublishBatch::claimHeldMs));
+        result.put("recordTransactionHeldMs", stats(finished, PublishBatch::recordHeldMs));
+        // 묶음 하나가 트랜잭션을 연 시간의 합. 발행까지 한 트랜잭션이던 이전 값과 비교한다.
+        result.put("transactionHeldMs",
+            stats(finished, batch -> batch.claimHeldMs() + batch.recordHeldMs()));
+        result.put("dispatchMs", stats(finished, PublishBatch::dispatchMs));
+        result.put("unfinishedBatches", batches.size() - finished.size());
+        result.put("dispatchFailures", probe.failures());
+        result.put("batches", batches);
     }
 
     // ---------------------------------------------------------------- 관측
@@ -507,7 +507,8 @@ class OutboxBrokerFailureExperiment {
                    (SELECT count(*) FROM notification_outbox WHERE status = 'PUBLISHED'),
                    (SELECT count(*) FROM notification_inbox),
                    (SELECT count(*) FROM waitlists WHERE status = 'NOTIFIED'),
-                   (SELECT count(*) FROM notification_deliveries)
+                   (SELECT count(*) FROM notification_deliveries),
+                   (SELECT count(*) FROM notification_outbox WHERE status = 'PUBLISHING')
             """, (row, index) -> {
             Map<String, Object> state = new LinkedHashMap<>();
             state.put("pending", row.getLong(1));
@@ -515,6 +516,7 @@ class OutboxBrokerFailureExperiment {
             state.put("inboxEvents", row.getLong(3));
             state.put("waitlistsNotified", row.getLong(4));
             state.put("deliveryRows", row.getLong(5));
+            state.put("publishing", row.getLong(6));
             return state;
         });
     }

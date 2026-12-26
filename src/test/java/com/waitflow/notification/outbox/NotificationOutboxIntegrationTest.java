@@ -207,6 +207,31 @@ class NotificationOutboxIntegrationTest {
             );
     }
 
+    @Test
+    void countsClaimedEventsAsBacklogAndNeverCleansThemUp() {
+        long claimedId = outboxRepository.saveAndFlush(newOutboxEvent()).getId();
+        jdbcTemplate.update(
+            """
+            UPDATE notification_outbox
+            SET status = 'PUBLISHING',
+                claim_token = gen_random_uuid(),
+                lease_until = CURRENT_TIMESTAMP + INTERVAL '3 minutes',
+                created_at = CURRENT_TIMESTAMP - INTERVAL '30 days'
+            """
+        );
+
+        assertThat(cleanupService.deleteExpiredPublished()).isZero();
+        assertThat(outboxRepository.existsById(claimedId)).isTrue();
+        String metrics = restTemplate.getForObject("/actuator/prometheus", String.class);
+        assertThat(metrics)
+            .contains("waitflow_notification_outbox_pending{application=\"waitflow\"} 1.0")
+            .contains("waitflow_notification_outbox_publishing{application=\"waitflow\"} 1.0")
+            .containsPattern(
+                "waitflow_notification_outbox_oldest_age_seconds"
+                    + "\\{application=\"waitflow\"} 25920\\d\\d\\.0"
+            );
+    }
+
     private ReservationResponse reserve(long userId) {
         ResponseEntity<ReservationResponse> response = restTemplate.exchange(
             "/api/v1/slots/1/reservations",
@@ -235,9 +260,16 @@ class NotificationOutboxIntegrationTest {
     }
 
     private long savePublishedEvent() {
-        NotificationOutboxEvent event = newOutboxEvent();
-        event.markPublished();
-        return outboxRepository.saveAndFlush(event).getId();
+        long id = outboxRepository.saveAndFlush(newOutboxEvent()).getId();
+        jdbcTemplate.update(
+            """
+            UPDATE notification_outbox
+            SET status = 'PUBLISHED', published_at = CURRENT_TIMESTAMP
+            WHERE id = ?
+            """,
+            id
+        );
+        return id;
     }
 
     private NotificationOutboxEvent newOutboxEvent() {

@@ -102,9 +102,11 @@
       "gridPos": { "h": 8, "w": 12, "x": 0, "y": 32 },
       "id": 9,
       "targets": [
-        { "expr": "waitflow_notification_outbox_pending{application=\"waitflow\"}", "legendFormat": "pending", "refId": "A" }
+        { "expr": "waitflow_notification_outbox_pending{application=\"waitflow\"}", "legendFormat": "unpublished", "refId": "A" },
+        { "expr": "waitflow_notification_outbox_publishing{application=\"waitflow\"}", "legendFormat": "publishing", "refId": "B" },
+        { "expr": "increase(waitflow_notification_outbox_events_total{application=\"waitflow\",outcome=\"recovered\"}[5m])", "legendFormat": "recovered leases (5m)", "refId": "C" }
       ],
-      "title": "Outbox pending events",
+      "title": "Outbox unpublished events",
       "type": "timeseries"
     },
     {
@@ -115,7 +117,7 @@
       "targets": [
         { "expr": "waitflow_notification_outbox_oldest_age_seconds{application=\"waitflow\"}", "legendFormat": "oldest age", "refId": "A" }
       ],
-      "title": "Oldest pending Outbox age",
+      "title": "Oldest unpublished Outbox age",
       "type": "timeseries"
     },
     {
