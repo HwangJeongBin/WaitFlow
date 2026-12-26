@@ -2,9 +2,9 @@
 
 ## 운영 원칙
 
-DLQ 메시지는 Consumer가 3회 처리에 실패했다는 증거다. 원인을 확인하지 않은 자동
-재처리는 같은 실패를 반복하고 정상 트래픽을 방해할 수 있으므로 제공하지 않는다.
-운영자가 원인을 제거한 뒤 한 건부터 제한적으로 재처리한다.
+DLQ 메시지는 Consumer가 3회 처리에 실패했다는 증거다. 같은 실패를 반복하지 않도록
+운영자가 원인을 제거한 뒤 한 건부터 제한적으로 재처리하는 절차를 기본으로 한다.
+일시적 장애로 쌓인 메시지는 횟수를 제한한 [자동 재처리](#자동-재처리)를 켤 수 있다.
 
 재처리 기능은 다음 두 조건을 모두 만족할 때만 생성된다.
 
@@ -68,6 +68,28 @@ Invoke-RestMethod `
 Remove-Item Env:WAITFLOW_NOTIFICATION_DLQ_REPLAY_ENABLED
 Remove-Item Env:WAITFLOW_MANAGEMENT_ENDPOINTS
 ```
+
+## 자동 재처리
+
+기본값은 꺼짐이다. 켜려면 장애 자동 대응과 수동 재처리 기능도 켜져 있어야 하며, 하나라도
+빠지면 애플리케이션이 시작되지 않는다. 설계와 검증 결과는
+[작업 문서](tasks/dlq-auto-replay.md)를 따른다.
+
+1. `.env`에 `WAITFLOW_INCIDENT_ENABLED=true`,
+   `WAITFLOW_NOTIFICATION_DLQ_REPLAY_ENABLED=true`,
+   `WAITFLOW_INCIDENT_DLQ_AUTO_REPLAY_ENABLED=true`를 둔다.
+2. 기본 `RECORD` 모드로 두고 재처리하지 않은 채 대상과 판단 이유만 확인한다.
+3. 결과가 예상과 같으면 `WAITFLOW_INCIDENT_DLQ_AUTO_REPLAY_MODE=REPLAY`로 바꾼다.
+
+| 관리자 API | 역할 |
+| --- | --- |
+| `GET /api/v1/admin/dlq-auto-replay` | 모드, 꺼짐 여부, 최근 기록 확인 |
+| `POST /api/v1/admin/dlq-auto-replay/stop` | 끄기. 응답 뒤에는 자동으로 재처리되지 않음 |
+| `POST /api/v1/admin/dlq-auto-replay/resume` | 다시 켜기 |
+
+메시지가 자동 재처리 뒤 다시 DLQ로 돌아오면 스스로 꺼지고 장애를 기록해 알린다. 원인을
+고치고 해당 메시지를 위의 수동 절차로 처리한 뒤 `resume`을 호출한다. 메시지를 그대로 두고
+다시 켜면 같은 메시지에서 다시 멈춘다.
 
 ## 유실 방지 경계
 

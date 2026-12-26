@@ -87,6 +87,10 @@ class CoreReservationJourneyE2ETest {
             new ClaimRequest(2L, conditionWaitlist.waitlistId())
         );
 
+        assertThat(attempts)
+            .extracting(attempt -> attempt.response().getStatusCode())
+            .containsExactlyInAnyOrder(HttpStatus.CREATED, HttpStatus.CONFLICT);
+
         ClaimAttempt winner = attempts.stream()
             .filter(attempt -> attempt.response().getStatusCode() == HttpStatus.CREATED)
             .findFirst()
@@ -99,7 +103,8 @@ class CoreReservationJourneyE2ETest {
             loser.response().getBody(),
             ErrorResponse.class
         );
-        assertThat(loserError.code()).isEqualTo("SLOT_FULL");
+        // 진 쪽이 이긴 쪽의 커밋 뒤에 검사하면 대기가 이미 WAITING으로 돌아가 있다.
+        assertThat(loserError.code()).isIn("SLOT_FULL", "WAITLIST_NOT_NOTIFIED");
 
         ReservationResponse winningReservation = objectMapper.readValue(
             winner.response().getBody(),
