@@ -107,6 +107,21 @@ jobs:
           curl --fail --silent --show-error --user admin:waitflow-admin \
             http://localhost:5173/api/v1/admin/session | grep -q '"username":"admin"'
 
+      - name: Verify forwarded header trust
+        run: |
+          csrf_cookie() {
+            curl --fail --silent --show-error --output /dev/null --dump-header - \
+              --header 'X-Forwarded-Proto: https' "$1/api/v1/auth/csrf" \
+              | grep -i '^set-cookie: XSRF-TOKEN='
+          }
+          via_nginx="$(csrf_cookie http://localhost:5173)"
+          direct="$(csrf_cookie http://localhost:8080)"
+          echo "$via_nginx" | grep -q '; Secure'
+          if echo "$direct" | grep -q '; Secure'; then
+            echo "Backend trusted X-Forwarded-Proto from a direct client"
+            exit 1
+          fi
+
       - name: Run desktop and mobile browser journeys
         working-directory: frontend
         run: npm run test:e2e
