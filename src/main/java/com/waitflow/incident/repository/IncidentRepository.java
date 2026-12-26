@@ -19,7 +19,8 @@ public class IncidentRepository {
 
     private static final String SELECT = """
         SELECT id, incident_key, fingerprint, alert_name, severity, component, summary,
-               description, status, occurrence, started_at, resolved_at, issue_number, issue_url
+               description, status, occurrence, started_at, resolved_at, issue_number, issue_url,
+               git_sha, last_git_sha, deployment_id
         FROM incidents
         """;
 
@@ -71,14 +72,20 @@ public class IncidentRepository {
             .list();
     }
 
-    public long insert(IncidentSignal signal, OffsetDateTime receivedAt) {
+    public long insert(IncidentSignal signal, OffsetDateTime receivedAt, String gitSha) {
         return jdbcClient.sql("""
             INSERT INTO incidents (
                 incident_key, fingerprint, alert_name, severity, component,
-                summary, description, status, started_at, last_received_at
+                summary, description, status, started_at, last_received_at,
+                git_sha, last_git_sha, deployment_id
             ) VALUES (
                 :incidentKey, :fingerprint, :alertName, :severity, :component,
-                :summary, :description, 'OPEN', :startedAt, :receivedAt
+                :summary, :description, 'OPEN', :startedAt, :receivedAt,
+                CAST(:gitSha AS CHAR(40)), CAST(:gitSha AS CHAR(40)),
+                (
+                    SELECT id FROM app_deployments
+                    WHERE started_at <= :startedAt ORDER BY id DESC LIMIT 1
+                )
             )
             RETURNING id
             """)
@@ -91,6 +98,7 @@ public class IncidentRepository {
             .param("description", signal.description())
             .param("startedAt", signal.startedAt())
             .param("receivedAt", receivedAt)
+            .param("gitSha", gitSha)
             .query(Long.class)
             .single();
     }
@@ -102,15 +110,19 @@ public class IncidentRepository {
             .update();
     }
 
-    public void reopen(long id, OffsetDateTime startedAt, OffsetDateTime receivedAt) {
+    public void reopen(
+        long id, OffsetDateTime startedAt, OffsetDateTime receivedAt, String gitSha
+    ) {
         jdbcClient.sql("""
             UPDATE incidents
             SET status = 'OPEN', resolved_at = NULL, occurrence = occurrence + 1,
-                started_at = :startedAt, last_received_at = :receivedAt
+                started_at = :startedAt, last_received_at = :receivedAt,
+                last_git_sha = CAST(:gitSha AS CHAR(40))
             WHERE id = :id
             """)
             .param("startedAt", startedAt)
             .param("receivedAt", receivedAt)
+            .param("gitSha", gitSha)
             .param("id", id)
             .update();
     }
@@ -137,6 +149,21 @@ public class IncidentRepository {
             .update();
     }
 
+    public void saveChanges(long id, String changes) {
+        jdbcClient.sql("UPDATE incidents SET changes = :changes WHERE id = :id")
+            .param("changes", changes)
+            .param("id", id)
+            .update();
+    }
+
+    public Optional<String> findChanges(long id) {
+        return jdbcClient.sql(
+                "SELECT changes FROM incidents WHERE id = :id AND changes IS NOT NULL")
+            .param("id", id)
+            .query(String.class)
+            .optional();
+    }
+
     private static Incident map(ResultSet row, int rowNumber) throws SQLException {
         return new Incident(
             row.getLong("id"),
@@ -152,7 +179,10 @@ public class IncidentRepository {
             row.getObject("started_at", OffsetDateTime.class),
             row.getObject("resolved_at", OffsetDateTime.class),
             row.getObject("issue_number", Long.class),
-            row.getString("issue_url")
+            row.getString("issue_url"),
+            row.getString("git_sha"),
+            row.getString("last_git_sha"),
+            row.getObject("deployment_id", Long.class)
         );
     }
 }

@@ -23,16 +23,20 @@ public class IncidentAnalysisRepository {
             .optional();
     }
 
-    public void save(long incidentId, String model, String evidence, String result) {
+    public void save(
+        long incidentId, String model, String evidence, String result, int discardedChanges
+    ) {
         jdbcClient.sql("""
-            INSERT INTO incident_analyses (incident_id, model, evidence, result)
-            VALUES (:incidentId, :model, :evidence, :result)
+            INSERT INTO incident_analyses (
+                incident_id, model, evidence, result, discarded_changes
+            ) VALUES (:incidentId, :model, :evidence, :result, :discardedChanges)
             ON CONFLICT (incident_id) DO NOTHING
             """)
             .param("incidentId", incidentId)
             .param("model", model)
             .param("evidence", evidence)
             .param("result", result)
+            .param("discardedChanges", discardedChanges)
             .update();
     }
 

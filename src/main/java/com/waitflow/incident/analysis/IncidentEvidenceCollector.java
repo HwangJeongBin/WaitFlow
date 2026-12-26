@@ -1,5 +1,6 @@
 package com.waitflow.incident.analysis;
 
+import com.waitflow.incident.change.ChangeEvidence;
 import com.waitflow.incident.config.ConditionalOnIncidentEnabled;
 import com.waitflow.incident.domain.Incident;
 import com.waitflow.incident.repository.IncidentRepository;
@@ -21,13 +22,14 @@ import org.springframework.stereotype.Component;
 @ConditionalOnIncidentEnabled
 public class IncidentEvidenceCollector {
 
-    private static final int MAX_METRICS = 150;
+    private static final int MAX_METRICS = 300;
     private static final int PREVIOUS_INCIDENTS = 5;
     private static final List<String> METRIC_PREFIXES = List.of(
         "waitflow.notification.",
         "waitflow.reservation.",
         "waitflow.slot.",
         "hikaricp.connections",
+        "http.server.requests",
         "rabbitmq.",
         "jvm.threads.live",
         "process.cpu.usage",
@@ -51,7 +53,7 @@ public class IncidentEvidenceCollector {
         this.recentProblemLog = recentProblemLog;
     }
 
-    public IncidentEvidence collect(Incident incident) {
+    public IncidentEvidence collect(Incident incident, ChangeEvidence changes) {
         return new IncidentEvidence(
             new IncidentEvidence.Alert(
                 incident.alertName(),
@@ -73,7 +75,8 @@ public class IncidentEvidenceCollector {
                 .map(previous -> new IncidentEvidence.PreviousIncident(
                     previous.startedAt(), previous.resolvedAt(), previous.occurrence()
                 ))
-                .toList()
+                .toList(),
+            changes
         );
     }
 
@@ -93,7 +96,9 @@ public class IncidentEvidenceCollector {
         Map<String, Double> values = new TreeMap<>();
         for (Meter meter : meterRegistry.getMeters()) {
             String name = meter.getId().getName();
-            if (METRIC_PREFIXES.stream().noneMatch(name::startsWith)) {
+            String uri = meter.getId().getTag("uri");
+            if (METRIC_PREFIXES.stream().noneMatch(name::startsWith)
+                || (uri != null && uri.startsWith("/actuator"))) {
                 continue;
             }
             StringBuilder key = new StringBuilder(name);

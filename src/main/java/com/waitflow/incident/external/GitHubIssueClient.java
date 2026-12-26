@@ -1,15 +1,11 @@
 package com.waitflow.incident.external;
 
-import com.fasterxml.jackson.core.JsonProcessingException;
 import com.fasterxml.jackson.databind.JsonNode;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import com.fasterxml.jackson.databind.node.ObjectNode;
 import com.waitflow.incident.config.ConditionalOnIncidentEnabled;
 import com.waitflow.incident.config.IncidentProperties;
 import com.waitflow.incident.task.IncidentTaskException;
-import java.net.URI;
-import java.net.http.HttpRequest;
-import java.time.Duration;
 import java.util.Optional;
 import org.springframework.stereotype.Component;
 
@@ -19,22 +15,21 @@ import org.springframework.stereotype.Component;
 public class GitHubIssueClient {
 
     private static final String LABEL = "waitflow-incident";
-    private static final Duration TIMEOUT = Duration.ofSeconds(10);
     private static final int PAGE_SIZE = 100;
     private static final int MAX_COMMENT_PAGES = 10;
 
-    private final IncidentHttpClient httpClient;
+    private final GitHubApi api;
     private final ObjectMapper objectMapper;
-    private final IncidentProperties.GitHub properties;
+    private final String token;
 
     public GitHubIssueClient(
-        IncidentHttpClient httpClient,
+        GitHubApi api,
         ObjectMapper objectMapper,
         IncidentProperties properties
     ) {
-        this.httpClient = httpClient;
+        this.api = api;
         this.objectMapper = objectMapper;
-        this.properties = properties.github();
+        this.token = properties.github().token();
     }
 
     public CreatedIssue createIssue(String title, String body, String marker) {
@@ -82,34 +77,11 @@ public class GitHubIssueClient {
     }
 
     private JsonNode get(String path) {
-        return parse(httpClient.send("GitHub", request(path).GET().build()));
+        return api.get(token, path);
     }
 
     private JsonNode post(String path, ObjectNode body) {
-        return parse(httpClient.send("GitHub", request(path)
-            .header("Content-Type", "application/json")
-            .POST(HttpRequest.BodyPublishers.ofString(body.toString()))
-            .build()));
-    }
-
-    private HttpRequest.Builder request(String path) {
-        return HttpRequest.newBuilder(URI.create(
-                properties.apiUrl() + "/repos/" + properties.repository() + path))
-            .timeout(TIMEOUT)
-            .header("Accept", "application/vnd.github+json")
-            .header("X-GitHub-Api-Version", "2022-11-28")
-            .header("User-Agent", "waitflow-incident-response")
-            .header("Authorization", "Bearer " + properties.token());
-    }
-
-    private JsonNode parse(String body) {
-        try {
-            return objectMapper.readTree(body);
-        } catch (JsonProcessingException exception) {
-            throw new IncidentTaskException(
-                "GitHub returned an unreadable response", true, null, exception
-            );
-        }
+        return api.post(token, path, body);
     }
 
     private static CreatedIssue toIssue(JsonNode issue) {

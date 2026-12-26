@@ -225,6 +225,10 @@ Invoke-RestMethod `
 4. 필요한 기능만 켠다. 알림은 `WAITFLOW_INCIDENT_NOTIFY_WEBHOOK_URL`, Issue는
    `WAITFLOW_INCIDENT_GITHUB_*`, AI 분석은 `WAITFLOW_INCIDENT_AI_ENABLED`와 Claude 인증이다.
    GitHub Token은 대상 저장소 하나의 Issues 쓰기 권한만 준다.
+5. 원인 PR 후보를 분석에 넣으려면 `WAITFLOW_INCIDENT_GITHUB_READ_TOKEN`에 같은 저장소의 Contents와
+   Pull requests 읽기 권한만 있는 별도 Token을 둔다. 비어 있으면 PR 없이 분석한다. 이미지를 만들 때
+   `WAITFLOW_GIT_SHA`에 commit SHA 40자를 넘겨야 이전 배포와 비교할 수 있다. 커밋하지 않은 변경이
+   있으면 넘기지 않는다.
 
 다른 프로젝트가 5432, 6379, 8080 같은 포트를 쓰고 있으면 `compose.isolated.yaml`을 함께 지정한다.
 컨테이너 이름과 볼륨이 기본 실행과 겹치지 않고, 포트는 이 PC에서만 열린다.

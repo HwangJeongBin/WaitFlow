@@ -15,16 +15,18 @@ import org.springframework.stereotype.Component;
 
 /**
  * Outbox와 Delivery가 쓰는 공용 Scheduler를 점유하지 않도록 전용 Thread에서 실행한다. 오래 걸리는
- * AI 분석이 알림과 Issue 생성을 막지 않도록 Thread를 둘로 나눈다.
+ * 변경 수집과 AI 분석이 알림과 Issue 생성을 막지 않도록 Thread를 둘로 나눈다.
  */
 @Component
 @ConditionalOnIncidentEnabled
 public class IncidentTaskRunner implements SmartLifecycle {
 
     private static final Logger log = LoggerFactory.getLogger(IncidentTaskRunner.class);
-    private static final Set<IncidentTaskType> ANALYSIS = EnumSet.of(IncidentTaskType.ANALYZE);
+    private static final Set<IncidentTaskType> ANALYSIS = EnumSet.of(
+        IncidentTaskType.COLLECT_CHANGES, IncidentTaskType.ANALYZE
+    );
     private static final Set<IncidentTaskType> DELIVERY =
-        EnumSet.complementOf(EnumSet.of(IncidentTaskType.ANALYZE));
+        EnumSet.complementOf(EnumSet.copyOf(ANALYSIS));
 
     private final IncidentTaskWorker worker;
     private final IncidentProperties properties;

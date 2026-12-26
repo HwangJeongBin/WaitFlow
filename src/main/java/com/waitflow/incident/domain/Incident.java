@@ -17,6 +17,9 @@ public record Incident(
     OffsetDateTime startedAt,
     OffsetDateTime resolvedAt,
     Long issueNumber,
-    String issueUrl
+    String issueUrl,
+    String gitSha,
+    String lastGitSha,
+    Long deploymentId
 ) {
 }

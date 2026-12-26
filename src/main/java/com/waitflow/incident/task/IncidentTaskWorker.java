@@ -19,6 +19,7 @@ import org.springframework.transaction.support.TransactionTemplate;
 @ConditionalOnIncidentEnabled
 public class IncidentTaskWorker {
 
+    private static final int MAX_COLLECT_ATTEMPTS = 3;
     private static final Logger log = LoggerFactory.getLogger(IncidentTaskWorker.class);
 
     private final IncidentTaskRepository taskRepository;
@@ -99,6 +100,12 @@ public class IncidentTaskWorker {
                     task.incidentId(), IncidentTaskType.COMMENT_ANALYSIS, task.occurrence()
                 );
             }
+            // 변경을 모으지 못해도 분석은 진행한다.
+            if (owned && task.type() == IncidentTaskType.COLLECT_CHANGES) {
+                taskRepository.enqueue(
+                    task.incidentId(), IncidentTaskType.ANALYZE, task.occurrence()
+                );
+            }
         });
         count(task, status.name().toLowerCase());
     }
@@ -110,9 +117,12 @@ public class IncidentTaskWorker {
     }
 
     private int maxAttempts(ClaimedIncidentTask task) {
-        return task.type() == IncidentTaskType.ANALYZE
-            ? properties.ai().maxAttempts()
-            : properties.worker().maxAttempts();
+        return switch (task.type()) {
+            case ANALYZE -> properties.ai().maxAttempts();
+            case COLLECT_CHANGES ->
+                Math.min(MAX_COLLECT_ATTEMPTS, properties.worker().maxAttempts());
+            default -> properties.worker().maxAttempts();
+        };
     }
 
     private Duration backoff(int attempts) {
