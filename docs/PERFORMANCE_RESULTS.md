@@ -105,8 +105,20 @@ capacity 1인 Slot에 서로 다른 사용자 100명이 동시에 예약을 요�
 직접 MQ 발행에서 재현한 dual-write 유실 구간은 Transactional Outbox로 제거했다.
 전달 의미는 at-least-once이며 Consumer가 상태 기반 멱등성을 보장한다.
 
+Outbox 발행을 DB Transaction 밖으로 옮긴 뒤 같은 조건으로 다시 측정했다(5회 중앙값).
+
+| 항목 | 수정 전 | 수정 후 |
+| --- | ---: | ---: |
+| 100건 묶음의 Transaction 유지, 브로커 지연 500ms | 50,448ms | 10.1ms |
+| 1,000건 발행 완료, 브로커 지연 500ms | 514,400ms | 14,954ms |
+| 60초 중단 뒤 1,000건 알림 처리 완료 | 32,184ms | 28,862ms |
+| 확인 유실 시 두 번 발행된 이벤트(10건 중) | 1건 | 10건 |
+
+유실과 업무 결과 중복은 전후 모두 0건이다. 늘어난 중복 발행은 Inbox가 건너뛰었다.
+
 - [장애 및 경계 테스트](FAILURE_TESTS.md)
 - [Transactional Outbox](TRANSACTIONAL_OUTBOX.md)
+- [Outbox 발행 분리 전후 측정](experiments/OUTBOX_CLAIM_PUBLISH.md)
 - [ADR 003](decisions/003-vacancy-notification-delivery.md)
 
 ## 6. 자동 검증 범위

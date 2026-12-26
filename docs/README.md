@@ -32,6 +32,8 @@
 
 - [RabbitMQ 비동기 빈자리 알림](ASYNC_NOTIFICATION.md)
 - [Transactional Outbox](TRANSACTIONAL_OUTBOX.md)
+- [Outbox 발행 분리 설계](tasks/outbox-claim-publish.md)
+- [Outbox 발행 분리 전후 측정](experiments/OUTBOX_CLAIM_PUBLISH.md)
 - [DLQ 확인 및 안전한 재처리](DLQ_OPERATIONS.md)
 - [장애 및 경계 테스트](FAILURE_TESTS.md)
 
