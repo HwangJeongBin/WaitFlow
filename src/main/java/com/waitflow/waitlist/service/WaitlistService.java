@@ -10,7 +10,6 @@ import com.waitflow.slot.repository.SlotRepository;
 import com.waitflow.user.repository.UserRepository;
 import com.waitflow.waitlist.domain.Waitlist;
 import com.waitflow.waitlist.domain.WaitlistStatus;
-import com.waitflow.waitlist.dto.WaitlistCreateRequest;
 import com.waitflow.waitlist.dto.ConditionalWaitlistCreateRequest;
 import com.waitflow.waitlist.dto.WaitlistResponse;
 import com.waitflow.waitlist.repository.WaitlistRepository;
@@ -45,10 +44,9 @@ public class WaitlistService {
     }
 
     @Transactional
-    public WaitlistResponse register(long slotId, WaitlistCreateRequest request) {
+    public WaitlistResponse register(long slotId, long userId) {
         Slot slot = slotRepository.findById(slotId)
             .orElseThrow(() -> new BusinessException(ErrorCode.SLOT_NOT_FOUND));
-        Long userId = request.userId();
 
         if (!userRepository.existsById(userId)) {
             throw new BusinessException(ErrorCode.USER_NOT_FOUND);
@@ -83,8 +81,10 @@ public class WaitlistService {
     }
 
     @Transactional
-    public WaitlistResponse registerCondition(ConditionalWaitlistCreateRequest request) {
-        Long userId = request.userId();
+    public WaitlistResponse registerCondition(
+        long userId,
+        ConditionalWaitlistCreateRequest request
+    ) {
         if (!userRepository.existsById(userId)) {
             throw new BusinessException(ErrorCode.USER_NOT_FOUND);
         }

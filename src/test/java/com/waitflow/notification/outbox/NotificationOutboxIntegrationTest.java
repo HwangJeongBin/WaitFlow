@@ -31,7 +31,6 @@ import org.springframework.context.ApplicationEventPublisher;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Import;
 import org.springframework.context.annotation.Primary;
-import org.springframework.http.HttpEntity;
 import org.springframework.http.HttpMethod;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
@@ -236,7 +235,7 @@ class NotificationOutboxIntegrationTest {
         ResponseEntity<ReservationResponse> response = restTemplate.exchange(
             "/api/v1/slots/1/reservations",
             HttpMethod.POST,
-            userEntity(userId, new ReservationCreateRequest(userId)),
+            userEntity(userId, new ReservationCreateRequest(null)),
             ReservationResponse.class
         );
         assertThat(response.getStatusCode()).isEqualTo(HttpStatus.CREATED);

@@ -4,7 +4,6 @@ import com.waitflow.common.exception.BusinessException;
 import com.waitflow.common.exception.ErrorCode;
 import com.waitflow.reservation.domain.Reservation;
 import com.waitflow.reservation.domain.ReservationStatus;
-import com.waitflow.reservation.dto.ReservationCreateRequest;
 import com.waitflow.reservation.dto.ReservationResponse;
 import com.waitflow.reservation.repository.ReservationRepository;
 import com.waitflow.slot.domain.OptimisticSlot;
@@ -33,10 +32,9 @@ public class OptimisticReservationAttemptService {
     }
 
     @Transactional(propagation = Propagation.REQUIRES_NEW)
-    public ReservationResponse create(long slotId, ReservationCreateRequest request) {
+    public ReservationResponse create(long slotId, long userId) {
         OptimisticSlot slot = optimisticSlotRepository.findById(slotId)
             .orElseThrow(() -> new BusinessException(ErrorCode.SLOT_NOT_FOUND));
-        Long userId = request.userId();
 
         if (!userRepository.existsById(userId)) {
             throw new BusinessException(ErrorCode.USER_NOT_FOUND);

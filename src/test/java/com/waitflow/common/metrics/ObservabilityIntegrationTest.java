@@ -43,13 +43,13 @@ class ObservabilityIntegrationTest {
         ResponseEntity<ReservationResponse> created = restTemplate.exchange(
             "/api/v1/slots/1/reservations",
             HttpMethod.POST,
-            userEntity(1L, new ReservationCreateRequest(1L)),
+            userEntity(1L, new ReservationCreateRequest(null)),
             ReservationResponse.class
         );
         ResponseEntity<ErrorResponse> rejected = restTemplate.exchange(
             "/api/v1/slots/1/reservations",
             HttpMethod.POST,
-            userEntity(2L, new ReservationCreateRequest(2L)),
+            userEntity(2L, new ReservationCreateRequest(null)),
             ErrorResponse.class
         );
 

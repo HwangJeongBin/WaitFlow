@@ -6,7 +6,6 @@ import static com.waitflow.support.UserApiTestRequest.userEntity;
 import com.waitflow.common.response.ErrorResponse;
 import com.waitflow.reservation.domain.ReservationStatus;
 import com.waitflow.reservation.dto.ReservationCreateRequest;
-import com.waitflow.reservation.dto.ReservationHoldCreateRequest;
 import com.waitflow.reservation.dto.ReservationResponse;
 import com.waitflow.reservation.repository.ReservationRepository;
 import com.waitflow.slot.dto.SlotResponse;
@@ -18,7 +17,6 @@ import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.boot.test.web.client.TestRestTemplate;
 import org.springframework.boot.testcontainers.service.connection.ServiceConnection;
-import org.springframework.http.HttpEntity;
 import org.springframework.http.HttpMethod;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
@@ -94,7 +92,7 @@ class RedisFailureIntegrationTest {
         ResponseEntity<ReservationResponse> created = restTemplate.exchange(
             "/api/v1/slots/1/reservations",
             HttpMethod.POST,
-            userEntity(1L, new ReservationCreateRequest(1L)),
+            userEntity(1L, new ReservationCreateRequest(null)),
             ReservationResponse.class
         );
 
@@ -116,11 +114,11 @@ class RedisFailureIntegrationTest {
         ResponseEntity<ErrorResponse> hold = restTemplate.exchange(
             "/api/v1/slots/1/holds",
             HttpMethod.POST,
-            userEntity(2L, new ReservationHoldCreateRequest(2L)),
+            userEntity(2L),
             ErrorResponse.class
         );
         ResponseEntity<ErrorResponse> activeHold = restTemplate.exchange(
-            "/api/v1/users/2/holds/active",
+            "/api/v1/me/holds/active",
             HttpMethod.GET,
             userEntity(2L),
             ErrorResponse.class

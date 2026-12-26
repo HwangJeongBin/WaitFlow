@@ -4,7 +4,6 @@ import com.waitflow.common.exception.BusinessException;
 import com.waitflow.common.exception.ErrorCode;
 import com.waitflow.reservation.domain.Reservation;
 import com.waitflow.reservation.domain.ReservationStatus;
-import com.waitflow.reservation.dto.ReservationCreateRequest;
 import com.waitflow.reservation.dto.ReservationResponse;
 import com.waitflow.reservation.repository.ReservationRepository;
 import com.waitflow.slot.domain.Slot;
@@ -34,11 +33,10 @@ public class ReservationCreationService {
     @Transactional
     public ReservationResponse create(
         long slotId,
-        ReservationCreateRequest request,
+        long userId,
         boolean pessimisticLockEnabled
     ) {
         Slot slot = getSlot(slotId, pessimisticLockEnabled);
-        Long userId = request.userId();
 
         if (!userRepository.existsById(userId)) {
             throw new BusinessException(ErrorCode.USER_NOT_FOUND);
