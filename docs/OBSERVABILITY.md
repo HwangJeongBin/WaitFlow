@@ -213,6 +213,8 @@ Invoke-RestMethod `
    `WAITFLOW_INCIDENT_GITHUB_*`, AI 분석은 `WAITFLOW_INCIDENT_AI_ENABLED`와 Claude 인증이다.
    GitHub Token은 대상 저장소 하나의 Issues 쓰기 권한만 준다.
 
+자동으로 실행하는 조치는 별도로 켜는 [DLQ 자동 재처리](DLQ_OPERATIONS.md#자동-재처리)뿐이다.
+
 ## 로컬 실행 검증 결과
 
 2026-10-26 Docker Desktop 환경에서 애플리케이션과 관측성 Stack을 함께 실행해 다음을
