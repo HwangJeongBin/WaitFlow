@@ -13,7 +13,7 @@ import com.waitflow.incident.analysis.IncidentAnalysis.SuspectedChange;
 import com.waitflow.incident.analysis.IncidentAnalyzer;
 import com.waitflow.incident.change.DeploymentRecorder;
 import com.waitflow.incident.change.DeploymentRepository;
-import com.waitflow.incident.task.IncidentTaskType;
+import com.waitflow.incident.domain.IncidentTaskType;
 import com.waitflow.incident.task.IncidentTaskWorker;
 import java.io.IOException;
 import java.nio.charset.StandardCharsets;
