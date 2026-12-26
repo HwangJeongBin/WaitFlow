@@ -8,10 +8,14 @@ const slotId = __ENV.SLOT_ID || '1';
 const normalVus = Number(__ENV.NORMAL_VUS || '50');
 const spikeVus = Number(__ENV.SPIKE_VUS || '100');
 const userIdBase = Number(__ENV.USER_ID_BASE || '1000');
+const demoUserPassword = __ENV.WAITFLOW_DEMO_USER_PASSWORD || '';
 const expectSingleWinner = (__ENV.EXPECT_SINGLE_WINNER || 'true') === 'true';
 
 if (spikeVus < 1 || spikeVus > 500) {
   throw new Error('SPIKE_VUS must be between 1 and 500');
+}
+if (!demoUserPassword) {
+  throw new Error('WAITFLOW_DEMO_USER_PASSWORD is required to sign in load test users');
 }
 
 const invalidReadResponses = new Rate('invalid_slot_read_responses');
@@ -29,6 +33,7 @@ const reservationSuccessThreshold = expectSingleWinner ? 'count==1' : 'count>=1'
 
 export const options = {
   discardResponseBodies: true,
+  setupTimeout: '5m',
   scenarios: {
     slot_reads: {
       executor: 'ramping-vus',
@@ -76,6 +81,42 @@ export function setup() {
       `Target slot must be reset before the spike test; status=${response.status}`,
     );
   }
+
+  const sessions = [];
+  for (let index = 0; index < spikeVus; index += 1) {
+    sessions.push(signIn(`user${userIdBase + index}`));
+  }
+  return { sessions };
+}
+
+function signIn(username) {
+  const jar = new http.CookieJar();
+  const params = { jar, tags: { endpoint: 'sign_in', warmup: 'true' } };
+  http.get(`${baseUrl}/api/v1/auth/csrf`, params);
+  const response = http.post(
+    `${baseUrl}/api/v1/auth/login`,
+    JSON.stringify({ username, password: demoUserPassword }),
+    {
+      ...params,
+      headers: {
+        'Content-Type': 'application/json',
+        'X-XSRF-TOKEN': cookieValue(jar, 'XSRF-TOKEN'),
+      },
+    },
+  );
+  if (response.status !== 200) {
+    throw new Error(`Load test user ${username} could not sign in; status=${response.status}`);
+  }
+  // 로그인하면 세션 ID와 CSRF 토큰이 모두 바뀌므로 응답 뒤의 값을 쓴다.
+  return {
+    session: cookieValue(jar, 'WAITFLOW_SESSION'),
+    csrfToken: cookieValue(jar, 'XSRF-TOKEN'),
+  };
+}
+
+function cookieValue(jar, name) {
+  const values = jar.cookiesForURL(`${baseUrl}/`)[name];
+  return values && values.length > 0 ? values[0] : '';
 }
 
 export function readSlot() {
@@ -91,13 +132,14 @@ export function readSlot() {
   sleep(1);
 }
 
-export function reserveSlot() {
-  const userId = userIdBase + exec.scenario.iterationInTest;
+export function reserveSlot(data) {
+  const { session, csrfToken } = data.sessions[exec.scenario.iterationInTest];
   const response = http.post(
     `${baseUrl}/api/v1/slots/${slotId}/reservations`,
-    JSON.stringify({ userId }),
+    null,
     {
-      headers: { 'Content-Type': 'application/json' },
+      headers: { 'X-XSRF-TOKEN': csrfToken },
+      cookies: { WAITFLOW_SESSION: session, 'XSRF-TOKEN': csrfToken },
       tags: { endpoint: 'create_reservation', phase: 'spike' },
       responseCallback: http.expectedStatuses(201, 409),
     },
