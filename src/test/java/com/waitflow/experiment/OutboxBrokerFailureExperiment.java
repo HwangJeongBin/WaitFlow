@@ -88,6 +88,9 @@ class OutboxBrokerFailureExperiment {
         Integer.getInteger("outbox.experiment.confirm-loss-events", 10);
     private static final Duration OUTAGE =
         Duration.ofSeconds(Integer.getInteger("outbox.experiment.outage-seconds", 60));
+    private static final Duration CONFIRM_LOSS_HOLD = Duration.ofSeconds(
+        Integer.getInteger("outbox.experiment.confirm-loss-hold-seconds", 305)
+    );
     private static final Path OUTPUT = Path.of(
         System.getProperty("outbox.experiment.output", "docs/experiments/results")
     );
@@ -201,7 +204,18 @@ class OutboxBrokerFailureExperiment {
 
     @Test
     void experimentB_publisherConfirmLoss() throws Exception {
-        repeat("outbox-confirm-loss", "downstream-blocked", this::runConfirmLoss);
+        repeat("outbox-confirm-loss", "downstream-blocked",
+            result -> runConfirmLoss(result, Duration.ZERO));
+    }
+
+    /**
+     * 실험 B의 보충. 첫 실패가 커밋된 뒤에도 막힘을 유지해, 재연결이 오래 멈추고 임대가
+     * 끝날 수 있는 구간까지 관찰한다. 기본 유지 시간은 1단계 B에서 막혀 있던 시간이다.
+     */
+    @Test
+    void supplementB_confirmLossHeld() throws Exception {
+        repeat("outbox-confirm-loss", "downstream-blocked-held",
+            result -> runConfirmLoss(result, CONFIRM_LOSS_HOLD));
     }
 
     @Test
@@ -243,8 +257,9 @@ class OutboxBrokerFailureExperiment {
 
     // ---------------------------------------------------------------- 실험 B
 
-    private void runConfirmLoss(Map<String, Object> result) throws Exception {
+    private void runConfirmLoss(Map<String, Object> result, Duration hold) throws Exception {
         seed(CONFIRM_LOSS_EVENTS);
+        Map<String, Double> outcomesBefore = outboxOutcomes();
         // 발행용 채널이 없으면 메시지를 보내기 전 channel.open에서 멈춘다. 이미 발행하던
         // 앱에서 확인 응답만 사라지는 조건을 만들려고 채널을 미리 열어 캐시에 둔다.
         rabbitTemplate.execute(channel -> channel.queueDeclarePassive(
@@ -268,6 +283,9 @@ class OutboxBrokerFailureExperiment {
         if (AUDIT.isEmpty()) {
             throw new IllegalStateException("브로커가 메시지를 받지 못해 확인 유실 조건이 아님");
         }
+        while (since(blockedAt) < hold.toMillis()) {
+            Thread.sleep(100);
+        }
         result.put("blockedMs", since(blockedAt));
         result.put("atRelease", state());
         result.put("attemptsAtRelease", attempts());
@@ -277,6 +295,9 @@ class OutboxBrokerFailureExperiment {
         toxiproxy("DELETE", "/proxies/" + PROXY + "/toxics/confirm-loss", null);
         waitForCompletion(result, System.nanoTime(), CONFIRM_LOSS_EVENTS, Duration.ofMinutes(10));
         summarize(result, CONFIRM_LOSS_EVENTS);
+        Map<String, Double> outcomes = outboxOutcomes();
+        outcomes.replaceAll((outcome, total) -> total - outcomesBefore.getOrDefault(outcome, 0.0));
+        result.put("outboxOutcomes", outcomes);
         result.put("duplicatePublishReproduced",
             AUDIT.values().stream().anyMatch(copies -> copies > 1));
     }
@@ -547,6 +568,13 @@ class OutboxBrokerFailureExperiment {
             "rabbitmqctl", "-q", "list_queues", "--no-table-headers",
             "name", "messages_ready", "messages_unacknowledged"
         ).getStdout().lines().toList();
+    }
+
+    private Map<String, Double> outboxOutcomes() {
+        Map<String, Double> outcomes = new TreeMap<>();
+        meterRegistry.find("waitflow.notification.outbox.events").counters().forEach(counter ->
+            outcomes.put(counter.getId().getTag("outcome"), counter.count()));
+        return outcomes;
     }
 
     private double listenerCount() {
