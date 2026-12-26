@@ -81,6 +81,9 @@ WHERE id = :slotId
 따라서 Redis 값만으로 예약을 성공시키지 않으며 PostgreSQL이 최종 Source of Truth다.
 Redis 장애 시 Hold 생성·조회·취소는 `503 HOLD_SERVICE_UNAVAILABLE`을 반환한다. 이미
 PostgreSQL에 확정된 Hold는 Redis 키가 없어도 `hold_id`로 같은 예약 응답을 재생한다.
+확정 요청이 Redis에서 Hold를 찾지 못하면 `410`을 반환하기 전에 PostgreSQL을 한 번 더
+조회한다. 두 조회 사이에 다른 요청이 확정을 커밋하고 Hold를 해제한 경우를 구분하기
+위해서다.
 
 ## 오류
 
@@ -99,6 +102,7 @@ PostgreSQL에 확정된 Hold는 Redis 키가 없어도 `hold_id`로 같은 예�
 - TTL 만료 후 PostgreSQL 미변경 확인
 - Hold 생성 이후 직접 예약이 선점한 경우 PostgreSQL 확정 거부
 - 동일 Hold 10개 동시 확정이 예약 1건으로 수렴
+- Hold 조회 직전에 다른 요청이 확정을 끝내도 같은 예약 응답을 재생
 - Hold TTL 만료와 확정 요청이 경쟁해도 Slot count와 활성 예약 수가 일치
 - Redis 중단 시 Hold 생성은 `503`이며 PostgreSQL은 변경되지 않음
 
