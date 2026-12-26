@@ -9,13 +9,15 @@ import type {
   ReservationHold,
   Slot,
   SlotCreateInput,
-  User,
   UserSession,
   Waitlist,
 } from './types'
 
 const ADMIN_AUTHORIZATION_KEY = 'waitflow.admin.authorization'
-const USER_AUTHORIZATION_KEY = 'waitflow.user.authorization'
+const CSRF_COOKIE_NAME = 'XSRF-TOKEN'
+const CSRF_HEADER_NAME = 'X-XSRF-TOKEN'
+const SAFE_METHODS = new Set(['GET', 'HEAD'])
+export const USER_SESSION_EXPIRED_EVENT = 'waitflow:user-session-expired'
 const HOLD_CONFIRM_TIMEOUT_MS = 10_000
 
 function isAbortError(error: unknown) {
@@ -83,15 +85,45 @@ function adminRequest<T>(path: string, init?: RequestInit): Promise<T> {
   })
 }
 
-function userRequest<T>(path: string, init?: RequestInit): Promise<T> {
-  const authorization = sessionStorage.getItem(USER_AUTHORIZATION_KEY)
-  return request<T>(path, {
+function readCsrfToken() {
+  const prefix = `${CSRF_COOKIE_NAME}=`
+  const cookie = document.cookie.split('; ').find((entry) => entry.startsWith(prefix))
+  return cookie ? decodeURIComponent(cookie.slice(prefix.length)) : null
+}
+
+async function refreshCsrfToken(signal?: AbortSignal | null) {
+  await request<void>('/api/v1/auth/csrf', { signal, cache: 'no-store' })
+  return readCsrfToken()
+}
+
+async function sessionRequest<T>(path: string, init?: RequestInit): Promise<T> {
+  if (SAFE_METHODS.has(init?.method ?? 'GET')) return request<T>(path, init)
+
+  const send = (token: string | null) => request<T>(path, {
     ...init,
     headers: {
-      ...(authorization ? { Authorization: authorization } : {}),
       ...init?.headers,
+      ...(token ? { [CSRF_HEADER_NAME]: token } : {}),
     },
   })
+  try {
+    return await send(readCsrfToken() ?? await refreshCsrfToken(init?.signal))
+  } catch (error) {
+    // 서버는 처리 전에 CSRF를 거절하므로 한 번 다시 보내도 중복 처리되지 않는다.
+    if (!(error instanceof ApiError) || error.code !== 'CSRF_TOKEN_INVALID') throw error
+    return send(await refreshCsrfToken(init?.signal))
+  }
+}
+
+async function userRequest<T>(path: string, init?: RequestInit): Promise<T> {
+  try {
+    return await sessionRequest<T>(path, init)
+  } catch (error) {
+    if (error instanceof ApiError && error.code === 'USER_AUTHENTICATION_REQUIRED') {
+      window.dispatchEvent(new Event(USER_SESSION_EXPIRED_EVENT))
+    }
+    throw error
+  }
 }
 
 export const api = {
@@ -116,27 +148,25 @@ export const api = {
     }
   },
   logoutAdmin: () => sessionStorage.removeItem(ADMIN_AUTHORIZATION_KEY),
-  loginUser: async (username: string, password: string) => {
-    const authorization = encodeBasicAuthorization(username, password)
-    const session = await request<UserSession>('/api/v1/user/session', {
-      headers: { Authorization: authorization },
-    })
-    sessionStorage.setItem(USER_AUTHORIZATION_KEY, authorization)
-    return session
-  },
+  signup: (username: string, password: string, name: string) =>
+    sessionRequest<void>('/api/v1/auth/signup', {
+      method: 'POST',
+      body: JSON.stringify({ username, password, name }),
+    }),
+  loginUser: (username: string, password: string) =>
+    sessionRequest<UserSession>('/api/v1/auth/login', {
+      method: 'POST',
+      body: JSON.stringify({ username, password }),
+    }),
   restoreUserSession: async () => {
-    if (!sessionStorage.getItem(USER_AUTHORIZATION_KEY)) return null
     try {
-      return await userRequest<UserSession>('/api/v1/user/session')
+      return await sessionRequest<UserSession>('/api/v1/user/session', { cache: 'no-store' })
     } catch (error) {
-      if (error instanceof ApiError && error.status === 401) {
-        sessionStorage.removeItem(USER_AUTHORIZATION_KEY)
-        return null
-      }
+      if (error instanceof ApiError && error.status === 401) return null
       throw error
     }
   },
-  logoutUser: () => sessionStorage.removeItem(USER_AUTHORIZATION_KEY),
+  logoutUser: () => sessionRequest<void>('/api/v1/auth/logout', { method: 'POST' }),
   getAdminReservations: () =>
     adminRequest<AdminReservation[]>('/api/v1/admin/reservations'),
   getAdminAnalytics: () =>
@@ -149,7 +179,6 @@ export const api = {
     adminRequest<AdminWaitlist[]>('/api/v1/admin/waitlists'),
   cancelAdminWaitlist: (waitlistId: number) =>
     adminRequest<void>(`/api/v1/admin/waitlists/${waitlistId}`, { method: 'DELETE' }),
-  getUsers: () => request<User[]>('/api/v1/users'),
   getSlots: () => request<Slot[]>('/api/v1/slots'),
   createAdminSlot: (input: SlotCreateInput) =>
     adminRequest<Slot>('/api/v1/admin/slots', {
@@ -166,24 +195,23 @@ export const api = {
       method: 'PATCH',
       body: JSON.stringify({ status }),
     }),
-  getReservations: (userId: number) =>
-    userRequest<Reservation[]>(`/api/v1/users/${userId}/reservations`),
-  getWaitlists: (userId: number) =>
-    userRequest<Waitlist[]>(`/api/v1/users/${userId}/waitlists`),
-  createReservation: (slotId: number, userId: number, waitlistId?: number) =>
+  getReservations: () =>
+    userRequest<Reservation[]>('/api/v1/me/reservations'),
+  getWaitlists: () =>
+    userRequest<Waitlist[]>('/api/v1/me/waitlists'),
+  createReservation: (slotId: number, waitlistId?: number) =>
     userRequest<Reservation>(`/api/v1/slots/${slotId}/reservations`, {
       method: 'POST',
       headers: { 'Idempotency-Key': crypto.randomUUID() },
-      body: JSON.stringify({ userId, waitlistId }),
+      body: JSON.stringify({ waitlistId }),
     }),
-  createReservationHold: (slotId: number, userId: number) =>
+  createReservationHold: (slotId: number) =>
     userRequest<ReservationHold>(`/api/v1/slots/${slotId}/holds`, {
       method: 'POST',
-      body: JSON.stringify({ userId }),
     }),
-  getActiveReservationHold: (userId: number) =>
-    userRequest<ReservationHold | undefined>(`/api/v1/users/${userId}/holds/active`),
-  confirmReservationHold: async (holdId: string, userId: number) => {
+  getActiveReservationHold: () =>
+    userRequest<ReservationHold | undefined>('/api/v1/me/holds/active'),
+  confirmReservationHold: async (holdId: string) => {
     const controller = new AbortController()
     const timeout = window.setTimeout(() => controller.abort(), HOLD_CONFIRM_TIMEOUT_MS)
     try {
@@ -203,31 +231,29 @@ export const api = {
       window.clearTimeout(timeout)
     }
   },
-  cancelReservationHold: (holdId: string, userId: number) =>
+  cancelReservationHold: (holdId: string) =>
     userRequest<void>(`/api/v1/holds/${holdId}`, { method: 'DELETE' }),
-  cancelReservation: (reservationId: number, userId: number) =>
+  cancelReservation: (reservationId: number) =>
     userRequest<void>(`/api/v1/reservations/${reservationId}`, { method: 'DELETE' }),
-  rescheduleReservation: (reservationId: number, targetSlotId: number, userId: number) =>
+  rescheduleReservation: (reservationId: number, targetSlotId: number) =>
     userRequest<Pick<Reservation, 'reservationId' | 'slotId' | 'userId' | 'status'>>(
       `/api/v1/reservations/${reservationId}/slot`, {
       method: 'PATCH',
       body: JSON.stringify({ targetSlotId }),
       },
     ),
-  joinWaitlist: (slotId: number, userId: number) =>
+  joinWaitlist: (slotId: number) =>
     userRequest(`/api/v1/slots/${slotId}/waitlists`, {
       method: 'POST',
-      body: JSON.stringify({ userId }),
     }),
   joinConditionalWaitlist: (
-    userId: number,
     serviceName: string,
     availableFrom: string,
     availableUntil: string,
   ) => userRequest('/api/v1/waitlists/conditions', {
     method: 'POST',
-    body: JSON.stringify({ userId, serviceName, availableFrom, availableUntil }),
+    body: JSON.stringify({ serviceName, availableFrom, availableUntil }),
   }),
-  cancelWaitlist: (waitlistId: number, userId: number) =>
+  cancelWaitlist: (waitlistId: number) =>
     userRequest<void>(`/api/v1/waitlists/${waitlistId}`, { method: 'DELETE' }),
 }

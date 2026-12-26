@@ -1,14 +1,15 @@
 import { expect, test } from '@playwright/test'
+import { csrfHeaders, demoUserPassword } from './support/session'
 
 const SERVICE_NAMES = ['스탠다드 세차', '실내 클리닝', '프리미엄 세차']
 
-test('사용자가 시간을 확보하고 예약을 확정한 뒤 내 예약에서 확인한다', async ({ page, request }) => {
+test('사용자가 시간을 확보하고 예약을 확정한 뒤 내 예약에서 확인한다', async ({ page }) => {
   let reservationId: number | undefined
 
   try {
     await page.goto('/')
     await page.getByLabel('아이디').fill('user10')
-    await page.getByLabel('비밀번호').fill('waitflow-user')
+    await page.getByLabel('비밀번호').fill(demoUserPassword())
     await page.getByRole('button', { name: '로그인', exact: true }).click()
     await expect(page.getByRole('heading', { name: /언제 방문하시겠어요/ })).toBeVisible()
     await expect(page.locator('.booking-layout')).toHaveAttribute('aria-busy', 'false')
@@ -72,8 +73,8 @@ test('사용자가 시간을 확보하고 예약을 확정한 뒤 내 예약에�
     await expect(rescheduleDialog).toBeHidden()
   } finally {
     if (reservationId !== undefined) {
-      const cleanup = await request.delete(`/api/v1/reservations/${reservationId}`, {
-        headers: { Authorization: `Basic ${Buffer.from('user10:waitflow-user').toString('base64')}` },
+      const cleanup = await page.request.delete(`/api/v1/reservations/${reservationId}`, {
+        headers: await csrfHeaders(page),
       })
       expect(cleanup.ok()).toBeTruthy()
     }

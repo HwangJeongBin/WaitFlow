@@ -2,8 +2,9 @@ import { act, cleanup, fireEvent, render, screen, waitFor, within } from '@testi
 import userEvent from '@testing-library/user-event'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import App from './App'
-import { ApiError, api } from './api'
+import { ApiError, USER_SESSION_EXPIRED_EVENT, api } from './api'
 import { activeHoldStorageKey, saveActiveHold } from './holdStorage'
+import { USER_SESSION_CHANGE_KEY } from './sessionSync'
 import type { Reservation, ReservationHold, Slot, UserSession, Waitlist } from './types'
 
 const user: UserSession = {
@@ -155,6 +156,7 @@ describe('mobile booking action', () => {
     useFakeObserver()
     mockInitialData()
     vi.spyOn(api, 'loginUser').mockResolvedValue(user)
+    const logout = vi.spyOn(api, 'logoutUser').mockResolvedValue(undefined)
     const browserUser = userEvent.setup()
     render(<App />)
     await screen.findByText(user.name)
@@ -163,9 +165,11 @@ describe('mobile booking action', () => {
 
     await browserUser.click(screen.getByRole('button', { name: '로그아웃' }))
     expect(await screen.findByRole('heading', { name: '고객 로그인' })).toBeTruthy()
+    expect(logout).toHaveBeenCalledOnce()
     expect(firstObserver.disconnected).toBe(true)
     expect(activeObservers()).toHaveLength(0)
 
+    await browserUser.type(screen.getByLabelText('아이디'), user.username)
     await browserUser.type(screen.getByLabelText('비밀번호'), 'test-password')
     await browserUser.click(screen.getByRole('button', { name: '로그인' }))
     await screen.findByText(user.name)
@@ -197,6 +201,43 @@ describe('mobile customer navigation', () => {
 })
 
 describe('authenticated user session', () => {
+  it('returns to the login screen when the server session has expired', async () => {
+    mockInitialData()
+    render(<App />)
+    await screen.findByText(user.name)
+
+    act(() => { window.dispatchEvent(new Event(USER_SESSION_EXPIRED_EVENT)) })
+
+    expect(await screen.findByRole('heading', { name: '고객 로그인' })).toBeTruthy()
+    expect(screen.getByRole('status').textContent).toContain('로그인이 만료되었어요')
+    expect(screen.queryByText(user.name)).toBeNull()
+  })
+
+  it('follows an account change made in another tab', async () => {
+    mockInitialData()
+    render(<App />)
+    await screen.findByText(user.name)
+    vi.mocked(api.restoreUserSession).mockResolvedValue({ ...user, userId: 2, name: '다른 사용자', username: 'user2' })
+
+    act(() => { window.dispatchEvent(new StorageEvent('storage', { key: USER_SESSION_CHANGE_KEY })) })
+
+    expect(await screen.findByText('다른 사용자')).toBeTruthy()
+    expect(screen.queryByText(user.name)).toBeNull()
+  })
+
+  it('keeps the signed-in screen when the logout request fails', async () => {
+    mockInitialData()
+    vi.spyOn(api, 'logoutUser').mockRejectedValue(new TypeError('network'))
+    const browserUser = userEvent.setup()
+    render(<App />)
+    await screen.findByText(user.name)
+
+    await browserUser.click(screen.getByRole('button', { name: '로그아웃' }))
+
+    expect(await screen.findByText(/로그아웃하지 못했어요/)).toBeTruthy()
+    expect(screen.getByText(user.name)).toBeTruthy()
+  })
+
   it('restores the authenticated customer for the current tab', async () => {
     mockInitialData()
 
@@ -278,12 +319,12 @@ describe('reservation hold flow', () => {
     await browserUser.click(reserveButton)
 
     expect(createHold).toHaveBeenCalledOnce()
-    expect(createHold).toHaveBeenCalledWith(slot.slotId, user.userId)
+    expect(createHold).toHaveBeenCalledWith(slot.slotId)
     expect((await screen.findByRole('timer')).textContent).toContain('초')
     expect(localStorage.getItem(activeHoldKey)).not.toBeNull()
     await browserUser.click(screen.getByRole('button', { name: '예약 확정' }))
 
-    await waitFor(() => expect(confirmHold).toHaveBeenCalledWith('hold-101', user.userId))
+    await waitFor(() => expect(confirmHold).toHaveBeenCalledWith('hold-101'))
     expect(await screen.findByText(/예약이 완료되었습니다/)).toBeTruthy()
     expect(screen.queryByRole('dialog')).toBeNull()
     expect(localStorage.getItem(activeHoldKey)).toBeNull()
@@ -304,7 +345,7 @@ describe('reservation hold flow', () => {
     expect(api.getActiveReservationHold).not.toHaveBeenCalled()
     await browserUser.click(screen.getByRole('button', { name: '예약 확정' }))
 
-    await waitFor(() => expect(confirmHold).toHaveBeenCalledWith('hold-101', user.userId))
+    await waitFor(() => expect(confirmHold).toHaveBeenCalledWith('hold-101'))
     expect(await screen.findByText(/예약이 완료되었습니다/)).toBeTruthy()
     expect(localStorage.getItem(activeHoldKey)).toBeNull()
   })
@@ -317,7 +358,7 @@ describe('reservation hold flow', () => {
 
     expect(await screen.findByRole('dialog')).toBeTruthy()
     expect(api.getActiveReservationHold).toHaveBeenCalledOnce()
-    expect(api.getActiveReservationHold).toHaveBeenCalledWith(user.userId)
+    expect(api.getActiveReservationHold).toHaveBeenCalledWith()
     expect(localStorage.getItem(activeHoldKey)).not.toBeNull()
   })
 
@@ -453,7 +494,7 @@ describe('reservation hold flow', () => {
     await screen.findByRole('dialog')
     await browserUser.click(screen.getByRole('button', { name: '닫기' }))
 
-    await waitFor(() => expect(cancelHold).toHaveBeenCalledWith('hold-101', user.userId))
+    await waitFor(() => expect(cancelHold).toHaveBeenCalledWith('hold-101'))
     expect(screen.queryByRole('dialog')).toBeNull()
     expect(localStorage.getItem(activeHoldKey)).toBeNull()
   }, 10_000)
@@ -604,7 +645,6 @@ describe('reservation reschedule flow', () => {
     await waitFor(() => expect(reschedule).toHaveBeenCalledWith(
       reservation.reservationId,
       targetSlot.slotId,
-      user.userId,
     ))
     expect(await screen.findByText(/예약을 변경했습니다/)).toBeTruthy()
     expect(screen.queryByRole('dialog')).toBeNull()
