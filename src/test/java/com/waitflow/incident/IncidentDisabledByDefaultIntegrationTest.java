@@ -2,6 +2,7 @@ package com.waitflow.incident;
 
 import static org.assertj.core.api.Assertions.assertThat;
 
+import com.waitflow.incident.analysis.IncidentAnalyzer;
 import com.waitflow.incident.exception.ExceptionIncidentMonitor;
 import com.waitflow.incident.external.GitHubIssueClient;
 import com.waitflow.incident.external.IncidentNotifier;
@@ -50,7 +51,8 @@ class IncidentDisabledByDefaultIntegrationTest {
             IncidentTaskWorker.class,
             IncidentTaskRunner.class,
             IncidentNotifier.class,
-            GitHubIssueClient.class
+            GitHubIssueClient.class,
+            IncidentAnalyzer.class
         }) {
             assertThat(context.getBeanNamesForType(type)).as(type.getSimpleName()).isEmpty();
         }

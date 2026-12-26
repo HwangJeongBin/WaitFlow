@@ -83,13 +83,59 @@ public record IncidentProperties(
         }
     }
 
+    /** {@code model}을 비우면 {@code provider}의 기본 모델을 쓴다. */
     public record Ai(
         @DefaultValue("false") boolean enabled,
-        @DefaultValue("claude-opus-5-6") String model,
+        @DefaultValue("claude") Provider provider,
+        @DefaultValue("") String model,
         @DefaultValue("2m") Duration timeout,
         @DefaultValue("3") int maxAttempts,
-        @DefaultValue("20") int maxCallsPerDay
+        @DefaultValue("5") int maxCallsPerDay,
+        @DefaultValue Gemini gemini
     ) {
+
+        public Ai {
+            model = model.isBlank() ? provider.defaultModel : model.trim();
+            if (enabled && !model.startsWith(provider.modelPrefix)) {
+                throw new IllegalArgumentException(
+                    "waitflow.incident.ai.model must be a " + provider.modelPrefix + "* model "
+                        + "when waitflow.incident.ai.provider is " + provider
+                );
+            }
+            if (enabled && provider == Provider.GEMINI && gemini.apiKey().isEmpty()) {
+                throw new IllegalArgumentException(
+                    "GEMINI_API_KEY is required when waitflow.incident.ai.provider is GEMINI"
+                );
+            }
+        }
+    }
+
+    public enum Provider {
+        CLAUDE("claude-", "claude-opus-5-6"),
+        GEMINI("gemini-", "gemini-3.8-flash");
+
+        private final String modelPrefix;
+        private final String defaultModel;
+
+        Provider(String modelPrefix, String defaultModel) {
+            this.modelPrefix = modelPrefix;
+            this.defaultModel = defaultModel;
+        }
+    }
+
+    public record Gemini(
+        @DefaultValue("") String apiKey,
+        @DefaultValue("https://generativelanguage.googleapis.com") String apiUrl
+    ) {
+
+        public Gemini {
+            apiKey = apiKey.trim();
+            // HTTP 클라이언트는 잘못된 Header 값을 오류 문구에 그대로 넣으므로 먼저 거른다.
+            if (!apiKey.chars().allMatch(character -> character > ' ' && character < 127)) {
+                throw new IllegalArgumentException("GEMINI_API_KEY has invalid characters");
+            }
+            requireHttp(apiUrl, "waitflow.incident.ai.gemini.api-url");
+        }
     }
 
     private static void requireHttp(String url, String property) {

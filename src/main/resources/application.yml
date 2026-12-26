@@ -167,8 +167,11 @@ waitflow:
       token: ${WAITFLOW_INCIDENT_GITHUB_TOKEN:}
     ai:
       enabled: ${WAITFLOW_INCIDENT_AI_ENABLED:false}
-      model: ${WAITFLOW_INCIDENT_AI_MODEL:claude-opus-5-6}
-      max-calls-per-day: ${WAITFLOW_INCIDENT_AI_MAX_CALLS_PER_DAY:20}
+      provider: ${WAITFLOW_INCIDENT_AI_PROVIDER:claude}
+      model: ${WAITFLOW_INCIDENT_AI_MODEL:}
+      max-calls-per-day: ${WAITFLOW_INCIDENT_AI_MAX_CALLS_PER_DAY:5}
+      gemini:
+        api-key: ${GEMINI_API_KEY:}
     dlq-auto-replay:
       enabled: ${WAITFLOW_INCIDENT_DLQ_AUTO_REPLAY_ENABLED:false}
       mode: ${WAITFLOW_INCIDENT_DLQ_AUTO_REPLAY_MODE:RECORD}
