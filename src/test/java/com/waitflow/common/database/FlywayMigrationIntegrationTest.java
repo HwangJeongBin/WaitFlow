@@ -51,7 +51,7 @@ class FlywayMigrationIntegrationTest {
         Flyway upgraded = configuration(LEGACY_SCHEMA, true).load();
         MigrateResult result = upgraded.migrate();
 
-        assertThat(result.migrationsExecuted).isEqualTo(12);
+        assertThat(result.migrationsExecuted).isEqualTo(13);
         assertThat(upgraded.info().current().getVersion().getVersion()).isEqualTo("18");
         assertThat(historyCount(LEGACY_SCHEMA, "BASELINE", "5")).isEqualTo(1);
         assertThat(count(LEGACY_SCHEMA, "users")).isEqualTo(10);
