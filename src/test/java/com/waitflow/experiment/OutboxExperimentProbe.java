@@ -1,51 +1,62 @@
 package com.waitflow.experiment;
 
-import com.waitflow.notification.outbox.NotificationOutboxPublisher;
+import com.waitflow.notification.outbox.NotificationOutboxClaimService;
+import com.waitflow.notification.outbox.NotificationOutboxResultService;
+import com.waitflow.notification.service.VacancyNotificationDispatchResult;
 import java.lang.reflect.InvocationTargetException;
 import java.lang.reflect.Proxy;
-import java.util.ArrayList;
 import java.util.List;
+import java.util.Map;
+import java.util.concurrent.ConcurrentHashMap;
 import java.util.concurrent.CopyOnWriteArrayList;
 import org.springframework.beans.factory.config.BeanPostProcessor;
 import org.springframework.transaction.TransactionExecution;
 import org.springframework.transaction.TransactionExecutionListener;
 
 /**
- * 운영 코드를 바꾸지 않고 발행 트랜잭션의 시작~종료 시간과 dispatch 호출 결과를 기록한다.
+ * 운영 코드를 바꾸지 않고 묶음마다 가져오기 트랜잭션, 트랜잭션 밖의 발행, 결과 기록
+ * 트랜잭션의 시간을 기록한다. 가져온 이벤트가 없는 Poll은 세지 않는다.
  */
 class OutboxExperimentProbe implements TransactionExecutionListener, BeanPostProcessor {
 
-    private static final String PUBLISH_TRANSACTION =
-        NotificationOutboxPublisher.class.getName() + ".publishPending";
+    private static final String CLAIM_TRANSACTION =
+        NotificationOutboxClaimService.class.getName() + ".claimDue";
+    private static final String RECORD_TRANSACTION =
+        NotificationOutboxResultService.class.getName() + ".record";
 
     private final Class<?> dispatcherType;
-    private final List<PublishTransaction> transactions = new CopyOnWriteArrayList<>();
-    private final List<DispatchCall> dispatches = new CopyOnWriteArrayList<>();
-    private final ThreadLocal<OpenTransaction> open = new ThreadLocal<>();
+    private final List<OpenBatch> batches = new CopyOnWriteArrayList<>();
+    private final Map<String, Long> failures = new ConcurrentHashMap<>();
+    private final ThreadLocal<OpenBatch> current = new ThreadLocal<>();
 
     OutboxExperimentProbe(Class<?> dispatcherType) {
         this.dispatcherType = dispatcherType;
     }
 
     void clear() {
-        transactions.clear();
-        dispatches.clear();
+        batches.clear();
+        failures.clear();
     }
 
-    /** 이벤트를 1건 이상 처리한 발행 트랜잭션만 반환한다. */
-    List<PublishTransaction> transactions() {
-        return new ArrayList<>(transactions);
+    List<PublishBatch> batches() {
+        return batches.stream().map(OpenBatch::snapshot).toList();
     }
 
-    List<DispatchCall> dispatches() {
-        return new ArrayList<>(dispatches);
+    /** 실패 사유별 메시지 수. */
+    Map<String, Long> failures() {
+        return Map.copyOf(failures);
     }
 
     @Override
     public void afterBegin(TransactionExecution transaction, Throwable beginFailure) {
-        if (beginFailure == null
-            && PUBLISH_TRANSACTION.equals(transaction.getTransactionName())) {
-            open.set(new OpenTransaction(System.currentTimeMillis(), System.nanoTime()));
+        if (beginFailure != null) {
+            return;
+        }
+        if (CLAIM_TRANSACTION.equals(transaction.getTransactionName())) {
+            current.set(new OpenBatch());
+        } else if (RECORD_TRANSACTION.equals(transaction.getTransactionName())
+            && current.get() != null) {
+            current.get().recordStartedNanos = System.nanoTime();
         }
     }
 
@@ -60,20 +71,16 @@ class OutboxExperimentProbe implements TransactionExecutionListener, BeanPostPro
     }
 
     private void finish(TransactionExecution transaction, String outcome) {
-        OpenTransaction current = open.get();
-        if (current == null
-            || !PUBLISH_TRANSACTION.equals(transaction.getTransactionName())) {
+        OpenBatch batch = current.get();
+        if (batch == null) {
             return;
         }
-        open.remove();
-        if (current.events > 0) {
-            transactions.add(new PublishTransaction(
-                current.startedAtEpochMs,
-                elapsedMs(current.startedNanos),
-                current.events,
-                current.failures,
-                outcome
-            ));
+        if (CLAIM_TRANSACTION.equals(transaction.getTransactionName())) {
+            batch.claimHeldMs = elapsedMs(batch.claimStartedNanos);
+        } else if (RECORD_TRANSACTION.equals(transaction.getTransactionName())) {
+            batch.recordHeldMs = elapsedMs(batch.recordStartedNanos);
+            batch.recordOutcome = outcome;
+            current.remove();
         }
     }
 
@@ -86,55 +93,77 @@ class OutboxExperimentProbe implements TransactionExecutionListener, BeanPostPro
             dispatcherType.getClassLoader(),
             new Class<?>[] {dispatcherType},
             (proxy, method, arguments) -> {
-                if (method.getDeclaringClass() == Object.class) {
-                    return method.invoke(bean, arguments);
-                }
-                long startedAt = System.currentTimeMillis();
+                OpenBatch batch = current.get();
+                boolean measured = batch != null && "dispatchAll".equals(method.getName());
                 long startedNanos = System.nanoTime();
-                String failure = null;
+                if (measured) {
+                    batch.events = ((List<?>) arguments[0]).size();
+                    batches.add(batch);
+                }
                 try {
-                    return method.invoke(bean, arguments);
-                } catch (InvocationTargetException exception) {
-                    Throwable cause = exception.getCause();
-                    failure = cause.getClass().getSimpleName() + ": " + cause.getMessage();
-                    throw cause;
-                } finally {
-                    dispatches.add(new DispatchCall(
-                        startedAt, elapsedMs(startedNanos), failure
-                    ));
-                    OpenTransaction current = open.get();
-                    if (current != null) {
-                        current.events++;
-                        if (failure != null) {
-                            current.failures++;
-                        }
+                    Object returned = method.invoke(bean, arguments);
+                    if (measured) {
+                        batch.dispatchMs = elapsedMs(startedNanos);
+                        countResults(batch, (List<?>) returned);
                     }
+                    return returned;
+                } catch (InvocationTargetException exception) {
+                    throw exception.getCause();
                 }
             }
         );
+    }
+
+    private void countResults(OpenBatch batch, List<?> results) {
+        for (Object value : results) {
+            VacancyNotificationDispatchResult result = (VacancyNotificationDispatchResult) value;
+            switch (result.status()) {
+                case CONFIRMED -> batch.confirmed++;
+                case NOT_SENT -> batch.notSent++;
+                case FAILED -> {
+                    batch.failed++;
+                    failures.merge(String.valueOf(result.error()), 1L, Long::sum);
+                }
+            }
+        }
     }
 
     private static double elapsedMs(long startedNanos) {
         return (System.nanoTime() - startedNanos) / 1_000_000.0;
     }
 
-    record PublishTransaction(
-        long startedAtEpochMs, double heldMs, int events, int failures, String outcome
+    /** 끝나지 않은 단계의 시간은 {@code null}이다. */
+    record PublishBatch(
+        long startedAtEpochMs,
+        int events,
+        int confirmed,
+        int failed,
+        int notSent,
+        Double claimHeldMs,
+        Double dispatchMs,
+        Double recordHeldMs,
+        String recordOutcome
     ) {
     }
 
-    record DispatchCall(long startedAtEpochMs, double elapsedMs, String failure) {
-    }
+    private static final class OpenBatch {
+        private final long startedAtEpochMs = System.currentTimeMillis();
+        private final long claimStartedNanos = System.nanoTime();
+        private volatile long recordStartedNanos;
+        private volatile int events;
+        private volatile int confirmed;
+        private volatile int failed;
+        private volatile int notSent;
+        private volatile Double claimHeldMs;
+        private volatile Double dispatchMs;
+        private volatile Double recordHeldMs;
+        private volatile String recordOutcome;
 
-    private static final class OpenTransaction {
-        private final long startedAtEpochMs;
-        private final long startedNanos;
-        private int events;
-        private int failures;
-
-        private OpenTransaction(long startedAtEpochMs, long startedNanos) {
-            this.startedAtEpochMs = startedAtEpochMs;
-            this.startedNanos = startedNanos;
+        private PublishBatch snapshot() {
+            return new PublishBatch(
+                startedAtEpochMs, events, confirmed, failed, notSent,
+                claimHeldMs, dispatchMs, recordHeldMs, recordOutcome
+            );
         }
     }
 }

@@ -64,7 +64,8 @@ POST Reservation
 
 기본 설정에서는 취소 커밋 이후 같은 프로세스에서 알림을 시뮬레이션한다. MQ 옵션을
 켜면 취소와 Outbox row를 같은 Transaction에 저장하고 Poller가 RabbitMQ Publisher
-Confirm을 받을 때까지 재시도한다.
+Confirm을 받을 때까지 재시도한다. Poller는 짧은 Transaction으로 작업을 임대하고, 발행과
+확인 대기는 Transaction 밖에서 하며, 임대 token이 일치할 때만 결과를 기록한다.
 
 ```text
 Reservation CANCELED + Slot count 감소 + Outbox PENDING

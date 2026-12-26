@@ -83,11 +83,18 @@ RabbitMQ Message와 Webhook Delivery는 각각 Event ID와 Delivery ID를 사용
 
 MQ 모드에서는 Outbox 적체 상태를 Gauge로 노출한다.
 
-- `waitflow_notification_outbox_pending`: 현재 `PENDING` 이벤트 수
-- `waitflow_notification_outbox_oldest_age_seconds`: 가장 오래된 `PENDING` 이벤트의 경과 시간
+- `waitflow_notification_outbox_pending`: 아직 발행되지 않은 이벤트 수(`PENDING` + `PUBLISHING`)
+- `waitflow_notification_outbox_publishing`: 작업자가 가져가 발행 중인 이벤트 수
+- `waitflow_notification_outbox_oldest_age_seconds`: 발행되지 않은 이벤트 중 가장 오래된 것의 경과 시간
+- `waitflow_notification_outbox_events_total{outcome}`: 처리 결과 누적 건수. `published`, `failed`,
+  `released`(보내지 않고 반납), `stale`(임대를 잃어 버려진 결과), `recovered`(만료 임대 회수)
+
+`recovered`가 늘면 작업자가 결과를 남기지 못하고 종료됐거나 발행 호출이 임대보다 오래
+막힌 것이다. 회수된 작업은 바로 다시 처리되므로 별도 경보는 두지 않고, 처리가 계속
+막히는 경우는 경과 시간 경보로 감지한다.
 
 Gauge 조회 중 DB 장애가 발생하면 HTTP 요청 처리에는 영향을 주지 않고 해당 표본을
-`NaN`으로 노출한다. MQ 모드가 비활성화된 경우에는 두 지표를 등록하지 않는다.
+`NaN`으로 노출한다. MQ 모드가 비활성화된 경우에는 위 지표를 등록하지 않는다.
 
 실제 Webhook Delivery가 활성화되면 다음 지표를 추가로 노출한다.
 
@@ -116,8 +123,8 @@ Slot ID나 User ID처럼 값의 종류가 계속 증가하는 데이터는 Metri
 - 최근 5분 알림 사용자 수
 - Slot Cache hit ratio
 - Slot Cache get p95 latency (`hit`, `miss`, `fallback` 구분)
-- Outbox `PENDING` 이벤트 수
-- 가장 오래된 Outbox `PENDING` 이벤트의 경과 시간
+- 발행되지 않은 Outbox 이벤트 수, 발행 중인 수, 최근 5분간 회수된 만료 임대 수
+- 발행되지 않은 Outbox 이벤트 중 가장 오래된 것의 경과 시간
 - Delivery `PENDING`·`PROCESSING`·만료 Lease 수
 - 가장 오래된 Delivery `PENDING` 작업의 경과 시간
 - 최근 5분 Delivery 결과와 실패 원인
@@ -134,7 +141,7 @@ Prometheus는 `infra/prometheus/rules/waitflow-alerts.yml`을 자동으로 읽�
 
 | 경보 | 조건 | 지속 시간 | 의미 |
 | --- | --- | --- | --- |
-| `WaitflowOutboxPendingBacklog` | `PENDING > 100` | 10분 | 발행 처리량보다 유입량이 계속 많음 |
+| `WaitflowOutboxPendingBacklog` | `PENDING + PUBLISHING > 100` | 10분 | 발행 처리량보다 유입량이 계속 많음 |
 | `WaitflowOutboxOldestPendingTooOld` | 가장 오래된 이벤트가 5분 초과 | 5분 | Broker 또는 Poller가 장시간 정체됨 |
 | `WaitflowNotificationDeliveryBacklog` | Delivery `PENDING > 100` | 10분 | Worker 처리량보다 유입량이 많음 |
 | `WaitflowNotificationDeliveryOldestPendingTooOld` | 가장 오래된 Delivery가 5분 초과 | 5분 | Worker 또는 Provider가 장시간 정체됨 |

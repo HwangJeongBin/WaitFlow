@@ -20,6 +20,9 @@ spring:
     username: ${WAITFLOW_RABBITMQ_USERNAME:waitflow}
     password: ${WAITFLOW_RABBITMQ_PASSWORD:waitflow}
     publisher-confirm-type: correlated
+    publisher-returns: true
+    template:
+      mandatory: true
     listener:
       simple:
         default-requeue-rejected: false
@@ -117,6 +120,8 @@ waitflow:
       scheduling-enabled: ${WAITFLOW_NOTIFICATION_OUTBOX_SCHEDULING_ENABLED:true}
       batch-size: ${WAITFLOW_NOTIFICATION_OUTBOX_BATCH_SIZE:100}
       poll-interval: ${WAITFLOW_NOTIFICATION_OUTBOX_POLL_INTERVAL:1s}
+      lease-duration: ${WAITFLOW_NOTIFICATION_OUTBOX_LEASE_DURATION:3m}
+      confirm-timeout: ${WAITFLOW_NOTIFICATION_OUTBOX_CONFIRM_TIMEOUT:5s}
       retry-base-delay: ${WAITFLOW_NOTIFICATION_OUTBOX_RETRY_BASE_DELAY:1s}
       retry-max-delay: ${WAITFLOW_NOTIFICATION_OUTBOX_RETRY_MAX_DELAY:1m}
       retention: ${WAITFLOW_NOTIFICATION_OUTBOX_RETENTION:7d}

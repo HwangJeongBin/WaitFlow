@@ -20,10 +20,12 @@ RabbitMQ에 발행한다.
   -> 같은 PostgreSQL Transaction COMMIT
 
 Outbox Poller
-  -> 만기 PENDING row 선점(FOR UPDATE SKIP LOCKED)
-  -> RabbitMQ 발행 + Publisher Confirm
-  -> 성공: PUBLISHED
-  -> 실패: PENDING 유지 + 지수 Backoff
+  -> 짧은 Transaction: 만기 PENDING row 선점(FOR UPDATE SKIP LOCKED)
+     -> PUBLISHING + claim_token + lease_until
+  -> DB Transaction 밖에서 RabbitMQ 발행 + 메시지별 Publisher Confirm
+  -> 짧은 Transaction: claim_token이 일치할 때만 결과 기록
+     -> 성공: PUBLISHED
+     -> 실패: PENDING + 지수 Backoff
 
 RabbitMQ Consumer
   -> NotificationService(REQUIRES_NEW)
@@ -89,6 +91,7 @@ at-least-once다. Consumer Inbox가 같은 Event의 중복 전달 부작용을 �
 - `DeadLetterReplayServiceTest`: Confirm 뒤 ACK, 실패 시 requeue, 최대 Batch 제한
 - `RabbitMqFailureIntegrationTest`: Broker 중단 시 취소 커밋과 `PENDING` row 보존
 - `NotificationOutboxIntegrationTest`: Transaction 원자성, 실패 Backoff, 재시도 성공
+- `NotificationOutboxLeaseIntegrationTest`: 발행 중 종료, 임대 상실, 동시 실행, 라우팅 실패
 - `NotificationServiceIntegrationTest`: 중복 소비의 멱등성
 - `NotificationDeliveryWorkerIntegrationTest`: Claim/결과 Transaction과 만료 lease 회수
 - `WebhookNotificationProviderTest`: HTTP 계약과 2xx/4xx/5xx/timeout 분류

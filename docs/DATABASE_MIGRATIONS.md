@@ -23,6 +23,7 @@ Hibernate는 Entity Mapping과 실제 Schema가 일치하는지만 검증한다.
 | V13 | 관리자 변경 감사 로그와 최근 조회 Index |
 | V14 | 장애 기록, 후속 작업, AI 분석 결과와 호출 기록 |
 | V15 | DLQ 자동 재처리의 켜짐 상태, 실행 기록, 메시지별 시도 기록 |
+| V16 | Outbox `PUBLISHING` 상태, `claim_token`·`lease_until`과 만료 임대 인덱스 |
 
 V9·V10의 날짜 기반 Seed는 Migration이 최초 적용될 때만 실행된다. 장기간 유지한 Compose
 Volume에서도 체험 일정이 만료되지 않도록, 데모 Backend는 시작 시점과 매일 00:05에 서울
@@ -75,5 +76,5 @@ PostgreSQL DDL Migration은 가능한 한 Transaction 안에서 실행된다. Mi
 .\mvnw.cmd -Dtest=FlywayMigrationIntegrationTest test
 ```
 
-일반 Integration Test도 매번 빈 PostgreSQL Testcontainer에 V1~V15를 적용한 뒤
+일반 Integration Test도 매번 빈 PostgreSQL Testcontainer에 V1~V16을 적용한 뒤
 `ddl-auto=validate`를 통과해야 시작된다.

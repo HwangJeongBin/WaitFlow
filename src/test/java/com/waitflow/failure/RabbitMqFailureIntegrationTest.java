@@ -1,6 +1,7 @@
 package com.waitflow.failure;
 
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.awaitility.Awaitility.await;
 import static com.waitflow.support.UserApiTestRequest.userEntity;
 
 import com.waitflow.notification.outbox.NotificationOutboxRepository;
@@ -13,6 +14,7 @@ import com.waitflow.slot.repository.SlotRepository;
 import com.waitflow.waitlist.domain.Waitlist;
 import com.waitflow.waitlist.domain.WaitlistStatus;
 import com.waitflow.waitlist.repository.WaitlistRepository;
+import java.time.Duration;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.context.SpringBootTest;
@@ -114,6 +116,14 @@ class RabbitMqFailureIntegrationTest {
         assertThat(slotRepository.findById(1L).orElseThrow().getReservedCount()).isZero();
         assertThat(waitlistRepository.findById(waitlist.getId()).orElseThrow().getStatus())
             .isEqualTo(WaitlistStatus.WAITING);
+        // 발행에 실패한 이벤트가 임대를 반납하고 재시도 대기 상태로 돌아왔는지 확인한다.
+        await().atMost(Duration.ofSeconds(30)).untilAsserted(() ->
+            assertThat(outboxRepository.findAll()).singleElement().satisfies(event -> {
+                assertThat(event.getAttempts()).isPositive();
+                assertThat(event.getLastError()).isNotBlank();
+                assertThat(event.getStatus()).isEqualTo(NotificationOutboxStatus.PENDING);
+            })
+        );
         assertThat(outboxRepository.findAll()).singleElement().satisfies(event -> {
             assertThat(event.getStatus()).isEqualTo(NotificationOutboxStatus.PENDING);
             assertThat(event.getSlotId()).isEqualTo(1L);
