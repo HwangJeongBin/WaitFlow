@@ -140,3 +140,9 @@ waitflow:
       enabled: ${WAITFLOW_INCIDENT_AI_ENABLED:false}
       model: ${WAITFLOW_INCIDENT_AI_MODEL:claude-opus-5-6}
       max-calls-per-day: ${WAITFLOW_INCIDENT_AI_MAX_CALLS_PER_DAY:20}
+    dlq-auto-replay:
+      enabled: ${WAITFLOW_INCIDENT_DLQ_AUTO_REPLAY_ENABLED:false}
+      mode: ${WAITFLOW_INCIDENT_DLQ_AUTO_REPLAY_MODE:RECORD}
+      healthy-for: ${WAITFLOW_INCIDENT_DLQ_AUTO_REPLAY_HEALTHY_FOR:5m}
+      batch-size: ${WAITFLOW_INCIDENT_DLQ_AUTO_REPLAY_BATCH_SIZE:10}
+      max-replays-per-message: ${WAITFLOW_INCIDENT_DLQ_AUTO_REPLAY_MAX_REPLAYS_PER_MESSAGE:1}
