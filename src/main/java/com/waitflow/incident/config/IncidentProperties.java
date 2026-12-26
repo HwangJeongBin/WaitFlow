@@ -1,0 +1,93 @@
+package com.waitflow.incident.config;
+
+import java.net.URI;
+import java.time.Duration;
+import java.util.regex.Pattern;
+import org.springframework.boot.context.properties.ConfigurationProperties;
+import org.springframework.boot.context.properties.bind.DefaultValue;
+
+@ConfigurationProperties("waitflow.incident")
+public record IncidentProperties(
+    String webhookToken,
+    @DefaultValue("30m") Duration reopenWindow,
+    @DefaultValue Worker worker,
+    @DefaultValue Notify notification,
+    @DefaultValue GitHub github,
+    @DefaultValue Ai ai
+) {
+
+    private static final int MIN_TOKEN_LENGTH = 16;
+
+    public IncidentProperties {
+        if (webhookToken == null || webhookToken.trim().length() < MIN_TOKEN_LENGTH) {
+            throw new IllegalArgumentException(
+                "waitflow.incident.webhook-token must have at least "
+                    + MIN_TOKEN_LENGTH + " characters when incident response is enabled"
+            );
+        }
+        webhookToken = webhookToken.trim();
+    }
+
+    public record Worker(
+        @DefaultValue("true") boolean enabled,
+        @DefaultValue("2s") Duration pollInterval,
+        @DefaultValue("5m") Duration leaseDuration,
+        @DefaultValue("8") int maxAttempts,
+        @DefaultValue("30s") Duration retryBaseDelay,
+        @DefaultValue("30m") Duration retryMaxDelay
+    ) {
+    }
+
+    /** Slack Incoming Webhook과 호환되는 {@code {"text": ...}} 본문을 보낸다. */
+    public record Notify(@DefaultValue("") String webhookUrl) {
+
+        public Notify {
+            webhookUrl = webhookUrl.trim();
+            requireHttp(webhookUrl, "waitflow.incident.notification.webhook-url");
+        }
+
+        public boolean enabled() {
+            return !webhookUrl.isEmpty();
+        }
+    }
+
+    public record GitHub(
+        @DefaultValue("false") boolean enabled,
+        @DefaultValue("https://api.github.com") String apiUrl,
+        @DefaultValue("") String repository,
+        @DefaultValue("") String token
+    ) {
+
+        private static final Pattern REPOSITORY = Pattern.compile("[\\w.-]+/[\\w.-]+");
+
+        public GitHub {
+            token = token.trim();
+            requireHttp(apiUrl, "waitflow.incident.github.api-url");
+            if (enabled && (token.isEmpty() || !REPOSITORY.matcher(repository).matches())) {
+                throw new IllegalArgumentException(
+                    "GitHub token and owner/name repository are required "
+                        + "when incident issue creation is enabled"
+                );
+            }
+        }
+    }
+
+    public record Ai(
+        @DefaultValue("false") boolean enabled,
+        @DefaultValue("claude-opus-5-6") String model,
+        @DefaultValue("2m") Duration timeout,
+        @DefaultValue("3") int maxAttempts,
+        @DefaultValue("20") int maxCallsPerDay
+    ) {
+    }
+
+    private static void requireHttp(String url, String property) {
+        if (url.isEmpty()) {
+            return;
+        }
+        String scheme = URI.create(url).getScheme();
+        if (!"http".equalsIgnoreCase(scheme) && !"https".equalsIgnoreCase(scheme)) {
+            throw new IllegalArgumentException(property + " must use HTTP or HTTPS");
+        }
+    }
+}

@@ -62,3 +62,37 @@ groups:
         annotations:
           summary: WaitFlow webhook delivery reached FAILED
           description: One or more webhook deliveries permanently failed in the last 5 minutes.
+
+  - name: waitflow-incident
+    rules:
+      - alert: WaitflowBackendDown
+        expr: up{job="waitflow"} == 0
+        for: 1m
+        labels:
+          severity: critical
+          component: backend
+        annotations:
+          summary: WaitFlow backend is not responding
+          description: Prometheus has failed to scrape the WaitFlow backend for 1 minute.
+
+      - alert: WaitflowHttpServerErrorRateHigh
+        expr: |
+          sum by (application) (rate(http_server_requests_seconds_count{application="waitflow",status=~"5.."}[5m]))
+            / sum by (application) (rate(http_server_requests_seconds_count{application="waitflow"}[5m])) > 0.05
+        for: 5m
+        labels:
+          severity: critical
+          component: http
+        annotations:
+          summary: WaitFlow HTTP 5xx rate is high
+          description: More than 5 percent of HTTP requests have failed with 5xx for 5 minutes.
+
+      - alert: WaitflowDeadLetterQueueNotEmpty
+        expr: waitflow_notification_dlq_messages{application="waitflow"} > 0
+        for: 1m
+        labels:
+          severity: warning
+          component: notification-dlq
+        annotations:
+          summary: WaitFlow notification DLQ has messages
+          description: At least one notification message has stayed in the dead letter queue for 1 minute.

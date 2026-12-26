@@ -126,4 +126,17 @@ waitflow:
       enabled: ${WAITFLOW_NOTIFICATION_DLQ_REPLAY_ENABLED:false}
       max-batch-size: ${WAITFLOW_NOTIFICATION_DLQ_REPLAY_MAX_BATCH_SIZE:10}
       confirm-timeout: ${WAITFLOW_NOTIFICATION_DLQ_REPLAY_CONFIRM_TIMEOUT:5s}
-
+  incident:
+    enabled: ${WAITFLOW_INCIDENT_ENABLED:false}
+    webhook-token: ${WAITFLOW_INCIDENT_WEBHOOK_TOKEN:}
+    reopen-window: ${WAITFLOW_INCIDENT_REOPEN_WINDOW:30m}
+    notification:
+      webhook-url: ${WAITFLOW_INCIDENT_NOTIFY_WEBHOOK_URL:}
+    github:
+      enabled: ${WAITFLOW_INCIDENT_GITHUB_ENABLED:false}
+      repository: ${WAITFLOW_INCIDENT_GITHUB_REPOSITORY:}
+      token: ${WAITFLOW_INCIDENT_GITHUB_TOKEN:}
+    ai:
+      enabled: ${WAITFLOW_INCIDENT_AI_ENABLED:false}
+      model: ${WAITFLOW_INCIDENT_AI_MODEL:claude-opus-5-6}
+      max-calls-per-day: ${WAITFLOW_INCIDENT_AI_MAX_CALLS_PER_DAY:20}
