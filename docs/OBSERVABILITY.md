@@ -102,6 +102,9 @@ Gauge 조회 중 DB 장애가 발생하면 HTTP 요청 처리에는 영향을 �
 `timeout`, `connection`, `http_4xx`, `http_5xx`, `http_other`, `internal`처럼 제한된
 값만 사용한다. Delivery 기능이 비활성화되면 이 지표들은 등록하지 않는다.
 
+- `waitflow_notification_dlq_messages`: 현재 DLQ 메시지 수. 조회에 실패하면 `NaN`
+- `waitflow_incident_tasks_total{type,outcome}`: 장애 대응 작업 결과. 장애 대응을 켰을 때만 등록
+
 Slot ID나 User ID처럼 값의 종류가 계속 증가하는 데이터는 Metric Tag에 넣지 않는다.
 이는 Prometheus 시계열 Cardinality가 무제한으로 증가하는 것을 막기 위한 정책이다.
 
@@ -137,6 +140,9 @@ Prometheus는 `infra/prometheus/rules/waitflow-alerts.yml`을 자동으로 읽�
 | `WaitflowNotificationDeliveryOldestPendingTooOld` | 가장 오래된 Delivery가 5분 초과 | 5분 | Worker 또는 Provider가 장시간 정체됨 |
 | `WaitflowNotificationDeliveryLeaseExpired` | 만료 Lease가 1개 이상 | 1분 | Worker 중단 또는 비정상 지연 발생 |
 | `WaitflowNotificationDeliveryFailed` | 최근 5분 `FAILED` 증가 | 5분 | 영구 실패 또는 최대 재시도 도달 |
+| `WaitflowBackendDown` | scrape 실패 | 1분 | Backend 중단 또는 응답 불가 |
+| `WaitflowHttpServerErrorRateHigh` | 5xx 비율 5% 초과 | 5분 | 요청 처리 실패 증가 |
+| `WaitflowDeadLetterQueueNotEmpty` | DLQ 메시지 1건 이상 | 1분 | Consumer가 끝내 처리하지 못한 메시지 존재 |
 
 Prometheus는 경보를 `alertmanager:9093`으로 전달한다. Alertmanager는 같은
 `application`, `component`의 Critical 경보가 활성화되면 Warning 경보를 억제하고,
@@ -191,6 +197,21 @@ Invoke-RestMethod `
 
 테스트 후 Alertmanager UI에서 해당 경보를 Silence하거나 API에서 종료 시각을 포함한
 동일 경보를 다시 전송한다.
+
+## 장애 자동 대응
+
+경보를 장애로 기록하고 알림, GitHub Issue, AI 원인 분석까지 이어 간다. 기본값은 꺼짐이며
+롤백, 차단, 재시작은 실행하지 않고 Issue에 권고로만 적는다. 설계와 한계는
+[장애 자동 대응 작업 문서](tasks/incident-automation.md)를 따른다.
+
+1. `infra/alertmanager/secrets/incident-webhook-token`에 16자 이상의 임의 값을 저장한다.
+2. `infra/alertmanager/secrets/slack-webhook-url`에 Slack Incoming Webhook URL을 저장한다.
+   Backend가 죽었을 때 Alertmanager가 직접 알리는 경로다.
+3. `.env`에 `WAITFLOW_ALERTMANAGER_CONFIG=alertmanager-incident.yml`,
+   `WAITFLOW_INCIDENT_ENABLED=true`, 1번과 같은 `WAITFLOW_INCIDENT_WEBHOOK_TOKEN`을 둔다.
+4. 필요한 기능만 켠다. 알림은 `WAITFLOW_INCIDENT_NOTIFY_WEBHOOK_URL`, Issue는
+   `WAITFLOW_INCIDENT_GITHUB_*`, AI 분석은 `WAITFLOW_INCIDENT_AI_ENABLED`와 Claude 인증이다.
+   GitHub Token은 대상 저장소 하나의 Issues 쓰기 권한만 준다.
 
 ## 로컬 실행 검증 결과
 
