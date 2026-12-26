@@ -165,6 +165,7 @@ waitflow:
       enabled: ${WAITFLOW_INCIDENT_GITHUB_ENABLED:false}
       repository: ${WAITFLOW_INCIDENT_GITHUB_REPOSITORY:}
       token: ${WAITFLOW_INCIDENT_GITHUB_TOKEN:}
+      read-token: ${WAITFLOW_INCIDENT_GITHUB_READ_TOKEN:}
     ai:
       enabled: ${WAITFLOW_INCIDENT_AI_ENABLED:false}
       provider: ${WAITFLOW_INCIDENT_AI_PROVIDER:claude}

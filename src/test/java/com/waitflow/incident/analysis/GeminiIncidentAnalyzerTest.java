@@ -29,7 +29,10 @@ class GeminiIncidentAnalyzerTest {
     private static final String ANALYSIS = """
         {"summary":"요약","likelyCauses":[{"cause":"원인","confidence":"HIGH","evidence":"근거"}],
          "missingInformation":["정보"],
-         "recommendations":[{"kind":"ROLLBACK","action":"조치","rationale":"이유"}]}
+         "recommendations":[{"kind":"ROLLBACK","action":"조치","rationale":"이유"}],
+         "suspectedChanges":[{"prNumber":7,"confidence":"MEDIUM","reason":"과정",
+           "locations":[{"path":"src/App.java","line":12,"explanation":"설명"}],
+           "verification":"확인","revertAdvice":"권고"}]}
         """;
 
     private final ObjectMapper mapper = new ObjectMapper();
@@ -82,6 +85,9 @@ class GeminiIncidentAnalyzerTest {
             .isEqualTo(IncidentAnalysis.Confidence.HIGH);
         assertThat(analysis.recommendations().getFirst().kind())
             .isEqualTo(IncidentAnalysis.ActionKind.ROLLBACK);
+        assertThat(analysis.suspectedChanges().getFirst().prNumber()).isEqualTo(7);
+        assertThat(analysis.suspectedChanges().getFirst().locations().getFirst().line())
+            .isEqualTo(12);
     }
 
     @Test
@@ -109,7 +115,8 @@ class GeminiIncidentAnalyzerTest {
         JsonNode schema = IncidentAnalysisSchema.create();
 
         assertThat(schema.path("required")).extracting(JsonNode::asText).containsExactly(
-            "summary", "likelyCauses", "missingInformation", "recommendations"
+            "summary", "likelyCauses", "missingInformation", "recommendations",
+            "suspectedChanges"
         );
         assertThat(schema.at("/properties/summary/description").asText()).contains("요약");
         assertThat(schema.at("/properties/missingInformation/items/type").asText())
@@ -118,6 +125,8 @@ class GeminiIncidentAnalyzerTest {
             .extracting(JsonNode::asText).containsExactly("HIGH", "MEDIUM", "LOW");
         assertThat(schema.at("/properties/recommendations/items/required"))
             .extracting(JsonNode::asText).containsExactly("kind", "action", "rationale");
+        assertThat(schema.at("/properties/suspectedChanges/items/properties/prNumber/type").asText())
+            .isEqualTo("integer");
     }
 
     @ParameterizedTest
@@ -125,11 +134,15 @@ class GeminiIncidentAnalyzerTest {
         "분석 결과입니다",
         "null",
         "{\"summary\":\"요약\"}",
-        "{\"summary\":null,\"likelyCauses\":[],\"missingInformation\":[],\"recommendations\":[]}",
+        "{\"summary\":null,\"likelyCauses\":[],\"missingInformation\":[],\"recommendations\":[],"
+            + "\"suspectedChanges\":[]}",
         "{\"summary\":\"요약\",\"likelyCauses\":[null],\"missingInformation\":[],"
-            + "\"recommendations\":[]}",
+            + "\"recommendations\":[],\"suspectedChanges\":[]}",
         "{\"summary\":\"요약\",\"likelyCauses\":[{\"cause\":\"원인\",\"confidence\":\"CERTAIN\","
-            + "\"evidence\":\"근거\"}],\"missingInformation\":[],\"recommendations\":[]}"
+            + "\"evidence\":\"근거\"}],\"missingInformation\":[],\"recommendations\":[],"
+            + "\"suspectedChanges\":[]}",
+        "{\"summary\":\"요약\",\"likelyCauses\":[],\"missingInformation\":[],"
+            + "\"recommendations\":[],\"suspectedChanges\":[{\"prNumber\":7}]}"
     })
     void retriesMalformedOutput(String text) {
         response = answer("STOP", text);

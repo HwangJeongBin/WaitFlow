@@ -44,8 +44,9 @@ Prometheus 경보는 Alertmanager UI나 외부 Webhook까지만 전달된다. �
   숨은 표식을 넣고, 재시도할 때 먼저 찾아 응답 유실로 인한 중복 생성을 막는다.
 - **재발**: 복구 후 30분 안에 다시 발생하면 같은 장애와 Issue를 이어 쓴다.
 - **AI**: Tool을 주지 않고 구조화된 글만 받는다. 허용한 지표, health, 경고 로그의 시각·레벨·Logger·예외
-  이름, 과거 장애만 보내며 로그 메시지 본문은 보내지 않는다. 24시간 호출 수를 제한한다.
-  Claude와 Gemini 중 설정한 하나만 만들며, 두 구현은 같은 자료, 지시문, 결과 형식을 쓴다.
+  이름과 `com.waitflow` 호출 위치, 과거 장애, 원인 후보 PR만 보내며 로그 메시지 본문은 보내지 않는다.
+  24시간 호출 수를 제한한다. Claude와 Gemini 중 설정한 하나만 만들며, 두 구현은 같은 자료, 지시문, 결과
+  형식을 쓴다.
 
 ### 예외 즉시 감지
 
@@ -56,6 +57,21 @@ Prometheus 경보는 Alertmanager UI나 외부 Webhook까지만 전달된다. �
   최초 알림을 다시 보내지 않고 Issue와 분석만 이어서 만든다. 연결 실패는 발생 위치와 관계없이 하나로 묶는다.
 - **Sentry**: DSN이 있을 때만 예외 클래스, Stack, release를 보낸다. 예외 메시지, 요청, 사용자 정보는
   보내지 않는다. 알림과 Issue는 Sentry에 의존하지 않는다.
+
+### 원인 PR 찾기
+
+- **버전**: Backend가 요청을 받을 준비가 되면 `WAITFLOW_GIT_SHA`를 배포 기록에 남긴다. 직전과 같으면 재시작으로
+  보고 남기지 않는다. 장애에는 기록한 시점의 버전과 시작 시각에 실행 중이던 배포를 저장한다.
+- **후보**: 이전 배포와 현재 배포 사이에 병합 commit이 있는 PR만 고른다. 최대 20개다. 되돌린 배포라면 빠진
+  PR을 따로 적는다. 장애 도중 배포했다면 확신을 한 단계 낮춘다.
+- **보내는 자료**: PR 제목, 변경 파일, 줄 번호를 붙인 diff만 보낸다. PR 본문, 댓글, 작성자는 보내지 않는다.
+  파일당 8KB, 전체 100KB이며 예외가 지나간 파일부터 채운다.
+- **비밀값**: 비밀값을 담는 경로와 알려진 토큰 형식이 있는 파일은 diff를 통째로 뺀다. 이름으로 짐작되는 값은
+  `***`로 가린다. diff는 Database와 로그에 남기지 않고 SHA-256만 저장한다.
+- **답 검사**: 후보에 없는 PR, 변경하지 않은 파일, 보내지 않은 줄 번호는 버린다. 남은 근거가 없으면
+  `원인 불명`으로 적는다. 제목과 링크는 AI의 답이 아니라 GitHub에서 받은 값을 쓴다.
+- **실패**: GitHub 조회가 세 번 실패하면 후보 없이 분석한다. 알림과 Issue는 이 작업을 기다리지 않는다.
+- **권한**: 조회는 설정한 저장소 한 곳에서 읽기 전용 토큰으로만 한다. 토큰이 없으면 이 기능만 꺼진다.
 
 ### 검토한 대안
 
@@ -74,6 +90,12 @@ Prometheus 경보는 Alertmanager UI나 외부 Webhook까지만 전달된다. �
 - 직접 알림을 보낸 뒤 장애를 기록하기 전에 Backend가 재시작하면 최초 알림이 한 번 더 갈 수 있다.
 - DLQ 자동 재처리가 등록하는 장애에는 Database 우회 알림이 없다.
 - 지표는 분석 시점의 값이다. 최근 로그는 메모리에만 있어 재시작하면 사라진다.
+- 비밀값 검사는 알려진 형식과 이름에 의존한다. 형식이 없는 값이 평범한 이름으로 들어 있으면 찾지 못한다.
+- 배포 기록은 Backend 한 대를 전제로 한다. 여러 버전을 함께 띄우면 배포가 번갈아 기록된다.
+- 설정 변경, 데이터 증가, 외부 서비스 장애처럼 PR이 아닌 원인은 후보에 나타나지 않는다.
+- `COLLECT_CHANGES` 작업이 남은 채 V18 이전 버전으로 되돌리면 그 버전은 이 작업을 처리하지 못한다.
+- 후보 수와 자료 크기 상한은 측정하지 않고 정한 값이다.
+- 병합 방식별 `merge_commit_sha`와 읽기 토큰 권한은 문서로만 확인했다. 실제 GitHub 호출로는 확인하지 않았다.
 
 ## 구현 단계
 
@@ -85,6 +107,7 @@ Prometheus 경보는 Alertmanager UI나 외부 Webhook까지만 전달된다. �
 - [x] 경보 규칙과 Alertmanager 설정 검사
 - [x] 예외 즉시 등록, Database 우회 알림, Sentry 전송
 - [x] 5xx, p95, 연결 대기 경보와 최소 요청 수 조건
+- [x] V18 Migration, 배포 기록, 원인 후보 PR 수집과 AI 답 검사
 - [x] Gemini 분석 구현과 대역 서버 테스트
 - [ ] 실제 Slack, GitHub, AI, Sentry 연결 확인
 
@@ -97,7 +120,7 @@ Prometheus 경보는 Alertmanager UI나 외부 Webhook까지만 전달된다. �
 ## 검증 계획
 
 ```powershell
-.\mvnw.cmd "-Dtest=IncidentResponseIntegrationTest,ClaudeIncidentAnalyzerTest,GeminiIncidentAnalyzerTest,IncidentAnalyzerSelectionTest,FlywayMigrationIntegrationTest" test
+.\mvnw.cmd "-Dtest=IncidentResponseIntegrationTest,IncidentChangeIntegrationTest,Change*Test,NumberedDiffTest,ClaudeIncidentAnalyzerTest,GeminiIncidentAnalyzerTest,IncidentAnalyzerSelectionTest,FlywayMigrationIntegrationTest" test
 .\mvnw.cmd test
 ```
 
@@ -123,6 +146,13 @@ Prometheus 경보는 Alertmanager UI나 외부 Webhook까지만 전달된다. �
 
 시간 초과한 두 테스트는 20초 안에 비동기 전달이 끝나기를 기다린다. 당시 다른 작업의 Maven 테스트도 함께
 돌고 있었다. 부하 때문으로 보이지만 원인을 따로 측정하지는 않았다. 테스트 조건은 바꾸지 않았다.
+
+원인 PR 찾기를 더한 뒤에는 로컬 대신 GitHub Actions에서 실행했다(2026-12-27, commit `e2ac339`).
+
+| 검증 | 결과 |
+| --- | --- |
+| Backend 전체 테스트 | 278개 통과, 실패 0 |
+| Frontend, Container smoke | 통과 |
 
 실제 Slack 전송, GitHub Issue 생성, Claude와 Gemini API 호출, Alertmanager에서 Backend까지의 전체 연결은
 아직 확인하지 않았다. Gemini 요청 형식은 공식 문서와 공개 스키마에만 맞췄고, 실제 서버가 받아들이는지는

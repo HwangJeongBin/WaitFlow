@@ -1,5 +1,6 @@
 package com.waitflow.incident.ingest;
 
+import com.waitflow.common.build.BuildVersion;
 import com.waitflow.incident.config.ConditionalOnIncidentEnabled;
 import com.waitflow.incident.config.IncidentProperties;
 import com.waitflow.incident.domain.Incident;
@@ -27,16 +28,21 @@ public class IncidentIngestService {
 
     private final IncidentRepository incidentRepository;
     private final IncidentTaskRepository taskRepository;
+    private final BuildVersion buildVersion;
     private final Duration reopenWindow;
+    private final boolean changesEnabled;
 
     public IncidentIngestService(
         IncidentRepository incidentRepository,
         IncidentTaskRepository taskRepository,
+        BuildVersion buildVersion,
         IncidentProperties properties
     ) {
         this.incidentRepository = incidentRepository;
         this.taskRepository = taskRepository;
+        this.buildVersion = buildVersion;
         this.reopenWindow = properties.reopenWindow();
+        this.changesEnabled = properties.github().changesEnabled();
     }
 
     @Transactional
@@ -84,7 +90,9 @@ public class IncidentIngestService {
             open(signal, now, notifyByTask);
             return;
         }
-        incidentRepository.reopen(incident.id(), signal.startedAt(), now);
+        incidentRepository.reopen(
+            incident.id(), signal.startedAt(), now, buildVersion.gitSha().orElse(null)
+        );
         int occurrence = incident.occurrence() + 1;
         enqueueNotice(
             incident.id(), IncidentTaskType.NOTIFY_REOPENED, occurrence, notifyByTask
@@ -97,10 +105,17 @@ public class IncidentIngestService {
         OffsetDateTime now,
         BooleanSupplier notifyByTask
     ) {
-        long incidentId = incidentRepository.insert(signal, now);
+        long incidentId = incidentRepository.insert(
+            signal, now, buildVersion.gitSha().orElse(null)
+        );
         enqueueNotice(incidentId, IncidentTaskType.NOTIFY_OPENED, 1, notifyByTask);
         taskRepository.enqueue(incidentId, IncidentTaskType.CREATE_ISSUE, 1);
-        taskRepository.enqueue(incidentId, IncidentTaskType.ANALYZE, 1);
+        // 변경 수집은 어떻게 끝나든 분석을 이어서 등록한다.
+        taskRepository.enqueue(
+            incidentId,
+            changesEnabled ? IncidentTaskType.COLLECT_CHANGES : IncidentTaskType.ANALYZE,
+            1
+        );
     }
 
     private void enqueueNotice(

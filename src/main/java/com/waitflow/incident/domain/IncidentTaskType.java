@@ -7,6 +7,7 @@ public enum IncidentTaskType {
     CREATE_ISSUE,
     COMMENT_REOPENED,
     COMMENT_RESOLVED,
+    COLLECT_CHANGES,
     ANALYZE,
     COMMENT_ANALYSIS
 }

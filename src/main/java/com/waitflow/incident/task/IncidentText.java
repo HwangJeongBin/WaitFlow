@@ -6,6 +6,7 @@ import com.waitflow.incident.domain.IncidentTaskType;
 import java.time.OffsetDateTime;
 import java.time.ZoneId;
 import java.time.format.DateTimeFormatter;
+import java.util.Objects;
 
 /** 알림과 Issue에 쓰는 문구를 만든다. */
 public final class IncidentText {
@@ -62,6 +63,7 @@ public final class IncidentText {
             | 심각도 | %s |
             | 구성 요소 | %s |
             | 시작 | %s |
+            | 실행 버전 | %s |
 
             **요약**: %s
 
@@ -74,15 +76,22 @@ public final class IncidentText {
             cell(incident.severity()),
             cell(incident.component()),
             time(incident.startedAt()),
+            version(incident.gitSha()),
             plain(incident.summary()),
             plain(incident.description())
         );
     }
 
     static String reopened(Incident incident) {
-        return "같은 경보가 다시 발생했습니다. (누적 %d회, 최근 발생 %s)".formatted(
+        String text = "같은 경보가 다시 발생했습니다. (누적 %d회, 최근 발생 %s)".formatted(
             incident.occurrence(), time(incident.startedAt())
         );
+        if (!Objects.equals(incident.gitSha(), incident.lastGitSha())) {
+            text += "\n\n처음 발생했을 때와 실행 버전이 다릅니다. (처음 %s, 이번 %s)"
+                .formatted(version(incident.gitSha()), version(incident.lastGitSha()))
+                + " 위의 원인 분석은 처음 버전을 기준으로 합니다.";
+        }
+        return text;
     }
 
     static String resolved(Incident incident) {
@@ -102,6 +111,10 @@ public final class IncidentText {
             .replace("[", "\\[")
             .replace("]", "\\]")
             .strip();
+    }
+
+    private static String version(String gitSha) {
+        return gitSha == null ? "알 수 없음" : gitSha;
     }
 
     private static String cell(String value) {
