@@ -1,0 +1,145 @@
+{
+  "runId" : "2026-12-26_outbox-slow-broker_latency-100ms_run-3",
+  "warmup" : false,
+  "startedAt" : "2026-12-26T19:14:55.165480600+09:00",
+  "environment" : {
+    "commit" : "04180a9df709b7bdfbac284ae7618f4962d8cab9",
+    "os" : "Windows 11",
+    "java" : "21.0.9",
+    "processors" : 12,
+    "hikariMaximumPoolSize" : 10,
+    "postgres" : "postgres:17-alpine",
+    "rabbitmq" : "rabbitmq:4-alpine",
+    "toxiproxy" : "ghcr.io/shopify/toxiproxy:2.12.0",
+    "cancelThreads" : 8
+  },
+  "listenerCountBefore" : 9000.0,
+  "addedDownstreamLatencyMs" : 100,
+  "publishElapsedMs" : 122662.8178,
+  "hikari" : {
+    "sampleIntervalMs" : 50,
+    "hikaricp_connections_active" : {
+      "count" : 1998,
+      "min" : 0.0,
+      "median" : 1.0,
+      "max" : 2.0,
+      "sum" : 2383.0,
+      "mean" : 1.1926926926926926,
+      "shareWithAtLeastOneActive" : 0.9234234234234234
+    },
+    "poolActiveConnections" : {
+      "count" : 1998,
+      "min" : 0.0,
+      "median" : 1.0,
+      "max" : 2.0,
+      "sum" : 2389.0,
+      "mean" : 1.1956956956956957,
+      "shareWithAtLeastOneActive" : 0.9204204204204204
+    }
+  },
+  "publishedWithinLimit" : true,
+  "firstPublishedAfterMs" : 122725.4287,
+  "allPublishedAfterMs" : 122725.4287,
+  "allNotifiedAfterMs" : 122725.4287,
+  "completed" : true,
+  "final" : {
+    "pending" : 0,
+    "published" : 1000,
+    "inboxEvents" : 1000,
+    "waitlistsNotified" : 1000,
+    "deliveryRows" : 1000
+  },
+  "finalAttempts" : {
+    "0" : 1000
+  },
+  "brokerReceived" : {
+    "messages" : 1000,
+    "uniqueEvents" : 1000,
+    "eventsPublishedMoreThanOnce" : 0,
+    "maxCopiesPerEvent" : 1
+  },
+  "finalQueues" : [ "waitflow.notification.vacancy.dlq\t0\t0", "experiment.audit\t0\t0", "waitflow.notification.vacancy\t0\t0" ],
+  "lostEvents" : 0,
+  "listenerInvocations" : 1000.0,
+  "duplicateDeliveriesSkipped" : 0.0,
+  "waitlistsWithMultipleDeliveries" : 0,
+  "expectedEvents" : 1000,
+  "transactionHeldMs" : {
+    "count" : 10,
+    "min" : 10458.7201,
+    "median" : 10880.98005,
+    "max" : 13621.0978,
+    "sum" : 112897.7087
+  },
+  "dispatchMs" : {
+    "count" : 1000,
+    "min" : 102.2023,
+    "median" : 105.25045,
+    "max" : 183.0789,
+    "sum" : 108547.0398
+  },
+  "dispatchFailures" : { },
+  "transactions" : [ {
+    "startedAtEpochMs" : 1798280096301,
+    "heldMs" : 11203.5621,
+    "events" : 100,
+    "failures" : 0,
+    "outcome" : "COMMITTED"
+  }, {
+    "startedAtEpochMs" : 1798280108523,
+    "heldMs" : 13621.0978,
+    "events" : 100,
+    "failures" : 0,
+    "outcome" : "COMMITTED"
+  }, {
+    "startedAtEpochMs" : 1798280123171,
+    "heldMs" : 12256.8193,
+    "events" : 100,
+    "failures" : 0,
+    "outcome" : "COMMITTED"
+  }, {
+    "startedAtEpochMs" : 1798280136441,
+    "heldMs" : 12114.3294,
+    "events" : 100,
+    "failures" : 0,
+    "outcome" : "COMMITTED"
+  }, {
+    "startedAtEpochMs" : 1798280149563,
+    "heldMs" : 11152.3069,
+    "events" : 100,
+    "failures" : 0,
+    "outcome" : "COMMITTED"
+  }, {
+    "startedAtEpochMs" : 1798280161725,
+    "heldMs" : 10472.6295,
+    "events" : 100,
+    "failures" : 0,
+    "outcome" : "COMMITTED"
+  }, {
+    "startedAtEpochMs" : 1798280173208,
+    "heldMs" : 10485.3456,
+    "events" : 100,
+    "failures" : 0,
+    "outcome" : "COMMITTED"
+  }, {
+    "startedAtEpochMs" : 1798280184703,
+    "heldMs" : 10523.2448,
+    "events" : 100,
+    "failures" : 0,
+    "outcome" : "COMMITTED"
+  }, {
+    "startedAtEpochMs" : 1798280196236,
+    "heldMs" : 10458.7201,
+    "events" : 100,
+    "failures" : 0,
+    "outcome" : "COMMITTED"
+  }, {
+    "startedAtEpochMs" : 1798280207712,
+    "heldMs" : 10609.6532,
+    "events" : 100,
+    "failures" : 0,
+    "outcome" : "COMMITTED"
+  } ],
+  "valid" : true,
+  "finishedAt" : "2026-12-26T19:17:05.353133700+09:00"
+}

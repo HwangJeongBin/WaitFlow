@@ -1,0 +1,177 @@
+{
+  "runId" : "2026-12-26_outbox-confirm-loss_downstream-blocked_run-3",
+  "warmup" : false,
+  "startedAt" : "2026-12-26T18:46:41.900512600+09:00",
+  "environment" : {
+    "commit" : "04180a9df709b7bdfbac284ae7618f4962d8cab9",
+    "os" : "Windows 11",
+    "java" : "21.0.9",
+    "processors" : 12,
+    "hikariMaximumPoolSize" : 10,
+    "postgres" : "postgres:17-alpine",
+    "rabbitmq" : "rabbitmq:4-alpine",
+    "toxiproxy" : "ghcr.io/shopify/toxiproxy:2.12.0",
+    "cancelThreads" : 8
+  },
+  "listenerCountBefore" : 33.0,
+  "failureCommittedWhileBlocked" : true,
+  "blockedMs" : 305488.9683,
+  "atRelease" : {
+    "pending" : 10,
+    "published" : 0,
+    "inboxEvents" : 0,
+    "waitlistsNotified" : 0,
+    "deliveryRows" : 0
+  },
+  "attemptsAtRelease" : {
+    "1" : 10
+  },
+  "brokerReceivedAtRelease" : {
+    "messages" : 1,
+    "uniqueEvents" : 1,
+    "eventsPublishedMoreThanOnce" : 0,
+    "maxCopiesPerEvent" : 1
+  },
+  "queuesAtRelease" : [ "waitflow.notification.vacancy.dlq\t0\t0", "experiment.audit\t0\t0", "waitflow.notification.vacancy\t1\t0" ],
+  "firstPublishedAfterMs" : 353.1655,
+  "allPublishedAfterMs" : 353.1655,
+  "allNotifiedAfterMs" : 820.8364,
+  "completed" : true,
+  "final" : {
+    "pending" : 0,
+    "published" : 10,
+    "inboxEvents" : 10,
+    "waitlistsNotified" : 10,
+    "deliveryRows" : 10
+  },
+  "finalAttempts" : {
+    "1" : 10
+  },
+  "brokerReceived" : {
+    "messages" : 11,
+    "uniqueEvents" : 10,
+    "eventsPublishedMoreThanOnce" : 1,
+    "maxCopiesPerEvent" : 2
+  },
+  "finalQueues" : [ "waitflow.notification.vacancy.dlq\t0\t0", "experiment.audit\t0\t0", "waitflow.notification.vacancy\t0\t0" ],
+  "lostEvents" : 0,
+  "listenerInvocations" : 11.0,
+  "duplicateDeliveriesSkipped" : 1.0,
+  "waitlistsWithMultipleDeliveries" : 0,
+  "expectedEvents" : 10,
+  "transactionHeldMs" : {
+    "count" : 2,
+    "min" : 1226.8585,
+    "median" : 152819.7303495,
+    "max" : 304412.602199,
+    "sum" : 305639.460699
+  },
+  "dispatchMs" : {
+    "count" : 20,
+    "min" : 4.6952,
+    "median" : 5566.0407005,
+    "max" : 134043.268999,
+    "sum" : 305516.636804
+  },
+  "dispatchFailures" : {
+    "AmqpIOException: java.io.IOException" : 1,
+    "AmqpTimeoutException: java.util.concurrent.TimeoutException" : 9
+  },
+  "transactions" : [ {
+    "startedAtEpochMs" : 1798278403247,
+    "heldMs" : 304412.602199,
+    "events" : 10,
+    "failures" : 10,
+    "outcome" : "COMMITTED"
+  }, {
+    "startedAtEpochMs" : 1798278708688,
+    "heldMs" : 1226.8585,
+    "events" : 10,
+    "failures" : 0,
+    "outcome" : "COMMITTED"
+  } ],
+  "dispatches" : [ {
+    "startedAtEpochMs" : 1798278403251,
+    "elapsedMs" : 134043.268999,
+    "failure" : "AmqpIOException: java.io.IOException"
+  }, {
+    "startedAtEpochMs" : 1798278537302,
+    "elapsedMs" : 10018.7677,
+    "failure" : "AmqpTimeoutException: java.util.concurrent.TimeoutException"
+  }, {
+    "startedAtEpochMs" : 1798278547323,
+    "elapsedMs" : 20059.499699,
+    "failure" : "AmqpTimeoutException: java.util.concurrent.TimeoutException"
+  }, {
+    "startedAtEpochMs" : 1798278567383,
+    "elapsedMs" : 20025.429701,
+    "failure" : "AmqpTimeoutException: java.util.concurrent.TimeoutException"
+  }, {
+    "startedAtEpochMs" : 1798278587411,
+    "elapsedMs" : 20023.509701,
+    "failure" : "AmqpTimeoutException: java.util.concurrent.TimeoutException"
+  }, {
+    "startedAtEpochMs" : 1798278607436,
+    "elapsedMs" : 20027.8679,
+    "failure" : "AmqpTimeoutException: java.util.concurrent.TimeoutException"
+  }, {
+    "startedAtEpochMs" : 1798278627465,
+    "elapsedMs" : 20039.4745,
+    "failure" : "AmqpTimeoutException: java.util.concurrent.TimeoutException"
+  }, {
+    "startedAtEpochMs" : 1798278647506,
+    "elapsedMs" : 20045.6861,
+    "failure" : "AmqpTimeoutException: java.util.concurrent.TimeoutException"
+  }, {
+    "startedAtEpochMs" : 1798278667554,
+    "elapsedMs" : 20035.059301,
+    "failure" : "AmqpTimeoutException: java.util.concurrent.TimeoutException"
+  }, {
+    "startedAtEpochMs" : 1798278687590,
+    "elapsedMs" : 20034.581901,
+    "failure" : "AmqpTimeoutException: java.util.concurrent.TimeoutException"
+  }, {
+    "startedAtEpochMs" : 1798278708712,
+    "elapsedMs" : 1113.313701,
+    "failure" : null
+  }, {
+    "startedAtEpochMs" : 1798278709825,
+    "elapsedMs" : 6.1129,
+    "failure" : null
+  }, {
+    "startedAtEpochMs" : 1798278709832,
+    "elapsedMs" : 5.7225,
+    "failure" : null
+  }, {
+    "startedAtEpochMs" : 1798278709837,
+    "elapsedMs" : 5.896,
+    "failure" : null
+  }, {
+    "startedAtEpochMs" : 1798278709843,
+    "elapsedMs" : 5.7638,
+    "failure" : null
+  }, {
+    "startedAtEpochMs" : 1798278709849,
+    "elapsedMs" : 4.6952,
+    "failure" : null
+  }, {
+    "startedAtEpochMs" : 1798278709854,
+    "elapsedMs" : 5.422501,
+    "failure" : null
+  }, {
+    "startedAtEpochMs" : 1798278709859,
+    "elapsedMs" : 5.2448,
+    "failure" : null
+  }, {
+    "startedAtEpochMs" : 1798278709864,
+    "elapsedMs" : 5.5859,
+    "failure" : null
+  }, {
+    "startedAtEpochMs" : 1798278709870,
+    "elapsedMs" : 5.734,
+    "failure" : null
+  } ],
+  "duplicatePublishReproduced" : true,
+  "valid" : true,
+  "finishedAt" : "2026-12-26T18:51:57.580214200+09:00"
+}
