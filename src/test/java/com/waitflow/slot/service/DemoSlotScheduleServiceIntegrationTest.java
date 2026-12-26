@@ -42,11 +42,11 @@ class DemoSlotScheduleServiceIntegrationTest {
             SELECT COUNT(*)
             FROM slots
             WHERE start_at >= (
-                ((CURRENT_TIMESTAMP AT TIME ZONE 'Asia/Seoul')::date + 1)
+                ((CURRENT_TIMESTAMP AT TIME ZONE 'Asia/Seoul')::date + 1)::timestamp
                     AT TIME ZONE 'Asia/Seoul'
             )
               AND start_at < (
-                ((CURRENT_TIMESTAMP AT TIME ZONE 'Asia/Seoul')::date + 15)
+                ((CURRENT_TIMESTAMP AT TIME ZONE 'Asia/Seoul')::date + 15)::timestamp
                     AT TIME ZONE 'Asia/Seoul'
             )
             """, Integer.class);
