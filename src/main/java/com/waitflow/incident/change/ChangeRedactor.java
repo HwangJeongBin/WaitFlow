@@ -20,10 +20,12 @@ public final class ChangeRedactor {
             + "|\\bsk-ant-[A-Za-z0-9_-]{10,}"
             + "|\\bxox[abeprs]-[A-Za-z0-9-]{10,}|hooks\\.slack\\.com/services/\\w+"
             + "|\\b(AKIA|ASIA)[0-9A-Z]{16}\\b"
+            + "|\\bAIza[0-9A-Za-z_-]{35}"
             + "|\\beyJ[\\w-]{8,}\\.eyJ[\\w-]{8,}\\."
     );
+    /** 단어 처음에서만 찾는다. 긴 한 줄짜리 파일에서 검사 시간이 길이의 제곱으로 늘지 않게 한다. */
     private static final String NAME =
-        "[\\w.-]*(?:password|passwd|passphrase|secret|token|api[_-]?key|access[_-]?key"
+        "(?<![\\w.-])[\\w.-]*(?:password|passwd|passphrase|secret|token|api[_-]?key|access[_-]?key"
             + "|private[_-]?key|credential)[\\w.-]*";
     private static final String QUOTED = "\"(?:\\\\.|[^\"\\\\\\n])*+\"|'(?:\\\\.|[^'\\\\\\n])*+'";
     private static final Pattern CONFIG_ASSIGNMENT = Pattern.compile(

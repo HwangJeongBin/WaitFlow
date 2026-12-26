@@ -32,8 +32,8 @@ class FlywayMigrationIntegrationTest {
 
         MigrateResult result = flyway.migrate();
 
-        assertThat(result.migrationsExecuted).isEqualTo(17);
-        assertThat(flyway.info().current().getVersion().getVersion()).isEqualTo("17");
+        assertThat(result.migrationsExecuted).isEqualTo(18);
+        assertThat(flyway.info().current().getVersion().getVersion()).isEqualTo("18");
         assertThat(count(FRESH_SCHEMA, "users")).isEqualTo(10);
         assertThat(count(FRESH_SCHEMA, "slots")).isEqualTo(66);
         assertThat(count(FRESH_SCHEMA, "admin_audit_logs")).isZero();
@@ -52,7 +52,7 @@ class FlywayMigrationIntegrationTest {
         MigrateResult result = upgraded.migrate();
 
         assertThat(result.migrationsExecuted).isEqualTo(12);
-        assertThat(upgraded.info().current().getVersion().getVersion()).isEqualTo("17");
+        assertThat(upgraded.info().current().getVersion().getVersion()).isEqualTo("18");
         assertThat(historyCount(LEGACY_SCHEMA, "BASELINE", "5")).isEqualTo(1);
         assertThat(count(LEGACY_SCHEMA, "users")).isEqualTo(10);
         assertThat(count(LEGACY_SCHEMA, "slots")).isEqualTo(66);
