@@ -92,6 +92,12 @@ jobs:
           echo "::add-mask::$password"
           echo "WAITFLOW_DEMO_USER_PASSWORD=$password" >> "$GITHUB_ENV"
 
+      - name: Test alert rules
+        run: |
+          docker run --rm --entrypoint promtool \
+            -v "$PWD/infra/prometheus:/prometheus-config:ro" prom/prometheus:v2.55.1 \
+            test rules /prometheus-config/tests/waitflow-incident-test.yml
+
       - name: Validate Compose model
         run: docker compose --profile app config > /dev/null
 

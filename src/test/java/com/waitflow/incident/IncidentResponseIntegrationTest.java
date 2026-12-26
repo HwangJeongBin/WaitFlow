@@ -335,13 +335,13 @@ class IncidentResponseIntegrationTest {
     static class ExternalServices {
 
         private final ObjectMapper mapper = new ObjectMapper();
-        private final List<String> notifications = new CopyOnWriteArrayList<>();
-        private final List<JsonNode> issues = new CopyOnWriteArrayList<>();
-        private final List<JsonNode> comments = new CopyOnWriteArrayList<>();
-        private final AtomicInteger notificationAttempts = new AtomicInteger();
-        private volatile int notificationStatus = 200;
+        final List<String> notifications = new CopyOnWriteArrayList<>();
+        final List<JsonNode> issues = new CopyOnWriteArrayList<>();
+        final List<JsonNode> comments = new CopyOnWriteArrayList<>();
+        final AtomicInteger notificationAttempts = new AtomicInteger();
+        volatile int notificationStatus = 200;
         private volatile boolean loseNextIssueResponse;
-        private final HttpServer server;
+        final HttpServer server;
 
         ExternalServices() {
             try {

@@ -48,6 +48,12 @@ public class IncidentRepository {
             .optional();
     }
 
+    public List<Incident> findOpen() {
+        return jdbcClient.sql(SELECT + "WHERE status = 'OPEN' ORDER BY id")
+            .query(IncidentRepository::map)
+            .list();
+    }
+
     public Incident getById(long id) {
         return jdbcClient.sql(SELECT + "WHERE id = :id")
             .param("id", id)

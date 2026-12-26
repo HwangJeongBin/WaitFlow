@@ -1,6 +1,7 @@
 package com.waitflow.incident.task;
 
 import com.waitflow.incident.domain.Incident;
+import com.waitflow.incident.domain.IncidentSignal;
 import com.waitflow.incident.domain.IncidentTaskType;
 import java.time.OffsetDateTime;
 import java.time.ZoneId;
@@ -33,6 +34,18 @@ public final class IncidentText {
             text += "\n" + incident.issueUrl();
         }
         return text;
+    }
+
+    /** Database에 기록하기 전에 보내는 최초 알림. */
+    public static String directNotification(IncidentSignal signal) {
+        return ("""
+            [장애 발생] %s (%s)
+            %s
+            시작: %s
+            데이터베이스에 기록하지 못해 먼저 알립니다. Issue와 원인 분석은 기록된 뒤에 만듭니다."""
+        ).formatted(
+            signal.alertName(), signal.severity(), signal.summary(), time(signal.startedAt())
+        );
     }
 
     static String issueTitle(Incident incident) {

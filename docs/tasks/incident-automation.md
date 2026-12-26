@@ -46,6 +46,16 @@ Prometheus 경보는 Alertmanager UI나 외부 Webhook까지만 전달된다. �
 - **AI**: Tool을 주지 않고 구조화된 글만 받는다. 허용한 지표, health, 경고 로그의 시각·레벨·Logger·예외
   이름, 과거 장애만 보내며 로그 메시지 본문은 보내지 않는다. 24시간 호출 수를 제한한다.
 
+### 예외 즉시 감지
+
+- **등록**: 처리되지 않은 예외를 원인 예외 클래스와 첫 `com.waitflow` Stack frame으로 묶어 경보를 기다리지
+  않고 장애로 등록한다. `BusinessException`, 4xx, 클라이언트 연결 끊김은 제외한다. 같은 예외가 10분 동안
+  없으면 복구로 본다.
+- **Database 우회**: 3초 안에 장애를 기록하지 못하면 알림 채널로 직접 보낸다. 기록에 성공한 뒤에는 같은
+  최초 알림을 다시 보내지 않고 Issue와 분석만 이어서 만든다. 연결 실패는 발생 위치와 관계없이 하나로 묶는다.
+- **Sentry**: DSN이 있을 때만 예외 클래스, Stack, release를 보낸다. 예외 메시지, 요청, 사용자 정보는
+  보내지 않는다. 알림과 Issue는 Sentry에 의존하지 않는다.
+
 ### 검토한 대안
 
 | 대안 | 선택하지 않은 이유 |
@@ -59,6 +69,9 @@ Prometheus 경보는 Alertmanager UI나 외부 Webhook까지만 전달된다. �
 - Backend나 PostgreSQL이 멈추면 Issue 생성과 AI 분석도 멈춘다. Backend 중단은 Alertmanager가 Slack으로
   직접 알린다.
 - 알림은 최소 한 번 전달이다. 응답을 잃으면 같은 알림이 다시 갈 수 있다.
+- 원인 하나가 예외, 5xx 비율, p95, 연결 대기 경보를 각각 울리면 장애도 여러 건이 된다.
+- 직접 알림을 보낸 뒤 장애를 기록하기 전에 Backend가 재시작하면 최초 알림이 한 번 더 갈 수 있다.
+- DLQ 자동 재처리가 등록하는 장애에는 Database 우회 알림이 없다.
 - 지표는 분석 시점의 값이다. 최근 로그는 메모리에만 있어 재시작하면 사라진다.
 
 ## 구현 단계
@@ -69,6 +82,9 @@ Prometheus 경보는 Alertmanager UI나 외부 Webhook까지만 전달된다. �
 - [x] 자동 테스트 작성
 - [x] 빌드와 전체 회귀 테스트
 - [x] 경보 규칙과 Alertmanager 설정 검사
+- [x] 예외 즉시 등록, Database 우회 알림, Sentry 전송
+- [x] 5xx, p95, 연결 대기 경보와 최소 요청 수 조건
+- [ ] 실제 Slack, GitHub, Claude, Sentry 연결 확인
 
 ## 완료 조건
 
@@ -94,6 +110,17 @@ Prometheus 경보는 Alertmanager UI나 외부 Webhook까지만 전달된다. �
 | `.\mvnw.cmd test` | 152개 통과, 실패 0 (장애 대응 테스트 14개 포함) |
 | `promtool check rules` | 규칙 9개 통과 |
 | `amtool check-config` | `alertmanager.yml`, `alertmanager-incident.yml` 통과 |
+
+예외 즉시 감지와 Sentry를 더한 뒤 2026-12-27에 실행했다.
+
+| 검증 | 결과 |
+| --- | --- |
+| 백엔드 전체 테스트(두 묶음 동시 실행) | 229개 중 227개 통과, 2개 시간 초과 |
+| 시간 초과한 `NotificationOutboxLeaseIntegrationTest` 단독 실행 | 8개 통과, 실패 0 |
+| `promtool test rules` | 장애 경보 시나리오 4개 통과 |
+
+시간 초과한 두 테스트는 20초 안에 비동기 전달이 끝나기를 기다린다. 당시 다른 작업의 Maven 테스트도 함께
+돌고 있었다. 부하 때문으로 보이지만 원인을 따로 측정하지는 않았다. 테스트 조건은 바꾸지 않았다.
 
 실제 Slack 전송, GitHub Issue 생성, Claude API 호출과 Alertmanager에서 Backend까지의 전체 연결은 아직
 확인하지 않았다.
