@@ -1,6 +1,7 @@
 package com.waitflow.incident.task;
 
 import com.waitflow.incident.analysis.IncidentAnalysisService;
+import com.waitflow.incident.change.ChangeCollector;
 import com.waitflow.incident.config.ConditionalOnIncidentEnabled;
 import com.waitflow.incident.config.IncidentProperties;
 import com.waitflow.incident.domain.ClaimedIncidentTask;
@@ -26,6 +27,7 @@ public class IncidentTaskHandler {
     private final IncidentTaskRepository taskRepository;
     private final IncidentNotifier notifier;
     private final GitHubIssueClient gitHub;
+    private final ChangeCollector changeCollector;
     private final IncidentAnalysisService analysisService;
     private final IncidentProperties properties;
 
@@ -34,6 +36,7 @@ public class IncidentTaskHandler {
         IncidentTaskRepository taskRepository,
         IncidentNotifier notifier,
         GitHubIssueClient gitHub,
+        ChangeCollector changeCollector,
         IncidentAnalysisService analysisService,
         IncidentProperties properties
     ) {
@@ -41,6 +44,7 @@ public class IncidentTaskHandler {
         this.taskRepository = taskRepository;
         this.notifier = notifier;
         this.gitHub = gitHub;
+        this.changeCollector = changeCollector;
         this.analysisService = analysisService;
         this.properties = properties;
     }
@@ -50,6 +54,7 @@ public class IncidentTaskHandler {
         return switch (task.type()) {
             case NOTIFY_OPENED, NOTIFY_REOPENED, NOTIFY_RESOLVED -> sendNotification(task, incident);
             case CREATE_ISSUE -> createIssue(task, incident);
+            case COLLECT_CHANGES -> changeCollector.collect(incident);
             case ANALYZE -> analysisService.analyze(incident);
             case COMMENT_REOPENED -> comment(task, incident, IncidentText.reopened(incident));
             case COMMENT_RESOLVED -> comment(task, incident, IncidentText.resolved(incident));

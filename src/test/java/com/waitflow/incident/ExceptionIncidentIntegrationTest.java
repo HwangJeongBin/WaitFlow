@@ -229,7 +229,9 @@ class ExceptionIncidentIntegrationTest {
 
         @Bean
         IncidentAnalyzer fakeIncidentAnalyzer() {
-            return evidence -> new IncidentAnalysis("요약", List.of(), List.of(), List.of());
+            return evidence -> new IncidentAnalysis(
+                "요약", List.of(), List.of(), List.of(), List.of()
+            );
         }
     }
 

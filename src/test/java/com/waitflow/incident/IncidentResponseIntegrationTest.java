@@ -326,7 +326,8 @@ class IncidentResponseIntegrationTest {
                 List.of("추가 정보"),
                 List.of(new IncidentAnalysis.Recommendation(
                     IncidentAnalysis.ActionKind.RESTART, "확인 후 재시작", "이유"
-                ))
+                )),
+                List.of()
             );
         }
     }

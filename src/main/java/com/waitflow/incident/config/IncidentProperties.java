@@ -66,13 +66,15 @@ public record IncidentProperties(
         @DefaultValue("false") boolean enabled,
         @DefaultValue("https://api.github.com") String apiUrl,
         @DefaultValue("") String repository,
-        @DefaultValue("") String token
+        @DefaultValue("") String token,
+        @DefaultValue("") String readToken
     ) {
 
         private static final Pattern REPOSITORY = Pattern.compile("[\\w.-]+/[\\w.-]+");
 
         public GitHub {
             token = token.trim();
+            readToken = readToken.trim();
             requireHttp(apiUrl, "waitflow.incident.github.api-url");
             if (enabled && (token.isEmpty() || !REPOSITORY.matcher(repository).matches())) {
                 throw new IllegalArgumentException(
@@ -80,6 +82,11 @@ public record IncidentProperties(
                         + "when incident issue creation is enabled"
                 );
             }
+        }
+
+        /** 읽기 token이 없으면 원인 후보 변경을 모으지 않는다. */
+        public boolean changesEnabled() {
+            return enabled && !readToken.isEmpty();
         }
     }
 
