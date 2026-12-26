@@ -78,12 +78,12 @@ public class ReservationHoldService {
     }
 
     public ReservationResponse confirm(String holdId, long actorUserId) {
-        return reservationRepository.findByHoldId(holdId)
-            .map(reservation -> {
-                DemoUserContext.verifyOwnership(actorUserId, reservation.getUserId());
-                return ReservationResponse.from(reservation);
-            })
-            .orElseGet(() -> confirmActiveHold(holdId, actorUserId));
+        return findConfirmed(holdId, actorUserId)
+            .or(() -> holdStore.get(holdId)
+                .map(hold -> confirmActiveHold(hold, actorUserId)))
+            // 두 조회 사이에 다른 요청이 확정을 커밋하고 Hold를 해제했을 수 있다.
+            .or(() -> findConfirmed(holdId, actorUserId))
+            .orElseThrow(() -> new BusinessException(ErrorCode.HOLD_NOT_FOUND_OR_EXPIRED));
     }
 
     @Transactional(readOnly = true)
@@ -101,14 +101,21 @@ public class ReservationHoldService {
         holdStore.release(hold);
     }
 
-    private ReservationResponse confirmActiveHold(String holdId, long actorUserId) {
-        ReservationHold hold = getActiveHold(holdId);
+    private Optional<ReservationResponse> findConfirmed(String holdId, long actorUserId) {
+        return reservationRepository.findByHoldId(holdId)
+            .map(reservation -> {
+                DemoUserContext.verifyOwnership(actorUserId, reservation.getUserId());
+                return ReservationResponse.from(reservation);
+            });
+    }
+
+    private ReservationResponse confirmActiveHold(ReservationHold hold, long actorUserId) {
         DemoUserContext.verifyOwnership(actorUserId, hold.userId());
         ReservationResponse response = confirmationService.confirm(hold);
         try {
             holdStore.release(hold);
         } catch (BusinessException exception) {
-            log.warn("Confirmed reservation but could not release hold: holdId={}", holdId);
+            log.warn("Confirmed reservation but could not release hold: holdId={}", hold.holdId());
         }
         slotCache.evict(hold.slotId());
         return response;
