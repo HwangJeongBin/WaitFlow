@@ -47,6 +47,10 @@ V17은 기존 사용자와 예약 데이터를 지우지 않고 로그인 정보
 - 데모 계정은 환경 값 하나를 함께 쓴다. 값을 비워도 이미 저장한 해시는 지워지지 않는다.
 - 로그인 응답은 가입 여부를 알리지 않지만 회원가입의 `409`로는 아이디 사용 여부를 알 수 있다.
 - Session은 Backend 메모리에 있다. 재시작하면 로그아웃되고 여러 Backend가 공유하지 못한다.
-- HTTPS를 앞단 Proxy에서 끝내면 그 Proxy가 `X-Forwarded-Proto`를 끝까지 전달해야 `Secure`가 켜진다.
+- HTTPS를 앞단 Proxy에서 끝내면 그 Proxy가 `X-Forwarded-Proto: https`를 보내야 `Secure`가 켜진다.
+- Backend는 신뢰하는 주소에서 온 `X-Forwarded-*`만 사용한다. Compose에서는 frontend의 고정 주소,
+  직접 실행할 때는 loopback이며 `WAITFLOW_TRUSTED_PROXIES`(정규식)로 바꾼다.
+- nginx는 `X-Forwarded-For`를 직접 연결한 주소로 덮어쓴다. nginx 앞에 Proxy를 더 두면 모든 요청의
+  클라이언트 IP가 그 Proxy 주소로 보이므로, 그때는 nginx에 신뢰할 Proxy를 따로 지정해야 한다.
 - 한 브라우저의 두 탭에서 서로 다른 계정을 쓸 수 없다.
 - 한 사람이 계정을 여러 개 만드는 것과 짧은 시간의 반복 요청은 아직 막지 않는다.
