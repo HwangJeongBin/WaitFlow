@@ -2,6 +2,7 @@ package com.waitflow.reservation.controller;
 
 import static com.waitflow.support.UserApiTestRequest.userEntity;
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.mockito.Mockito.doAnswer;
 
 import com.waitflow.common.response.ErrorResponse;
 import com.waitflow.reservation.domain.ReservationStatus;
@@ -9,6 +10,7 @@ import com.waitflow.reservation.dto.ReservationCreateRequest;
 import com.waitflow.reservation.dto.ReservationHoldResponse;
 import com.waitflow.reservation.dto.ReservationResponse;
 import com.waitflow.reservation.repository.ReservationRepository;
+import com.waitflow.reservation.service.ReservationHoldStore;
 import com.waitflow.slot.repository.SlotRepository;
 import com.waitflow.waitlist.domain.Waitlist;
 import com.waitflow.waitlist.domain.WaitlistStatus;
@@ -22,6 +24,8 @@ import java.util.concurrent.Executors;
 import java.util.concurrent.Future;
 import java.util.concurrent.ScheduledExecutorService;
 import java.util.concurrent.TimeUnit;
+import java.util.concurrent.atomic.AtomicBoolean;
+import java.util.concurrent.atomic.AtomicReference;
 import java.util.stream.IntStream;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
@@ -36,6 +40,7 @@ import org.springframework.http.ResponseEntity;
 import org.springframework.test.annotation.DirtiesContext;
 import org.springframework.test.context.DynamicPropertyRegistry;
 import org.springframework.test.context.DynamicPropertySource;
+import org.springframework.test.context.bean.override.mockito.MockitoSpyBean;
 import org.springframework.test.context.jdbc.Sql;
 import org.testcontainers.containers.GenericContainer;
 import org.testcontainers.containers.PostgreSQLContainer;
@@ -90,6 +95,9 @@ class ReservationHoldControllerIntegrationTest {
 
     @Autowired
     private WaitlistRepository waitlistRepository;
+
+    @MockitoSpyBean
+    private ReservationHoldStore holdStore;
 
     @BeforeEach
     void clearRedis() {
@@ -335,6 +343,35 @@ class ReservationHoldControllerIntegrationTest {
             executor.shutdownNow();
         }
 
+        assertThat(reservationRepository.countBySlotIdAndStatus(
+            1L,
+            ReservationStatus.RESERVED
+        )).isEqualTo(1);
+        assertThat(slotRepository.findById(1L).orElseThrow().getReservedCount()).isEqualTo(1);
+    }
+
+    @Test
+    void replaysReservationWhenAnotherRequestConfirmsBeforeHoldLookup() {
+        ReservationHoldResponse hold = createHold(1L, 1L).getBody();
+        assertThat(hold).isNotNull();
+        AtomicBoolean firstLookup = new AtomicBoolean(true);
+        AtomicReference<ResponseEntity<ReservationResponse>> winner = new AtomicReference<>();
+        doAnswer(invocation -> {
+            if (firstLookup.compareAndSet(true, false)) {
+                winner.set(confirmHold(hold.holdId(), ReservationResponse.class));
+            }
+            return invocation.callRealMethod();
+        }).when(holdStore).get(hold.holdId());
+
+        ResponseEntity<ReservationResponse> delayed = confirmHold(
+            hold.holdId(),
+            ReservationResponse.class
+        );
+
+        assertThat(winner.get()).isNotNull();
+        assertThat(winner.get().getStatusCode()).isEqualTo(HttpStatus.CREATED);
+        assertThat(delayed.getStatusCode()).isEqualTo(HttpStatus.CREATED);
+        assertThat(delayed.getBody()).isEqualTo(winner.get().getBody());
         assertThat(reservationRepository.countBySlotIdAndStatus(
             1L,
             ReservationStatus.RESERVED
