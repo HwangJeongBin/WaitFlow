@@ -36,6 +36,26 @@ public class IncidentTaskRepository {
             .update();
     }
 
+    /** Database 밖에서 이미 끝낸 작업을 완료 상태로 남겨 다시 실행되지 않게 한다. */
+    public void recordDone(
+        long incidentId,
+        IncidentTaskType type,
+        int occurrence,
+        String detail
+    ) {
+        jdbcClient.sql("""
+            INSERT INTO incident_tasks (
+                incident_id, type, occurrence, status, detail, finished_at
+            ) VALUES (:incidentId, :type, :occurrence, 'DONE', :detail, CURRENT_TIMESTAMP)
+            ON CONFLICT (incident_id, type, occurrence) DO NOTHING
+            """)
+            .param("incidentId", incidentId)
+            .param("type", type.name())
+            .param("occurrence", occurrence)
+            .param("detail", limit(detail))
+            .update();
+    }
+
     /** 대기 중이거나 lease가 끝난 작업 1건을 점유한다. */
     public Optional<ClaimedIncidentTask> claimNext(
         Collection<IncidentTaskType> types,

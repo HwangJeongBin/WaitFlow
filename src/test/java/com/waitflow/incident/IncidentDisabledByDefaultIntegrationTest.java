@@ -2,9 +2,11 @@ package com.waitflow.incident;
 
 import static org.assertj.core.api.Assertions.assertThat;
 
+import com.waitflow.incident.exception.ExceptionIncidentMonitor;
 import com.waitflow.incident.external.GitHubIssueClient;
 import com.waitflow.incident.external.IncidentNotifier;
 import com.waitflow.incident.ingest.AlertmanagerWebhookController;
+import com.waitflow.incident.ingest.IncidentIntake;
 import com.waitflow.incident.task.IncidentTaskRunner;
 import com.waitflow.incident.task.IncidentTaskWorker;
 import org.junit.jupiter.api.Test;
@@ -43,6 +45,8 @@ class IncidentDisabledByDefaultIntegrationTest {
     void createsNeitherTheEndpointNorTheWorker() {
         for (Class<?> type : new Class<?>[] {
             AlertmanagerWebhookController.class,
+            IncidentIntake.class,
+            ExceptionIncidentMonitor.class,
             IncidentTaskWorker.class,
             IncidentTaskRunner.class,
             IncidentNotifier.class,

@@ -148,8 +148,14 @@ Prometheus는 `infra/prometheus/rules/waitflow-alerts.yml`을 자동으로 읽�
 | `WaitflowNotificationDeliveryLeaseExpired` | 만료 Lease가 1개 이상 | 1분 | Worker 중단 또는 비정상 지연 발생 |
 | `WaitflowNotificationDeliveryFailed` | 최근 5분 `FAILED` 증가 | 5분 | 영구 실패 또는 최대 재시도 도달 |
 | `WaitflowBackendDown` | scrape 실패 | 1분 | Backend 중단 또는 응답 불가 |
-| `WaitflowHttpServerErrorRateHigh` | 5xx 비율 5% 초과 | 5분 | 요청 처리 실패 증가 |
+| `WaitflowHttpServerErrorRateHigh` | 최근 5분 5xx 비율 5% 초과, 요청 20건 이상 | 1분 | 요청 처리 실패 증가 |
+| `WaitflowHttpLatencyHigh` | 최근 5분 p95 1초 초과, 요청 20건 이상 | 2분 | 응답 지연 |
+| `WaitflowDatabaseConnectionsPending` | 연결을 기다리는 Thread 1개 이상, 최근 5분 요청 20건 이상 | 1분 | DB Connection 부족 |
 | `WaitflowDeadLetterQueueNotEmpty` | DLQ 메시지 1건 이상 | 1분 | Consumer가 끝내 처리하지 못한 메시지 존재 |
+
+HTTP 경보는 `/actuator` 요청을 세지 않는다. 요청 20건, 5%, p95 1초는 부하로 측정해 정한 값이 아니라
+시작값이다. 5xx 경보의 지속 시간은 처음 5분이었고 감지를 앞당기려고 1분으로 줄였다. 규칙은
+`infra/prometheus/tests/waitflow-incident-test.yml`로 검사하며 CI에서도 실행한다.
 
 Prometheus는 경보를 `alertmanager:9093`으로 전달한다. Alertmanager는 같은
 `application`, `component`의 Critical 경보가 활성화되면 Warning 경보를 억제하고,
@@ -229,6 +235,18 @@ docker compose -f compose.yaml -f compose.isolated.yaml --profile app --profile 
 
 Backend는 `http://127.0.0.1:18080`, Prometheus는 `http://127.0.0.1:19090`, Alertmanager는
 `http://127.0.0.1:19093`이다.
+
+처리되지 않은 예외는 경보를 기다리지 않고 바로 장애로 등록한다. 같은 예외는 장애 1건으로 묶고, 기본 10분
+동안 다시 나지 않으면 복구로 본다(`WAITFLOW_INCIDENT_EXCEPTION_QUIET_PERIOD`). 3초 안에 Database에
+기록하지 못하면 최초 알림만 먼저 직접 보낸다(`WAITFLOW_INCIDENT_NOTIFY_DIRECT_AFTER`).
+
+`SENTRY_DSN`을 넣으면 예외 종류, stack, release를 Sentry에도 보낸다. 예외 메시지와 요청 내용은 보내지
+않는다. 비워 두면 꺼지고, 알림은 Sentry에 의존하지 않는다. release는 이미지를 만들 때 넘긴 commit이다.
+커밋하지 않은 변경이 있으면 넘기지 않는다.
+
+```powershell
+$env:WAITFLOW_GIT_SHA = if (git status --porcelain) { '' } else { git rev-parse HEAD }
+```
 
 자동으로 실행하는 조치는 별도로 켜는 [DLQ 자동 재처리](DLQ_OPERATIONS.md#자동-재처리)뿐이다.
 

@@ -13,6 +13,7 @@ import java.time.OffsetDateTime;
 import java.time.ZoneOffset;
 import java.time.temporal.ChronoUnit;
 import java.util.Optional;
+import java.util.function.BooleanSupplier;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
@@ -40,21 +41,35 @@ public class IncidentIngestService {
 
     @Transactional
     public void ingest(IncidentSignal signal) {
+        ingest(signal, () -> true);
+    }
+
+    /**
+     * {@code notifyByTask}는 새 발생을 기록할 때 한 번 묻는다. false면 이미 직접 알린 것이므로 최초 알림
+     * 작업을 완료 상태로 남기고, 예외를 던지면 기록 전체를 취소한다.
+     */
+    @Transactional
+    public void ingest(IncidentSignal signal, BooleanSupplier notifyByTask) {
         incidentRepository.lockFingerprint(signal.fingerprint());
         OffsetDateTime now = OffsetDateTime.now(ZoneOffset.UTC).truncatedTo(ChronoUnit.MICROS);
         Optional<Incident> latest = incidentRepository.findLatestByFingerprint(
             signal.fingerprint()
         );
         if (signal.firing()) {
-            fire(signal, latest, now);
+            fire(signal, latest, now, notifyByTask);
         } else {
             latest.ifPresent(incident -> resolve(signal, incident, now));
         }
     }
 
-    private void fire(IncidentSignal signal, Optional<Incident> latest, OffsetDateTime now) {
+    private void fire(
+        IncidentSignal signal,
+        Optional<Incident> latest,
+        OffsetDateTime now,
+        BooleanSupplier notifyByTask
+    ) {
         if (latest.isEmpty()) {
-            open(signal, now);
+            open(signal, now, notifyByTask);
             return;
         }
         Incident incident = latest.get();
@@ -66,20 +81,39 @@ public class IncidentIngestService {
             return; // 복구 처리 뒤 늦게 도착한 같은 발생 건의 중복 전송
         }
         if (signal.startedAt().isAfter(incident.resolvedAt().plus(reopenWindow))) {
-            open(signal, now);
+            open(signal, now, notifyByTask);
             return;
         }
         incidentRepository.reopen(incident.id(), signal.startedAt(), now);
         int occurrence = incident.occurrence() + 1;
-        taskRepository.enqueue(incident.id(), IncidentTaskType.NOTIFY_REOPENED, occurrence);
+        enqueueNotice(
+            incident.id(), IncidentTaskType.NOTIFY_REOPENED, occurrence, notifyByTask
+        );
         taskRepository.enqueue(incident.id(), IncidentTaskType.COMMENT_REOPENED, occurrence);
     }
 
-    private void open(IncidentSignal signal, OffsetDateTime now) {
+    private void open(
+        IncidentSignal signal,
+        OffsetDateTime now,
+        BooleanSupplier notifyByTask
+    ) {
         long incidentId = incidentRepository.insert(signal, now);
-        taskRepository.enqueue(incidentId, IncidentTaskType.NOTIFY_OPENED, 1);
+        enqueueNotice(incidentId, IncidentTaskType.NOTIFY_OPENED, 1, notifyByTask);
         taskRepository.enqueue(incidentId, IncidentTaskType.CREATE_ISSUE, 1);
         taskRepository.enqueue(incidentId, IncidentTaskType.ANALYZE, 1);
+    }
+
+    private void enqueueNotice(
+        long incidentId,
+        IncidentTaskType type,
+        int occurrence,
+        BooleanSupplier notifyByTask
+    ) {
+        if (notifyByTask.getAsBoolean()) {
+            taskRepository.enqueue(incidentId, type, occurrence);
+        } else {
+            taskRepository.recordDone(incidentId, type, occurrence, "sent before registration");
+        }
     }
 
     private void resolve(IncidentSignal signal, Incident incident, OffsetDateTime now) {

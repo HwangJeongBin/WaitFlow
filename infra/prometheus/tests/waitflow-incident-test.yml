@@ -1,0 +1,93 @@
+# docker run --rm --entrypoint promtool -v "$PWD/infra/prometheus:/prometheus:ro" prom/prometheus:v2.55.1 \
+#   test rules /prometheus/tests/waitflow-incident-test.yml
+rule_files:
+  - ../rules/waitflow-alerts.yml
+
+evaluation_interval: 15s
+
+tests:
+  - name: 5xx 비율이 높고 요청이 충분하면 1분 뒤 울린다
+    interval: 15s
+    input_series:
+      - series: 'http_server_requests_seconds_count{application="waitflow",uri="/api/v1/slots",status="200"}'
+        values: '0+15x40'
+      - series: 'http_server_requests_seconds_count{application="waitflow",uri="/api/v1/slots",status="500"}'
+        values: '0+15x40'
+    alert_rule_test:
+      - eval_time: 30s
+        alertname: WaitflowHttpServerErrorRateHigh
+        exp_alerts: []
+      - eval_time: 5m
+        alertname: WaitflowHttpServerErrorRateHigh
+        exp_alerts:
+          - exp_labels: {application: waitflow, severity: critical, component: http}
+            exp_annotations:
+              summary: WaitFlow HTTP 5xx rate is high
+              description: More than 5 percent of at least 20 HTTP requests in 5 minutes failed with 5xx for 1 minute.
+
+  - name: 요청이 적거나 actuator 요청뿐이면 5xx, p95, 연결 대기 경보가 울리지 않는다
+    interval: 15s
+    input_series:
+      - series: 'http_server_requests_seconds_count{application="waitflow",uri="/api/v1/slots",status="500"}'
+        values: '0+0.5x40'
+      - series: 'http_server_requests_seconds_bucket{application="waitflow",uri="/api/v1/slots",le="1"}'
+        values: '0+0x40'
+      - series: 'http_server_requests_seconds_bucket{application="waitflow",uri="/api/v1/slots",le="5"}'
+        values: '0+0.5x40'
+      - series: 'http_server_requests_seconds_bucket{application="waitflow",uri="/api/v1/slots",le="+Inf"}'
+        values: '0+0.5x40'
+      - series: 'http_server_requests_seconds_count{application="waitflow",uri="/actuator/prometheus",status="500"}'
+        values: '0+15x40'
+      - series: 'hikaricp_connections_pending{application="waitflow",pool="HikariPool-1"}'
+        values: '3x40'
+    alert_rule_test:
+      - {eval_time: 9m, alertname: WaitflowHttpServerErrorRateHigh, exp_alerts: []}
+      - {eval_time: 9m, alertname: WaitflowHttpLatencyHigh, exp_alerts: []}
+      - {eval_time: 9m, alertname: WaitflowDatabaseConnectionsPending, exp_alerts: []}
+
+  - name: 정상 응답이면 울리지 않는다
+    interval: 15s
+    input_series:
+      - series: 'http_server_requests_seconds_count{application="waitflow",uri="/api/v1/slots",status="200"}'
+        values: '0+100x40'
+      - series: 'http_server_requests_seconds_count{application="waitflow",uri="/api/v1/slots",status="500"}'
+        values: '0+1x40'
+      - series: 'http_server_requests_seconds_bucket{application="waitflow",uri="/api/v1/slots",le="1"}'
+        values: '0+101x40'
+      - series: 'http_server_requests_seconds_bucket{application="waitflow",uri="/api/v1/slots",le="+Inf"}'
+        values: '0+101x40'
+      - series: 'hikaricp_connections_pending{application="waitflow",pool="HikariPool-1"}'
+        values: '0x40'
+    alert_rule_test:
+      - {eval_time: 9m, alertname: WaitflowHttpServerErrorRateHigh, exp_alerts: []}
+      - {eval_time: 9m, alertname: WaitflowHttpLatencyHigh, exp_alerts: []}
+      - {eval_time: 9m, alertname: WaitflowDatabaseConnectionsPending, exp_alerts: []}
+
+  - name: 느린 응답과 연결 대기가 이어지면 각각 울린다
+    interval: 15s
+    input_series:
+      - series: 'http_server_requests_seconds_count{application="waitflow",uri="/api/v1/slots",status="200"}'
+        values: '0+15x40'
+      - series: 'http_server_requests_seconds_bucket{application="waitflow",uri="/api/v1/slots",le="1"}'
+        values: '0+5x40'
+      - series: 'http_server_requests_seconds_bucket{application="waitflow",uri="/api/v1/slots",le="5"}'
+        values: '0+15x40'
+      - series: 'http_server_requests_seconds_bucket{application="waitflow",uri="/api/v1/slots",le="+Inf"}'
+        values: '0+15x40'
+      - series: 'hikaricp_connections_pending{application="waitflow",pool="HikariPool-1"}'
+        values: '3x40'
+    alert_rule_test:
+      - eval_time: 5m
+        alertname: WaitflowHttpLatencyHigh
+        exp_alerts:
+          - exp_labels: {application: waitflow, severity: warning, component: http}
+            exp_annotations:
+              summary: WaitFlow HTTP p95 latency is high
+              description: The p95 of at least 20 HTTP requests in 5 minutes has stayed above 1 second for 2 minutes.
+      - eval_time: 5m
+        alertname: WaitflowDatabaseConnectionsPending
+        exp_alerts:
+          - exp_labels: {application: waitflow, severity: warning, component: database}
+            exp_annotations:
+              summary: WaitFlow requests are waiting for database connections
+              description: Threads have been waiting for a HikariCP connection for 1 minute while requests are arriving.

@@ -77,15 +77,40 @@ groups:
 
       - alert: WaitflowHttpServerErrorRateHigh
         expr: |
-          sum by (application) (rate(http_server_requests_seconds_count{application="waitflow",status=~"5.."}[5m]))
-            / sum by (application) (rate(http_server_requests_seconds_count{application="waitflow"}[5m])) > 0.05
-        for: 5m
+          sum by (application) (rate(http_server_requests_seconds_count{application="waitflow",status=~"5..",uri!~"/actuator.*"}[5m]))
+            / sum by (application) (rate(http_server_requests_seconds_count{application="waitflow",uri!~"/actuator.*"}[5m])) > 0.05
+          and sum by (application) (increase(http_server_requests_seconds_count{application="waitflow",uri!~"/actuator.*"}[5m])) >= 20
+        for: 1m
         labels:
           severity: critical
           component: http
         annotations:
           summary: WaitFlow HTTP 5xx rate is high
-          description: More than 5 percent of HTTP requests have failed with 5xx for 5 minutes.
+          description: More than 5 percent of at least 20 HTTP requests in 5 minutes failed with 5xx for 1 minute.
+
+      - alert: WaitflowHttpLatencyHigh
+        expr: |
+          histogram_quantile(0.95, sum by (application, le) (rate(http_server_requests_seconds_bucket{application="waitflow",uri!~"/actuator.*"}[5m]))) > 1
+          and sum by (application) (increase(http_server_requests_seconds_count{application="waitflow",uri!~"/actuator.*"}[5m])) >= 20
+        for: 2m
+        labels:
+          severity: warning
+          component: http
+        annotations:
+          summary: WaitFlow HTTP p95 latency is high
+          description: The p95 of at least 20 HTTP requests in 5 minutes has stayed above 1 second for 2 minutes.
+
+      - alert: WaitflowDatabaseConnectionsPending
+        expr: |
+          max by (application) (hikaricp_connections_pending{application="waitflow"}) > 0
+          and sum by (application) (increase(http_server_requests_seconds_count{application="waitflow",uri!~"/actuator.*"}[5m])) >= 20
+        for: 1m
+        labels:
+          severity: warning
+          component: database
+        annotations:
+          summary: WaitFlow requests are waiting for database connections
+          description: Threads have been waiting for a HikariCP connection for 1 minute while requests are arriving.
 
       - alert: WaitflowDeadLetterQueueNotEmpty
         expr: waitflow_notification_dlq_messages{application="waitflow"} > 0

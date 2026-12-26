@@ -18,14 +18,14 @@ import org.springframework.web.bind.annotation.RestController;
 @ConditionalOnIncidentEnabled
 public class AlertmanagerWebhookController {
 
-    private final IncidentIngestService ingestService;
+    private final IncidentIntake intake;
     private final byte[] expectedAuthorization;
 
     public AlertmanagerWebhookController(
-        IncidentIngestService ingestService,
+        IncidentIntake intake,
         IncidentProperties properties
     ) {
-        this.ingestService = ingestService;
+        this.intake = intake;
         this.expectedAuthorization = ("Bearer " + properties.webhookToken())
             .getBytes(StandardCharsets.UTF_8);
     }
@@ -41,7 +41,7 @@ public class AlertmanagerWebhookController {
                 "경보 수신 인증에 실패했습니다."
             ));
         }
-        request.alerts().forEach(alert -> ingestService.ingest(alert.toSignal()));
+        request.alerts().forEach(alert -> intake.register(alert.toSignal()));
         return ResponseEntity.accepted().build();
     }
 

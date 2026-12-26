@@ -12,6 +12,7 @@ public record IncidentProperties(
     @DefaultValue("30m") Duration reopenWindow,
     @DefaultValue Worker worker,
     @DefaultValue Notify notification,
+    @DefaultValue Exceptions exceptions,
     @DefaultValue GitHub github,
     @DefaultValue Ai ai
 ) {
@@ -38,8 +39,18 @@ public record IncidentProperties(
     ) {
     }
 
-    /** Slack Incoming Webhook과 호환되는 {@code {"text": ...}} 본문을 보낸다. */
-    public record Notify(@DefaultValue("") String webhookUrl) {
+    /** {@code quietPeriod} 동안 같은 예외가 없으면 복구로 본다. */
+    public record Exceptions(@DefaultValue("10m") Duration quietPeriod) {
+    }
+
+    /**
+     * Slack Incoming Webhook과 호환되는 {@code {"text": ...}} 본문을 보낸다. {@code directAfter} 안에
+     * 장애를 Database에 기록하지 못하면 기록을 기다리지 않고 직접 알린다.
+     */
+    public record Notify(
+        @DefaultValue("") String webhookUrl,
+        @DefaultValue("3s") Duration directAfter
+    ) {
 
         public Notify {
             webhookUrl = webhookUrl.trim();

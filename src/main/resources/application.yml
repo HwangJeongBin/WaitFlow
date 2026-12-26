@@ -97,6 +97,11 @@ management:
         waitflow.slot.cache.operation: true
 
 waitflow:
+  build:
+    git-sha: ${WAITFLOW_BUILD_GIT_SHA:}
+  sentry:
+    dsn: ${SENTRY_DSN:}
+    environment: ${WAITFLOW_SENTRY_ENVIRONMENT:local}
   demo:
     user-password: ${WAITFLOW_DEMO_USER_PASSWORD:}
     schedule:
@@ -153,6 +158,9 @@ waitflow:
     reopen-window: ${WAITFLOW_INCIDENT_REOPEN_WINDOW:30m}
     notification:
       webhook-url: ${WAITFLOW_INCIDENT_NOTIFY_WEBHOOK_URL:}
+      direct-after: ${WAITFLOW_INCIDENT_NOTIFY_DIRECT_AFTER:3s}
+    exceptions:
+      quiet-period: ${WAITFLOW_INCIDENT_EXCEPTION_QUIET_PERIOD:10m}
     github:
       enabled: ${WAITFLOW_INCIDENT_GITHUB_ENABLED:false}
       repository: ${WAITFLOW_INCIDENT_GITHUB_REPOSITORY:}
