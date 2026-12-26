@@ -12,18 +12,13 @@
 ```http
 POST /api/v1/slots/1/reservations
 Idempotency-Key: reservation-create-20261014-0001
-Content-Type: application/json
-
-{
-  "userId": 1
-}
 ```
 
 헤더는 선택 사항이다. 헤더가 없으면 기존 예약 생성 흐름을 그대로 사용한다.
 
 ## 동작
 
-- 최초 요청은 키, `slotId`, `userId`, 선택적인 `waitlistId`를 PostgreSQL에 기록하고
+- 최초 요청은 키, `slotId`, 로그인한 사용자의 `userId`, 선택적인 `waitlistId`를 PostgreSQL에 기록하고
   예약을 생성한다.
 - 같은 키와 같은 요청을 다시 보내면 최초 예약의 `201 Created` 응답을 재사용한다.
 - 같은 키를 다른 `slotId`, `userId` 또는 `waitlistId`에 사용하면

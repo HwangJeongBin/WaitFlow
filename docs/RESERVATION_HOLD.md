@@ -11,11 +11,6 @@ Redis TTL로 자동 만료되며 실제 예약과 Slot 카운트는 PostgreSQL�
 
 ```http
 POST /api/v1/slots/1/holds
-Content-Type: application/json
-
-{
-  "userId": 1
-}
 ```
 
 ```json
@@ -40,10 +35,10 @@ POST /api/v1/holds/{holdId}/confirm
 ### 사용자 활성 Hold 조회
 
 ```http
-GET /api/v1/users/{userId}/holds/active
+GET /api/v1/me/holds/active
 ```
 
-활성 Hold가 있으면 Hold 응답을 `200 OK`, 없으면 `204 No Content`로 반환한다. 사용자당 활성
+조회 대상은 로그인한 사용자다. 활성 Hold가 있으면 Hold 응답을 `200 OK`, 없으면 `204 No Content`로 반환한다. 사용자당 활성
 Hold는 하나만 허용하므로 브라우저 저장값이 없어도 이 응답으로 진행 중 흐름을 복구할 수 있다.
 
 ### Hold 취소

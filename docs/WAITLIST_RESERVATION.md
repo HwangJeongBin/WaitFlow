@@ -7,7 +7,7 @@
 
 ## 예약 요청
 
-`waitlistId`는 선택 사항이다. 일반 예약은 기존처럼 `userId`만 전달한다.
+`waitlistId`는 선택 사항이다. 일반 예약은 본문 없이 요청한다. 예약자는 로그인한 사용자다.
 
 ```http
 POST /api/v1/slots/1/reservations
@@ -17,7 +17,6 @@ Idempotency-Key: waitlist-reservation-20261014-0001
 
 ```json
 {
-  "userId": 2,
   "waitlistId": 15
 }
 ```

@@ -17,7 +17,6 @@ Content-Type: application/json
 
 ```json
 {
-  "userId": 1,
   "serviceName": "Premium Wash",
   "availableFrom": "2026-10-25T18:00:00+09:00",
   "availableUntil": "2026-10-25T21:00:00+09:00"

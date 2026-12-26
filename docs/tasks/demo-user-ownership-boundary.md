@@ -1,5 +1,8 @@
 # Demo User Ownership Boundary
 
+> **후속 변경**: 사용자 HTTP Basic과 요청의 `userId`는 서버 Session 로그인으로 대체됐다. 현재 동작은
+> [사용자 로그인](../USER_LOGIN.md)을 기준으로 한다.
+
 > **후속 변경**: 이 작업의 Header 기반 사용자 컨텍스트는
 > [Authenticated User Principal](authenticated-user-principal.md) 작업에서 인증 Principal로
 > 교체됐다. Service 소유권 검증은 그대로 유지한다.

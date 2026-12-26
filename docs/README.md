@@ -25,6 +25,7 @@
 
 - [예약 생성 Idempotency](IDEMPOTENCY.md)
 - [Redis TTL 예약 Hold](RESERVATION_HOLD.md)
+- [사용자 로그인](USER_LOGIN.md)
 - [조건 기반 Waitlist](CONDITIONAL_WAITLIST.md)
 - [Waitlist 재예약 연결](WAITLIST_RESERVATION.md)
 
