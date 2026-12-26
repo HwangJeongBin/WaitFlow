@@ -1,0 +1,66 @@
+# 다른 프로젝트가 5432, 6379, 8080 등을 이미 쓰고 있을 때 WaitFlow를 따로 띄우는 설정이다.
+#   docker compose -f compose.yaml -f compose.isolated.yaml --profile app --profile observability up -d --build backend prometheus alertmanager
+# 볼륨과 컨테이너 이름이 기본 실행과 겹치지 않고, 열린 포트는 이 PC에서만 접근할 수 있다.
+# backend에 host.docker.internal이라는 별칭을 주어 Prometheus와 Alertmanager 설정을 그대로 쓴다.
+name: ${WAITFLOW_ISOLATED_PROJECT:-waitflow-isolated}
+
+services:
+  backend:
+    container_name: !reset null
+    ports: !override
+      - "127.0.0.1:${WAITFLOW_ISOLATED_BACKEND_PORT:-18080}:8080"
+    environment:
+      WAITFLOW_TRUSTED_PROXIES: "10[.]231[.]78[.]2"
+    networks:
+      default:
+        aliases:
+          - host.docker.internal
+      proxy:
+        ipv4_address: 10.231.78.3
+
+  frontend:
+    container_name: !reset null
+    ports: !override
+      - "127.0.0.1:${WAITFLOW_ISOLATED_FRONTEND_PORT:-15173}:80"
+    networks:
+      proxy:
+        ipv4_address: 10.231.78.2
+
+  postgres:
+    container_name: !reset null
+    ports: !reset []
+
+  redis:
+    container_name: !reset null
+    ports: !reset []
+
+  rabbitmq:
+    container_name: !reset null
+    ports: !reset []
+
+  k6:
+    extra_hosts: !reset []
+
+  prometheus:
+    container_name: !reset null
+    extra_hosts: !reset []
+    ports: !override
+      - "127.0.0.1:${WAITFLOW_ISOLATED_PROMETHEUS_PORT:-19090}:9090"
+
+  alertmanager:
+    container_name: !reset null
+    extra_hosts: !reset []
+    ports: !override
+      - "127.0.0.1:${WAITFLOW_ISOLATED_ALERTMANAGER_PORT:-19093}:9093"
+
+  grafana:
+    container_name: !reset null
+    ports: !override
+      - "127.0.0.1:${WAITFLOW_ISOLATED_GRAFANA_PORT:-13000}:3000"
+
+# 기본 실행의 고정 대역과 겹치면 두 Stack을 함께 띄울 수 없다.
+networks:
+  proxy:
+    ipam:
+      config: !override
+        - subnet: 10.231.78.0/29

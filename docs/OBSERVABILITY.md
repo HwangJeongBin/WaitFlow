@@ -220,6 +220,16 @@ Invoke-RestMethod `
    `WAITFLOW_INCIDENT_GITHUB_*`, AI 분석은 `WAITFLOW_INCIDENT_AI_ENABLED`와 Claude 인증이다.
    GitHub Token은 대상 저장소 하나의 Issues 쓰기 권한만 준다.
 
+다른 프로젝트가 5432, 6379, 8080 같은 포트를 쓰고 있으면 `compose.isolated.yaml`을 함께 지정한다.
+컨테이너 이름과 볼륨이 기본 실행과 겹치지 않고, 포트는 이 PC에서만 열린다.
+
+```powershell
+docker compose -f compose.yaml -f compose.isolated.yaml --profile app --profile observability up -d --build --wait backend prometheus alertmanager
+```
+
+Backend는 `http://127.0.0.1:18080`, Prometheus는 `http://127.0.0.1:19090`, Alertmanager는
+`http://127.0.0.1:19093`이다.
+
 자동으로 실행하는 조치는 별도로 켜는 [DLQ 자동 재처리](DLQ_OPERATIONS.md#자동-재처리)뿐이다.
 
 ## 로컬 실행 검증 결과
