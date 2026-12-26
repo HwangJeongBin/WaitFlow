@@ -2,6 +2,7 @@ package com.waitflow.incident;
 
 import static org.assertj.core.api.Assertions.assertThat;
 
+import com.waitflow.incident.analysis.IncidentAnalyzer;
 import com.waitflow.incident.change.ChangeCollector;
 import com.waitflow.incident.change.DeploymentRecorder;
 import com.waitflow.incident.exception.ExceptionIncidentMonitor;
@@ -54,6 +55,7 @@ class IncidentDisabledByDefaultIntegrationTest {
             IncidentTaskRunner.class,
             IncidentNotifier.class,
             GitHubIssueClient.class,
+            IncidentAnalyzer.class,
             GitHubChangeClient.class,
             DeploymentRecorder.class,
             ChangeCollector.class
