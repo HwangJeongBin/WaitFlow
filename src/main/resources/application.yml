@@ -55,6 +55,10 @@ spring:
 server:
   # 프록시가 전달한 X-Forwarded-Proto로 HTTPS 여부를 판단해 Cookie의 Secure 속성을 켠다.
   forward-headers-strategy: native
+  tomcat:
+    remoteip:
+      # 여기에 맞는 주소에서 온 X-Forwarded-* 만 믿는다. 기본값은 같은 PC의 Proxy다.
+      internal-proxies: "${WAITFLOW_TRUSTED_PROXIES:127[.]0[.]0[.]1|::1|0:0:0:0:0:0:0:1}"
   servlet:
     session:
       timeout: ${WAITFLOW_SESSION_TIMEOUT:30m}
