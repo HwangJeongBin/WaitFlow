@@ -91,6 +91,91 @@ afterEach(() => {
   sessionStorage.clear()
   window.history.replaceState(null, '', '/')
   vi.restoreAllMocks()
+  vi.unstubAllGlobals()
+})
+
+describe('mobile booking action', () => {
+  class FakeIntersectionObserver {
+    static instances: FakeIntersectionObserver[] = []
+    observed: Element[] = []
+    disconnected = false
+
+    constructor(private readonly callback: IntersectionObserverCallback) {
+      FakeIntersectionObserver.instances.push(this)
+    }
+
+    observe(element: Element) { this.observed.push(element) }
+    unobserve() {}
+    takeRecords() { return [] }
+    disconnect() { this.disconnected = true }
+
+    emit(isIntersecting: boolean) {
+      act(() => this.callback(
+        [{ isIntersecting } as IntersectionObserverEntry],
+        this as unknown as IntersectionObserver,
+      ))
+    }
+  }
+
+  function activeObservers() {
+    return FakeIntersectionObserver.instances.filter((observer) => !observer.disconnected)
+  }
+
+  async function findActiveObserver() {
+    return waitFor(() => {
+      const [observer, ...others] = activeObservers()
+      expect(others).toHaveLength(0)
+      if (!observer) throw new Error('활성 IntersectionObserver가 없습니다.')
+      return observer
+    })
+  }
+
+  function useFakeObserver() {
+    FakeIntersectionObserver.instances = []
+    vi.stubGlobal('IntersectionObserver', FakeIntersectionObserver)
+  }
+
+  it('observes the booking section after the session is restored', async () => {
+    useFakeObserver()
+    mockInitialData()
+    render(<App />)
+    await screen.findByText(user.name)
+
+    const observer = await findActiveObserver()
+    expect(observer.observed).toEqual([document.getElementById('booking')])
+    expect(screen.queryByLabelText('모바일 예약 요약')).toBeNull()
+
+    observer.emit(true)
+    expect(screen.getByLabelText('모바일 예약 요약')).toBeTruthy()
+    observer.emit(false)
+    expect(screen.queryByLabelText('모바일 예약 요약')).toBeNull()
+  })
+
+  it('disconnects and resets on logout, then observes the new section after login', async () => {
+    useFakeObserver()
+    mockInitialData()
+    vi.spyOn(api, 'loginUser').mockResolvedValue(user)
+    const browserUser = userEvent.setup()
+    render(<App />)
+    await screen.findByText(user.name)
+    const firstObserver = await findActiveObserver()
+    firstObserver.emit(true)
+
+    await browserUser.click(screen.getByRole('button', { name: '로그아웃' }))
+    expect(await screen.findByRole('heading', { name: '고객 로그인' })).toBeTruthy()
+    expect(firstObserver.disconnected).toBe(true)
+    expect(activeObservers()).toHaveLength(0)
+
+    await browserUser.type(screen.getByLabelText('비밀번호'), 'test-password')
+    await browserUser.click(screen.getByRole('button', { name: '로그인' }))
+    await screen.findByText(user.name)
+    const nextObserver = await findActiveObserver()
+    expect(nextObserver.observed).toEqual([document.getElementById('booking')])
+    expect(screen.queryByLabelText('모바일 예약 요약')).toBeNull()
+
+    nextObserver.emit(true)
+    expect(screen.getByLabelText('모바일 예약 요약')).toBeTruthy()
+  })
 })
 
 describe('mobile customer navigation', () => {

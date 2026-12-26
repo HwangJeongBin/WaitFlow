@@ -118,8 +118,10 @@ function App() {
     }
   }, [])
 
+  const customerSignedIn = customerSession !== null
   useEffect(() => {
-    if (adminMode) {
+    if (customerChecking) return
+    if (adminMode || !customerSignedIn) {
       setBookingInView(false)
       return
     }
@@ -132,7 +134,7 @@ function App() {
     }, { threshold: 0.01 })
     observer.observe(bookingSection)
     return () => observer.disconnect()
-  }, [adminMode])
+  }, [adminMode, customerChecking, customerSignedIn])
 
   const loadActivity = useCallback(async (userId: number) => {
     setActivityLoading(true)
