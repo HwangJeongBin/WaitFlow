@@ -10,6 +10,9 @@ import com.waitflow.reservation.dto.ReservationHoldResponse;
 import com.waitflow.reservation.dto.ReservationResponse;
 import com.waitflow.reservation.repository.ReservationRepository;
 import com.waitflow.slot.repository.SlotRepository;
+import com.waitflow.waitlist.domain.Waitlist;
+import com.waitflow.waitlist.domain.WaitlistStatus;
+import com.waitflow.waitlist.repository.WaitlistRepository;
 import java.time.Duration;
 import java.util.HashSet;
 import java.util.List;
@@ -85,6 +88,9 @@ class ReservationHoldControllerIntegrationTest {
     @Autowired
     private SlotRepository slotRepository;
 
+    @Autowired
+    private WaitlistRepository waitlistRepository;
+
     @BeforeEach
     void clearRedis() {
         redisTemplate.getConnectionFactory()
@@ -121,6 +127,47 @@ class ReservationHoldControllerIntegrationTest {
         )).isEqualTo(1);
         assertThat(slotRepository.findById(1L).orElseThrow().getReservedCount()).isEqualTo(1);
         assertThat(redisTemplate.hasKey(HOLD_DATA_KEY_PREFIX + hold.holdId())).isFalse();
+    }
+
+    @Test
+    void requeuesNotifiedUsersWhenConfirmedHoldTakesLastCapacity() {
+        Waitlist notified = saveNotifiedWaitlist(3L, 1L);
+
+        confirmNewHold(1L, 1L);
+
+        Waitlist requeued = waitlistRepository.findById(notified.getId()).orElseThrow();
+        assertThat(requeued.getStatus()).isEqualTo(WaitlistStatus.WAITING);
+        assertThat(requeued.getMatchedSlotId()).isNull();
+        assertThat(requeued.getNotifiedAt()).isNull();
+    }
+
+    @Test
+    void keepsNotifiedUsersWhenConfirmedHoldLeavesCapacity() {
+        Waitlist notified = saveNotifiedWaitlist(3L, 2L);
+
+        confirmNewHold(2L, 1L);
+
+        assertThat(waitlistRepository.findById(notified.getId()).orElseThrow().getStatus())
+            .isEqualTo(WaitlistStatus.NOTIFIED);
+    }
+
+    @Test
+    void notifiesUserAgainWhenReservationMadeFromHoldIsCanceled() {
+        Waitlist notified = saveNotifiedWaitlist(3L, 1L);
+        ReservationResponse reservation = confirmNewHold(1L, 1L);
+
+        ResponseEntity<Void> canceled = restTemplate.exchange(
+            "/api/v1/reservations/{reservationId}",
+            HttpMethod.DELETE,
+            userEntity(1L),
+            Void.class,
+            reservation.reservationId()
+        );
+
+        assertThat(canceled.getStatusCode()).isEqualTo(HttpStatus.NO_CONTENT);
+        Waitlist renotified = waitlistRepository.findById(notified.getId()).orElseThrow();
+        assertThat(renotified.getStatus()).isEqualTo(WaitlistStatus.NOTIFIED);
+        assertThat(renotified.getNotifiedAt()).isAfter(notified.getNotifiedAt());
     }
 
     @Test
@@ -325,6 +372,25 @@ class ReservationHoldControllerIntegrationTest {
         int reservedCount = slotRepository.findById(1L).orElseThrow().getReservedCount();
         assertThat(activeReservations).isIn(0L, 1L);
         assertThat(reservedCount).isEqualTo(Math.toIntExact(activeReservations));
+    }
+
+    private Waitlist saveNotifiedWaitlist(long userId, long slotId) {
+        Waitlist waitlist = Waitlist.create(userId, slotId);
+        waitlist.markNotified();
+        waitlist = waitlistRepository.saveAndFlush(waitlist);
+        return waitlistRepository.findById(waitlist.getId()).orElseThrow();
+    }
+
+    private ReservationResponse confirmNewHold(long slotId, long userId) {
+        ReservationHoldResponse hold = createHold(slotId, userId).getBody();
+        assertThat(hold).isNotNull();
+        ResponseEntity<ReservationResponse> confirmed = confirmHold(
+            hold.holdId(),
+            ReservationResponse.class
+        );
+        assertThat(confirmed.getStatusCode()).isEqualTo(HttpStatus.CREATED);
+        assertThat(confirmed.getBody()).isNotNull();
+        return confirmed.getBody();
     }
 
     private ResponseEntity<ReservationHoldResponse> createHold(long slotId, long userId) {

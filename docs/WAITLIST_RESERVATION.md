@@ -46,7 +46,8 @@ notifiedAt -> null
 
 Slot에 여유 Capacity가 남아 있으면 아직 예약 기회가 있으므로 다른 대기자의
 `NOTIFIED` 상태를 유지한다. Waitlist를 사용하지 않은 일반 예약이 마지막 Capacity를
-차지한 경우에도 해당 Slot을 알림받은 대기자를 동일하게 재대기시킨다.
+차지한 경우에도 해당 Slot을 알림받은 대기자를 동일하게 재대기시킨다. Hold 확정과 예약
+일정 변경으로 마지막 Capacity가 찬 경우도 같으며, 예약과 같은 Transaction에서 처리한다.
 
 ## 멱등성
 
