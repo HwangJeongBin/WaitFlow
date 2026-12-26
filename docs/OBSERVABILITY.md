@@ -223,8 +223,17 @@ Invoke-RestMethod `
 3. `.env`에 `WAITFLOW_ALERTMANAGER_CONFIG=alertmanager-incident.yml`,
    `WAITFLOW_INCIDENT_ENABLED=true`, 1번과 같은 `WAITFLOW_INCIDENT_WEBHOOK_TOKEN`을 둔다.
 4. 필요한 기능만 켠다. 알림은 `WAITFLOW_INCIDENT_NOTIFY_WEBHOOK_URL`, Issue는
-   `WAITFLOW_INCIDENT_GITHUB_*`, AI 분석은 `WAITFLOW_INCIDENT_AI_ENABLED`와 Claude 인증이다.
+   `WAITFLOW_INCIDENT_GITHUB_*`, AI 분석은 `WAITFLOW_INCIDENT_AI_ENABLED`다.
    GitHub Token은 대상 저장소 하나의 Issues 쓰기 권한만 준다.
+5. AI는 `WAITFLOW_INCIDENT_AI_PROVIDER`로 하나만 고른다. 고르지 않은 쪽의 키는 없어도 된다.
+
+| 값 | 기본 모델 | 인증 | 실제 호출 확인 |
+|---|---|---|---|
+| `claude`(기본값) | `claude-opus-5-6` | `ANTHROPIC_API_KEY` | 미확인 |
+| `gemini` | `gemini-3.8-flash` | `GEMINI_API_KEY` | 미확인 |
+
+`WAITFLOW_INCIDENT_AI_MODEL`을 비우면 기본 모델을 쓴다. 호출은 최근 24시간에 5번까지이며 재시도도 센다.
+Gemini 무료 등급으로 보낸 자료는 [Google 제품 개선에 쓰일 수 있다](https://aistudio.google.com/docs/pricing).
 
 다른 프로젝트가 5432, 6379, 8080 같은 포트를 쓰고 있으면 `compose.isolated.yaml`을 함께 지정한다.
 컨테이너 이름과 볼륨이 기본 실행과 겹치지 않고, 포트는 이 PC에서만 열린다.

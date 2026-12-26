@@ -1,6 +1,6 @@
 # 장애 자동 대응
 
-> **상태**: 자동 테스트 통과, 실제 Slack·GitHub·Claude 연동은 미확인
+> **상태**: 자동 테스트 통과, 실제 Slack·GitHub·Claude·Gemini 연동은 미확인
 >
 > **관련 Issue**: 없음
 
@@ -45,6 +45,7 @@ Prometheus 경보는 Alertmanager UI나 외부 Webhook까지만 전달된다. �
 - **재발**: 복구 후 30분 안에 다시 발생하면 같은 장애와 Issue를 이어 쓴다.
 - **AI**: Tool을 주지 않고 구조화된 글만 받는다. 허용한 지표, health, 경고 로그의 시각·레벨·Logger·예외
   이름, 과거 장애만 보내며 로그 메시지 본문은 보내지 않는다. 24시간 호출 수를 제한한다.
+  Claude와 Gemini 중 설정한 하나만 만들며, 두 구현은 같은 자료, 지시문, 결과 형식을 쓴다.
 
 ### 예외 즉시 감지
 
@@ -84,7 +85,8 @@ Prometheus 경보는 Alertmanager UI나 외부 Webhook까지만 전달된다. �
 - [x] 경보 규칙과 Alertmanager 설정 검사
 - [x] 예외 즉시 등록, Database 우회 알림, Sentry 전송
 - [x] 5xx, p95, 연결 대기 경보와 최소 요청 수 조건
-- [ ] 실제 Slack, GitHub, Claude, Sentry 연결 확인
+- [x] Gemini 분석 구현과 대역 서버 테스트
+- [ ] 실제 Slack, GitHub, AI, Sentry 연결 확인
 
 ## 완료 조건
 
@@ -95,11 +97,11 @@ Prometheus 경보는 Alertmanager UI나 외부 Webhook까지만 전달된다. �
 ## 검증 계획
 
 ```powershell
-.\mvnw.cmd "-Dtest=IncidentResponseIntegrationTest,ClaudeIncidentAnalyzerTest,FlywayMigrationIntegrationTest" test
+.\mvnw.cmd "-Dtest=IncidentResponseIntegrationTest,ClaudeIncidentAnalyzerTest,GeminiIncidentAnalyzerTest,IncidentAnalyzerSelectionTest,FlywayMigrationIntegrationTest" test
 .\mvnw.cmd test
 ```
 
-자동 테스트는 로컬 대역 서버를 쓰며 실제 Slack, GitHub, Claude API를 호출하지 않는다.
+자동 테스트는 로컬 대역 서버를 쓰며 실제 Slack, GitHub, Claude, Gemini API를 호출하지 않는다.
 
 ## 실제 결과
 
@@ -122,5 +124,6 @@ Prometheus 경보는 Alertmanager UI나 외부 Webhook까지만 전달된다. �
 시간 초과한 두 테스트는 20초 안에 비동기 전달이 끝나기를 기다린다. 당시 다른 작업의 Maven 테스트도 함께
 돌고 있었다. 부하 때문으로 보이지만 원인을 따로 측정하지는 않았다. 테스트 조건은 바꾸지 않았다.
 
-실제 Slack 전송, GitHub Issue 생성, Claude API 호출과 Alertmanager에서 Backend까지의 전체 연결은 아직
-확인하지 않았다.
+실제 Slack 전송, GitHub Issue 생성, Claude와 Gemini API 호출, Alertmanager에서 Backend까지의 전체 연결은
+아직 확인하지 않았다. Gemini 요청 형식은 공식 문서와 공개 스키마에만 맞췄고, 실제 서버가 받아들이는지는
+모른다. 무료 등급의 호출 한도는 공식 문서에 숫자가 없어 429가 오면 기존 재시도 규칙을 따른다.
