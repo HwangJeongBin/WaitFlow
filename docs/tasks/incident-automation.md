@@ -98,7 +98,7 @@ Prometheus 경보는 Alertmanager UI나 외부 Webhook까지만 전달된다. �
 - 설정 변경, 데이터 증가, 외부 서비스 장애처럼 PR이 아닌 원인은 후보에 나타나지 않는다.
 - `COLLECT_CHANGES` 작업이 남은 채 V18 이전 버전으로 되돌리면 그 버전은 이 작업을 처리하지 못한다.
 - 후보 수와 자료 크기 상한은 측정하지 않고 정한 값이다.
-- 병합 방식별 `merge_commit_sha`와 읽기 토큰 권한은 문서로만 확인했다. 실제 GitHub 호출로는 확인하지 않았다.
+- 원인 후보 수집은 일반 merge commit으로만 실제 확인했다. squash와 rebase 병합은 문서로만 확인했다.
 
 ## 구현 단계
 
@@ -113,6 +113,8 @@ Prometheus 경보는 Alertmanager UI나 외부 Webhook까지만 전달된다. �
 - [x] V18 Migration, 배포 기록, 원인 후보 PR 수집과 AI 답 검사
 - [x] 실제 Alertmanager, Backend, Slack 연결과 장애 상황별 알림 확인
 - [x] 장애 처리 전용 Connection Pool
+- [x] 정상 부하 5회와 장애 버전 예행
+- [ ] 장애 버전 부하 5회와 원인 PR 정답 수
 - [ ] 실제 GitHub Issue, AI, Sentry 화면 확인
 
 ## 완료 조건
@@ -151,6 +153,8 @@ Prometheus 경보는 Alertmanager UI나 외부 Webhook까지만 전달된다. �
 시간 초과한 두 테스트는 20초 안에 비동기 전달이 끝나기를 기다린다. 당시 다른 작업의 Maven 테스트도 함께
 돌고 있었다. 부하 때문으로 보이지만 원인을 따로 측정하지는 않았다. 테스트 조건은 바꾸지 않았다.
 
+장애 처리 전용 Connection Pool을 더한 뒤 2026-12-27에 `.\mvnw.cmd test`를 실행해 280개가 모두 통과했다.
+
 ### 실제 연결
 
 2026-12-27 `b0d9d0a`를 `compose.isolated.yaml`로 띄우고 실제 Slack과 GitHub에 연결했다. AI는 껐다. 각 1회 실행이며
@@ -171,3 +175,8 @@ Prometheus 경보는 Alertmanager UI나 외부 Webhook까지만 전달된다. �
 맞춰 나가므로 실제 회복보다 늦다.
 
 GitHub Issue 생성과 댓글, AI 분석은 아직 실제로 확인하지 않았다.
+
+### 부하
+
+정상 버전에 같은 부하를 5회 주었을 때 오탐은 0건이었다. 장애 버전 예행에서 Connection Pool을 나누기 전후를
+비교한 값과 한계는 [장애 자동 대응 부하 검증](../experiments/INCIDENT_LOAD.md)에 적었다.
