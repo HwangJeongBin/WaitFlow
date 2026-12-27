@@ -106,7 +106,8 @@ Prometheus 경보는 Alertmanager UI나 외부 Webhook까지만 전달된다. �
 - [x] 예외 즉시 등록, Database 우회 알림, Sentry 전송
 - [x] 5xx, p95, 연결 대기 경보와 최소 요청 수 조건
 - [x] V18 Migration, 배포 기록, 원인 후보 PR 수집과 AI 답 검사
-- [ ] 실제 Slack, GitHub, Claude, Sentry 연결 확인
+- [x] 실제 Alertmanager, Backend, Slack 연결과 장애 상황별 알림 확인
+- [ ] 실제 GitHub Issue, AI, Sentry 화면 확인
 
 ## 완료 조건
 
@@ -144,5 +145,23 @@ Prometheus 경보는 Alertmanager UI나 외부 Webhook까지만 전달된다. �
 시간 초과한 두 테스트는 20초 안에 비동기 전달이 끝나기를 기다린다. 당시 다른 작업의 Maven 테스트도 함께
 돌고 있었다. 부하 때문으로 보이지만 원인을 따로 측정하지는 않았다. 테스트 조건은 바꾸지 않았다.
 
-실제 Slack 전송, GitHub Issue 생성, Claude API 호출과 Alertmanager에서 Backend까지의 전체 연결은 아직
-확인하지 않았다.
+### 실제 연결
+
+2026-12-27 `b0d9d0a`를 `compose.isolated.yaml`로 띄우고 실제 Slack과 GitHub에 연결했다. AI는 껐다. 각 1회 실행이며
+시각은 Database 기록이다. Slack은 웹훅이 요청을 받은 것까지 확인했고 채널 화면은 보지 못했다.
+
+| 상황 | 결과 |
+| --- | --- |
+| DLQ에 메시지 1개 | 09:00:29 투입, 09:01:38 경보, 09:01:53.9 Slack 전송. 약 85초 |
+| 같은 경보 웹훅 5회 재전송과 메시지 1개 추가 | 장애 1건, 작업 4개 그대로, 추가 알림 없음 |
+| 메시지 제거 | 해결 알림 1건. 해결 처리까지 약 4분 |
+| Backend 중지 | 84초 안에 Alertmanager가 Slack으로 직접 전송. 재시작 뒤 장애 1건 등록 |
+| PostgreSQL 중지 뒤 요청 6개 | 모두 30초 뒤 500. 우회 경로로 최초 알림 1건, 복구 뒤 장애 1건 등록 |
+| Slack 주소를 연결되지 않는 주소로 변경 | 2회 실패를 기록하고 주소를 되돌린 뒤 재발, 해결 알림을 각 1건 전송 |
+| Sentry | 직접 보낸 시험 이벤트를 200으로 받음. Backend가 보낸 예외는 화면으로 확인하지 못함 |
+| GitHub Issue | 생성 실패. 토큰에 저장소 접근 권한이 없어 404. 알림은 정상으로 나감 |
+
+경보는 조건이 1분 이어져야 울리고 Alertmanager가 10초를 더 묶는다. 해결 알림은 `group_interval` 5분 주기에
+맞춰 나가므로 실제 회복보다 늦다.
+
+GitHub Issue 생성과 댓글, AI 분석은 아직 실제로 확인하지 않았다.
