@@ -114,7 +114,8 @@ Prometheus 경보는 Alertmanager UI나 외부 Webhook까지만 전달된다. �
 - [x] 실제 Alertmanager, Backend, Slack 연결과 장애 상황별 알림 확인
 - [x] 장애 처리 전용 Connection Pool
 - [x] 정상 부하 5회와 장애 버전 예행
-- [ ] 장애 버전 부하 5회와 원인 PR 정답 수
+- [x] 장애 버전 부하 5회와 되돌린 뒤 회복
+- [ ] AI를 켠 장애 부하와 원인 PR 정답 수
 - [x] 실제 GitHub Issue 생성, 해결과 재발 댓글
 - [ ] 실제 AI 댓글, Slack과 Sentry 화면 확인
 
@@ -190,4 +191,4 @@ Issue 목록에서 1건, 댓글 3개를 확인했고 Database의 작업은 모�
 ### 부하
 
 정상 버전에 같은 부하를 5회 주었을 때 오탐은 0건이었다. 장애 버전 예행에서 Connection Pool을 나누기 전후를
-비교한 값과 한계는 [장애 자동 대응 부하 검증](../experiments/INCIDENT_LOAD.md)에 적었다.
+비교했고, 나눈 뒤 5회 반복에서 첫 오류부터 Slack까지 중앙값 1.4초, Issue까지 2.0초였다. 조건과 한계는 [장애 자동 대응 부하 검증](../experiments/INCIDENT_LOAD.md)에 적었다.
