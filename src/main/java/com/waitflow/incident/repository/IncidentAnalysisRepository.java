@@ -1,7 +1,9 @@
 package com.waitflow.incident.repository;
 
 import com.waitflow.incident.config.ConditionalOnIncidentEnabled;
+import com.waitflow.incident.config.IncidentDatabaseConfiguration;
 import java.util.Optional;
+import org.springframework.beans.factory.annotation.Qualifier;
 import org.springframework.jdbc.core.simple.JdbcClient;
 import org.springframework.stereotype.Repository;
 import org.springframework.transaction.annotation.Transactional;
@@ -12,7 +14,9 @@ public class IncidentAnalysisRepository {
 
     private final JdbcClient jdbcClient;
 
-    public IncidentAnalysisRepository(JdbcClient jdbcClient) {
+    public IncidentAnalysisRepository(
+        @Qualifier(IncidentDatabaseConfiguration.JDBC_CLIENT) JdbcClient jdbcClient
+    ) {
         this.jdbcClient = jdbcClient;
     }
 
@@ -41,7 +45,7 @@ public class IncidentAnalysisRepository {
     }
 
     /** 최근 24시간 호출이 한도 미만일 때만 호출 1건을 예약한다. 실패한 호출도 한도에 포함된다. */
-    @Transactional
+    @Transactional(IncidentDatabaseConfiguration.TRANSACTION_MANAGER)
     public boolean reserveCall(long incidentId, int maxCallsPerDay) {
         jdbcClient.sql("""
             SELECT 1 FROM (

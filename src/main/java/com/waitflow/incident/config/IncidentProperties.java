@@ -10,6 +10,7 @@ import org.springframework.boot.context.properties.bind.DefaultValue;
 public record IncidentProperties(
     String webhookToken,
     @DefaultValue("30m") Duration reopenWindow,
+    @DefaultValue Database database,
     @DefaultValue Worker worker,
     @DefaultValue Notify notification,
     @DefaultValue Exceptions exceptions,
@@ -27,6 +28,13 @@ public record IncidentProperties(
             );
         }
         webhookToken = webhookToken.trim();
+    }
+
+    /** 장애 처리 전용 Connection Pool. 기본 Pool과 별도로 Connection을 더 쓴다. */
+    public record Database(
+        @DefaultValue("3") int maximumPoolSize,
+        @DefaultValue("5s") Duration connectionTimeout
+    ) {
     }
 
     public record Worker(

@@ -1,9 +1,11 @@
 package com.waitflow.incident.change;
 
 import com.waitflow.incident.config.ConditionalOnIncidentEnabled;
+import com.waitflow.incident.config.IncidentDatabaseConfiguration;
 import java.time.OffsetDateTime;
 import java.util.List;
 import java.util.Optional;
+import org.springframework.beans.factory.annotation.Qualifier;
 import org.springframework.jdbc.core.simple.JdbcClient;
 import org.springframework.stereotype.Repository;
 
@@ -13,7 +15,9 @@ public class DeploymentRepository {
 
     private final JdbcClient jdbcClient;
 
-    public DeploymentRepository(JdbcClient jdbcClient) {
+    public DeploymentRepository(
+        @Qualifier(IncidentDatabaseConfiguration.JDBC_CLIENT) JdbcClient jdbcClient
+    ) {
         this.jdbcClient = jdbcClient;
     }
 
