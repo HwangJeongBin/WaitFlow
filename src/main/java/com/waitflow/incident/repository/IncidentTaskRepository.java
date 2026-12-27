@@ -1,6 +1,7 @@
 package com.waitflow.incident.repository;
 
 import com.waitflow.incident.config.ConditionalOnIncidentEnabled;
+import com.waitflow.incident.config.IncidentDatabaseConfiguration;
 import com.waitflow.incident.domain.ClaimedIncidentTask;
 import com.waitflow.incident.domain.IncidentTaskStatus;
 import com.waitflow.incident.domain.IncidentTaskType;
@@ -8,6 +9,7 @@ import java.time.Duration;
 import java.util.Collection;
 import java.util.Optional;
 import java.util.UUID;
+import org.springframework.beans.factory.annotation.Qualifier;
 import org.springframework.jdbc.core.simple.JdbcClient;
 import org.springframework.stereotype.Repository;
 
@@ -20,7 +22,9 @@ public class IncidentTaskRepository {
 
     private final JdbcClient jdbcClient;
 
-    public IncidentTaskRepository(JdbcClient jdbcClient) {
+    public IncidentTaskRepository(
+        @Qualifier(IncidentDatabaseConfiguration.JDBC_CLIENT) JdbcClient jdbcClient
+    ) {
         this.jdbcClient = jdbcClient;
     }
 

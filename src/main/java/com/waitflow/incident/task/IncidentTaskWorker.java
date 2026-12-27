@@ -1,6 +1,7 @@
 package com.waitflow.incident.task;
 
 import com.waitflow.incident.config.ConditionalOnIncidentEnabled;
+import com.waitflow.incident.config.IncidentDatabaseConfiguration;
 import com.waitflow.incident.config.IncidentProperties;
 import com.waitflow.incident.domain.ClaimedIncidentTask;
 import com.waitflow.incident.domain.IncidentTaskStatus;
@@ -12,7 +13,9 @@ import java.util.Collection;
 import java.util.Optional;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
+import org.springframework.beans.factory.annotation.Qualifier;
 import org.springframework.stereotype.Component;
+import org.springframework.transaction.PlatformTransactionManager;
 import org.springframework.transaction.support.TransactionTemplate;
 
 @Component
@@ -33,13 +36,14 @@ public class IncidentTaskWorker {
         IncidentTaskHandler handler,
         IncidentProperties properties,
         MeterRegistry meterRegistry,
-        TransactionTemplate transactionTemplate
+        @Qualifier(IncidentDatabaseConfiguration.TRANSACTION_MANAGER)
+        PlatformTransactionManager transactionManager
     ) {
         this.taskRepository = taskRepository;
         this.handler = handler;
         this.properties = properties;
         this.meterRegistry = meterRegistry;
-        this.transactionTemplate = transactionTemplate;
+        this.transactionTemplate = new TransactionTemplate(transactionManager);
     }
 
     /** 작업 1건을 처리한다. 처리할 작업이 없으면 false를 반환한다. */

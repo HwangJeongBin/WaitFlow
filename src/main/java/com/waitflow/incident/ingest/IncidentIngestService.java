@@ -2,6 +2,7 @@ package com.waitflow.incident.ingest;
 
 import com.waitflow.common.build.BuildVersion;
 import com.waitflow.incident.config.ConditionalOnIncidentEnabled;
+import com.waitflow.incident.config.IncidentDatabaseConfiguration;
 import com.waitflow.incident.config.IncidentProperties;
 import com.waitflow.incident.domain.Incident;
 import com.waitflow.incident.domain.IncidentSignal;
@@ -45,7 +46,7 @@ public class IncidentIngestService {
         this.changesEnabled = properties.github().changesEnabled();
     }
 
-    @Transactional
+    @Transactional(IncidentDatabaseConfiguration.TRANSACTION_MANAGER)
     public void ingest(IncidentSignal signal) {
         ingest(signal, () -> true);
     }
@@ -54,7 +55,7 @@ public class IncidentIngestService {
      * {@code notifyByTask}는 새 발생을 기록할 때 한 번 묻는다. false면 이미 직접 알린 것이므로 최초 알림
      * 작업을 완료 상태로 남기고, 예외를 던지면 기록 전체를 취소한다.
      */
-    @Transactional
+    @Transactional(IncidentDatabaseConfiguration.TRANSACTION_MANAGER)
     public void ingest(IncidentSignal signal, BooleanSupplier notifyByTask) {
         incidentRepository.lockFingerprint(signal.fingerprint());
         OffsetDateTime now = OffsetDateTime.now(ZoneOffset.UTC).truncatedTo(ChronoUnit.MICROS);

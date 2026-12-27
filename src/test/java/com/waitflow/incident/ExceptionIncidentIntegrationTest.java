@@ -8,6 +8,7 @@ import com.waitflow.common.exception.ErrorCode;
 import com.waitflow.incident.IncidentResponseIntegrationTest.ExternalServices;
 import com.waitflow.incident.analysis.IncidentAnalysis;
 import com.waitflow.incident.analysis.IncidentAnalyzer;
+import com.waitflow.incident.config.IncidentDatabaseConfiguration;
 import com.waitflow.incident.domain.IncidentSignal;
 import com.waitflow.incident.ingest.IncidentIntake;
 import java.sql.Connection;
@@ -25,6 +26,7 @@ import org.junit.jupiter.api.AfterAll;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.beans.factory.annotation.Qualifier;
 import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.boot.test.context.TestConfiguration;
 import org.springframework.boot.test.web.client.TestRestTemplate;
@@ -56,6 +58,8 @@ import org.testcontainers.junit.jupiter.Testcontainers;
         "waitflow.incident.github.enabled=true",
         "waitflow.incident.github.repository=owner/repo",
         "waitflow.incident.github.token=test-github-token",
+        "waitflow.incident.database.maximum-pool-size=2",
+        "waitflow.incident.database.connection-timeout=1s",
         "spring.datasource.hikari.maximum-pool-size=4",
         "spring.datasource.hikari.connection-timeout=1000"
     }
@@ -78,6 +82,9 @@ class ExceptionIncidentIntegrationTest {
     private JdbcTemplate jdbc;
     @Autowired
     private DataSource dataSource;
+    @Autowired
+    @Qualifier(IncidentDatabaseConfiguration.DATA_SOURCE)
+    private DataSource incidentDataSource;
     @Autowired
     private IncidentIntake intake;
 
@@ -166,6 +173,32 @@ class ExceptionIncidentIntegrationTest {
     }
 
     @Test
+    void recordsAndOpensTheIssueWhileOnlyTheApplicationPoolIsExhausted() throws Exception {
+        List<Connection> held = hold(dataSource, 4);
+        try {
+            assertThat(rest.getForEntity("/test/database", String.class).getStatusCode())
+                .isEqualTo(HttpStatus.INTERNAL_SERVER_ERROR);
+
+            // 기본 Pool을 돌려주기 전에 기록과 Issue가 끝나야 한다.
+            await().atMost(LIMIT).until(() -> EXTERNAL.issues.size() == 1 && opened() == 1);
+            JdbcTemplate incidentJdbc = new JdbcTemplate(incidentDataSource);
+            await().atMost(LIMIT).until(() -> incidentJdbc.queryForObject("""
+                SELECT count(*) FROM incident_tasks
+                WHERE type = 'CREATE_ISSUE' AND status = 'DONE'
+                """, Integer.class) == 1);
+        } finally {
+            for (Connection connection : held) {
+                connection.close();
+            }
+        }
+
+        await().atMost(LIMIT).until(() -> EXTERNAL.notifications.size() == 2);
+        assertThat(opened()).isEqualTo(1);
+        assertThat(count("incidents")).isEqualTo(1);
+        assertThat(EXTERNAL.issues).hasSize(1);
+    }
+
+    @Test
     void directNotificationFailureLeavesTheNoticeToTheTask() throws Exception {
         EXTERNAL.notificationStatus = 503;
         List<Connection> held = holdEveryConnection();
@@ -204,11 +237,18 @@ class ExceptionIncidentIntegrationTest {
         );
     }
 
+    /** 기본 Pool과 장애 처리 Pool을 모두 점유해 Database에 기록할 수 없는 상황을 만든다. */
     private List<Connection> holdEveryConnection() throws Exception {
+        List<Connection> held = hold(dataSource, 4);
+        held.addAll(hold(incidentDataSource, 2));
+        return held;
+    }
+
+    private static List<Connection> hold(DataSource pool, int size) throws Exception {
         List<Connection> held = new ArrayList<>();
-        while (held.size() < 4) {
+        while (held.size() < size) {
             try {
-                held.add(dataSource.getConnection());
+                held.add(pool.getConnection());
             } catch (java.sql.SQLTransientConnectionException exception) {
                 // 다른 Thread가 잠깐 쓰고 있으면 돌려받을 때까지 다시 시도한다.
             }

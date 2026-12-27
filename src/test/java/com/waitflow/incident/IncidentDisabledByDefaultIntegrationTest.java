@@ -4,6 +4,7 @@ import static org.assertj.core.api.Assertions.assertThat;
 
 import com.waitflow.incident.change.ChangeCollector;
 import com.waitflow.incident.change.DeploymentRecorder;
+import com.waitflow.incident.config.IncidentDatabaseConfiguration;
 import com.waitflow.incident.exception.ExceptionIncidentMonitor;
 import com.waitflow.incident.external.GitHubChangeClient;
 import com.waitflow.incident.external.GitHubIssueClient;
@@ -56,7 +57,8 @@ class IncidentDisabledByDefaultIntegrationTest {
             GitHubIssueClient.class,
             GitHubChangeClient.class,
             DeploymentRecorder.class,
-            ChangeCollector.class
+            ChangeCollector.class,
+            IncidentDatabaseConfiguration.class
         }) {
             assertThat(context.getBeanNamesForType(type)).as(type.getSimpleName()).isEmpty();
         }
