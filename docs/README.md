@@ -83,6 +83,7 @@ ADR은 최종 선택뿐 아니라 선택 이유와 트레이드오프를 기록�
 
 - [k6 Spike Traffic](experiments/K6_SPIKE_TRAFFIC.md)
 - [k6 반복 측정 결과](experiments/K6_REPEATED_RESULTS_2026-10-15.md)
+- [장애 자동 대응 부하 검증](experiments/INCIDENT_LOAD.md)
 - [원본 결과 안내](experiments/results/README.md)
 
 ## 문서 작성 원칙
