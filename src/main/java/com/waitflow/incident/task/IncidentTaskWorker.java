@@ -64,9 +64,11 @@ public class IncidentTaskWorker {
         try {
             switch (handler.handle(task)) {
                 case IncidentTaskOutcome.Done ignored ->
-                    finish(task, IncidentTaskStatus.DONE, null);
+                    finish(task, IncidentTaskStatus.DONE, null, true);
                 case IncidentTaskOutcome.Skipped skipped ->
-                    finish(task, IncidentTaskStatus.SKIPPED, skipped.reason());
+                    finish(
+                        task, IncidentTaskStatus.SKIPPED, skipped.reason(), skipped.reportOnIssue()
+                    );
                 case IncidentTaskOutcome.Waiting waiting ->
                     taskRepository.retryLater(task, waiting.delay(), false, waiting.reason());
             }
@@ -94,12 +96,16 @@ public class IncidentTaskWorker {
         }
     }
 
-    private void finish(ClaimedIncidentTask task, IncidentTaskStatus status, String detail) {
+    private void finish(
+        ClaimedIncidentTask task,
+        IncidentTaskStatus status,
+        String detail,
+        boolean reportOnIssue
+    ) {
         transactionTemplate.executeWithoutResult(transaction -> {
             boolean owned = taskRepository.finish(task, status, detail);
-            // 분석이 성공했거나 끝내 실패했을 때 모두 Issue에 결과를 남긴다.
-            if (owned && task.type() == IncidentTaskType.ANALYZE
-                && status != IncidentTaskStatus.SKIPPED) {
+            // 성공, 최종 실패, 호출 한도 초과를 모두 Issue에 남긴다. AI를 꺼 두었으면 남기지 않는다.
+            if (owned && task.type() == IncidentTaskType.ANALYZE && reportOnIssue) {
                 taskRepository.enqueue(
                     task.incidentId(), IncidentTaskType.COMMENT_ANALYSIS, task.occurrence()
                 );
@@ -117,7 +123,7 @@ public class IncidentTaskWorker {
     private void fail(ClaimedIncidentTask task, String reason) {
         log.warn("Incident task gave up: id={}, type={}, reason={}",
             task.id(), task.type(), reason);
-        finish(task, IncidentTaskStatus.FAILED, reason);
+        finish(task, IncidentTaskStatus.FAILED, reason, true);
     }
 
     private int maxAttempts(ClaimedIncidentTask task) {

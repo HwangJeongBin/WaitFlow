@@ -74,7 +74,7 @@ public class IncidentAnalysisService {
         IncidentEvidence evidence = evidenceCollector.collect(incident, changes.evidence());
         String input = write(evidence);
         if (!analysisRepository.reserveCall(incident.id(), properties.maxCallsPerDay())) {
-            return new IncidentTaskOutcome.Skipped("daily AI call limit reached");
+            return new IncidentTaskOutcome.Skipped("daily AI call limit reached", true);
         }
         AnalysisVerifier.Verified verified = AnalysisVerifier.verify(
             available.analyze(input), changes
