@@ -11,7 +11,7 @@
   잠근 예약 Transaction 안에서 외부 HTTP를 호출한다. 대역 서버(`slow-partner.py`)는 3초 뒤에 답한다.
 - 부하: `load-tests/incident-traffic.js`. 예약 초당 10건과 조회 초당 10건을 6분 동안 준다. 슬롯 60개, 사용자 100명.
 - `compose.isolated.yaml`, Backend 1대, 애플리케이션 Connection Pool 10개. AI는 껐다. 실제 AI 호출은 0회다.
-- Slack 도착은 `slack-relay.py`가 실제 Slack의 200 응답을 받은 시각이다. 채널 화면은 확인하지 않았다.
+- Slack 도착은 `slack-relay.py`가 실제 Slack의 200 응답을 받은 시각이다. 장애 버전 5회의 발생과 복구 알림은 채널 화면에서도 확인했다.
 - 첫 오류는 Backend 로그에 처음 남은 연결 고갈 예외의 시각이다.
 
 장애 버전을 배포하기 직전에 바탕 버전을 배포해 비교 구간에 PR 4개가 모두 들어가게 했다.
@@ -111,7 +111,6 @@
 ## 남은 확인
 
 - 원인 PR을 맞힌 횟수와 AI 댓글까지 걸린 시간
-- Slack 채널 화면
 
 ## 원본
 

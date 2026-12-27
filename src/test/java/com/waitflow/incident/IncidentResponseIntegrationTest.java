@@ -219,6 +219,11 @@ class IncidentResponseIntegrationTest {
             Integer.class
         )).isEqualTo(2);
         assertThat(EXTERNAL.issues).hasSize(7);
+        // 한도를 넘겨 분석하지 못한 장애에도 안내 댓글이 남는다.
+        assertThat(EXTERNAL.comments).hasSize(7);
+        assertThat(EXTERNAL.comments)
+            .filteredOn(comment -> comment.toString().contains("완료하지 못했습니다"))
+            .hasSize(2);
     }
 
     private HttpStatusCode fire(String fingerprint, OffsetDateTime startsAt) {
