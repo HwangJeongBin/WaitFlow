@@ -1,6 +1,6 @@
 # WaitFlow
 
-[![CI](https://github.com/HwangJeongBin/-/actions/workflows/ci.yml/badge.svg)](https://github.com/HwangJeongBin/-/actions/workflows/ci.yml)
+[![CI](https://github.com/HwangJeongBin/WaitFlow/actions/workflows/ci.yml/badge.svg)](https://github.com/HwangJeongBin/WaitFlow/actions/workflows/ci.yml)
 
 > 예약 취소로 생긴 한 자리를 여러 사용자가 동시에 노릴 때, PostgreSQL을 최종 권한으로
 > 정합성을 지키고 Redis·RabbitMQ 장애에서도 예약 상태가 흔들리지 않는지 검증하는
