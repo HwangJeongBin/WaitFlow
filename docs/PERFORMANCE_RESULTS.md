@@ -123,8 +123,8 @@ Outbox 발행을 DB Transaction 밖으로 옮긴 뒤 같은 조건으로 다시 
 
 ## 6. 자동 검증 범위
 
-2026-11-07 일반 `mvn test` 회귀 실행에서 131개 테스트가 통과했다. 수동 성능 실험은
-일반 회귀와 분리하며, Docker와 Testcontainers를 사용해 필요한 인프라를 격리한다.
+2026-12-27 `master`(`a609a9a`)의 CI에서 Backend 회귀 테스트 280개가 통과했다(2026-11-07에는 131개).
+수동 성능 실험은 일반 회귀와 분리하며, Docker와 Testcontainers를 사용해 필요한 인프라를 격리한다.
 
 - 도메인 규칙과 API Integration
 - 핵심 예약·취소·알림·재예약 E2E

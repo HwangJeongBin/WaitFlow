@@ -1,0 +1,390 @@
+{
+  "name": "2026-12-28_incident-pool_shared-pool_run-3",
+  "condition": "shared-pool",
+  "run": 3,
+  "warmup": false,
+  "duration": "6m",
+  "baseSha": "bcbdea8325e18520a339bff7c149dd820a958f8a",
+  "badSha": "81890e76d2a134fa20d31ed992a040c21e098da4",
+  "startedAt": "2026-12-28T04:47:28.707843+00:00",
+  "error": null,
+  "startupSeconds": 11.478,
+  "environment": {
+    "cpuLoadPercent": 9,
+    "logicalProcessors": 12,
+    "cpu": "13th Gen Intel(R) Core(TM) i5-1335U",
+    "totalMemoryMb": 16099,
+    "freeMemoryMb": 2484,
+    "docker": "29.5.2 cpus=12 memory=8177938432",
+    "runningContainers": [
+      "waitflow-isolated-backend-1",
+      "waitflow-isolated-postgres-1",
+      "waitflow-isolated-partner",
+      "waitflow-isolated-slack-relay",
+      "waitflow-isolated-prometheus-1",
+      "waitflow-isolated-rabbitmq-1",
+      "waitflow-isolated-redis-1",
+      "waitflow-isolated-alertmanager-1"
+    ],
+    "otherContainers": 1
+  },
+  "before": {
+    "pools": {
+      "HikariPool-1": 10
+    },
+    "alerts": [],
+    "queues": {
+      "waitflow.notification.vacancy.dlq": 0,
+      "waitflow.notification.vacancy": 0
+    },
+    "aiEnabled": "false",
+    "poolSizeOverride": null,
+    "deployments": [
+      {
+        "git_sha": "bcbdea8325e18520a339bff7c149dd820a958f8a",
+        "started_at": "2026-12-28T13:52:14.059481+09:00"
+      },
+      {
+        "git_sha": "81890e76d2a134fa20d31ed992a040c21e098da4",
+        "started_at": "2026-12-28T13:52:53.214024+09:00"
+      }
+    ],
+    "incidents": 0
+  },
+  "hostCpuPercent": [
+    31,
+    17,
+    20,
+    29,
+    25,
+    27,
+    25,
+    31,
+    31,
+    28,
+    22,
+    17,
+    12,
+    14,
+    15,
+    13,
+    13,
+    16,
+    15,
+    13,
+    15,
+    19,
+    13,
+    15,
+    13,
+    12
+  ],
+  "loadStartedAt": "2026-12-28T04:55:02.569884+00:00",
+  "loadEndedAt": "2026-12-28T05:01:40.852271+00:00",
+  "k6": {
+    "http_req_waiting": {
+      "avg": 52544.53973780806,
+      "med": 59995.888943,
+      "p(95)": 59997.0091189,
+      "p(99)": 59997.455503260004,
+      "max": 60005.897064,
+      "count": 4659
+    },
+    "read_server_error": {
+      "count": 6,
+      "rate": 0.015123786673681043
+    },
+    "http_req_duration{expected_response:true}": {
+      "avg": 25108.071819321776,
+      "med": 25351.803389,
+      "p(95)": 56065.11379585,
+      "p(99)": 58713.26664436999,
+      "max": 59970.433497,
+      "count": 982
+    },
+    "http_req_failed": {
+      "passes": 3677,
+      "fails": 982,
+      "value": 0.7892251556127925
+    },
+    "read_other": {
+      "count": 1819,
+      "rate": 4.585027993237636
+    },
+    "http_req_connecting": {
+      "count": 4659,
+      "avg": 0.2640377866494961,
+      "med": 0.23489,
+      "p(95)": 0.5914726999999996,
+      "p(99)": 0.8506347400000002,
+      "max": 24.051044
+    },
+    "vus_max": {
+      "value": 800,
+      "min": 100,
+      "max": 800
+    },
+    "http_reqs": {
+      "count": 4659,
+      "rate": 11.74362035211333
+    },
+    "data_received": {
+      "count": 521333,
+      "rate": 1314.0881796583599
+    },
+    "dropped_iterations": {
+      "count": 2352,
+      "rate": 5.92852437608297
+    },
+    "iteration_duration": {
+      "p(95)": 60001.94685395,
+      "p(99)": 60002.63151587,
+      "max": 60011.106526,
+      "count": 4458,
+      "avg": 54916.764563480385,
+      "med": 60000.827407000004
+    },
+    "iterations": {
+      "count": 4458,
+      "rate": 11.236973498545016
+    },
+    "reservation_ok": {
+      "count": 372,
+      "rate": 0.9376747737682247
+    },
+    "http_req_blocked": {
+      "avg": 0.3532835966945702,
+      "med": 0.318625,
+      "p(95)": 0.8078964999999999,
+      "p(99)": 1.13923456,
+      "max": 24.158292,
+      "count": 4659
+    },
+    "http_req_sending": {
+      "count": 4659,
+      "avg": 0.06769016140802751,
+      "med": 0.051093,
+      "p(95)": 0.17569819999999972,
+      "p(99)": 0.3094412400000004,
+      "max": 0.790007
+    },
+    "http_req_receiving": {
+      "max": 10.429991,
+      "count": 4659,
+      "avg": 0.06729181798669234,
+      "med": 0,
+      "p(95)": 0.3976444999999999,
+      "p(99)": 0.6675006600000006
+    },
+    "reservation_server_error": {
+      "count": 16,
+      "rate": 0.040330097796482785
+    },
+    "reservation_duration": {
+      "count": 2224,
+      "avg": 55216.22332862681,
+      "med": 59996.02303,
+      "p(95)": 59997.08544995,
+      "p(99)": 59997.54869498,
+      "max": 60006.017546
+    },
+    "http_req_duration": {
+      "p(95)": 59997.06776989999,
+      "p(99)": 59997.5278255,
+      "max": 60006.017546,
+      "count": 4659,
+      "avg": 52544.67471978738,
+      "med": 59995.962974
+    },
+    "read_ok": {
+      "count": 409,
+      "rate": 1.030938124922591
+    },
+    "reservation_other": {
+      "count": 1836,
+      "rate": 4.6278787221463995
+    },
+    "vus": {
+      "value": 399,
+      "min": 0,
+      "max": 800
+    },
+    "data_sent": {
+      "count": 1032485,
+      "rate": 2602.5138139625956
+    },
+    "http_req_tls_handshaking": {
+      "p(99)": 0,
+      "max": 0,
+      "count": 4659,
+      "avg": 0,
+      "med": 0,
+      "p(95)": 0
+    },
+    "slot_read_duration": {
+      "max": 59999.137926,
+      "count": 2234,
+      "avg": 54609.69403546597,
+      "med": 59995.991012,
+      "p(95)": 59997.07183835,
+      "p(99)": 59997.52054741
+    }
+  },
+  "unfinished": false,
+  "watch": {
+    "alive": true,
+    "first": "2026-12-28T04:56:14.301412",
+    "last": "2026-12-28T05:01:43.079847"
+  },
+  "firstExhaustion": {
+    "at": "2026-12-28T04:55:47.440000+00:00",
+    "message": "HikariPool-1 - Connection is not available, request timed out after 30000ms (total=10, active=10, idle=0, waiting=192)"
+  },
+  "slack": [
+    {
+      "at": "2026-12-28T04:55:51.203+00:00",
+      "status": 200,
+      "kind": "[장애 발생]",
+      "alert": "UnhandledException",
+      "bypass": true
+    },
+    {
+      "at": "2026-12-28T04:57:26.999+00:00",
+      "status": 200,
+      "kind": "[장애 발생]",
+      "alert": "WaitflowBackendDown",
+      "bypass": true
+    }
+  ],
+  "incidents": [
+    {
+      "id": 1,
+      "alert_name": "UnhandledException",
+      "status": "OPEN",
+      "occurrence": 1,
+      "started_at": "2026-12-28T13:55:47.445121+09:00",
+      "created_at": "2026-12-28T13:56:14.131707+09:00",
+      "issue_number": 29,
+      "changesStatus": "COLLECTED",
+      "candidatePrs": [
+        4,
+        3,
+        2,
+        1
+      ],
+      "firstSeenAt": "2026-12-28T04:56:14.301412+00:00"
+    },
+    {
+      "id": 2,
+      "alert_name": "WaitflowBackendDown",
+      "status": "OPEN",
+      "occurrence": 1,
+      "started_at": "2026-12-28T13:56:17.603+09:00",
+      "created_at": "2026-12-28T13:57:50.3956+09:00",
+      "issue_number": 30,
+      "changesStatus": null,
+      "candidatePrs": [],
+      "firstSeenAt": "2026-12-28T04:57:50.493612+00:00"
+    }
+  ],
+  "tasks": [
+    {
+      "id": 1,
+      "incident_id": 1,
+      "type": "NOTIFY_OPENED",
+      "status": "DONE",
+      "attempts": 0,
+      "detail": "sent before registration",
+      "created_at": "2026-12-28T13:56:14.131707+09:00",
+      "finished_at": "2026-12-28T13:56:14.131707+09:00",
+      "firstSeenAt": "2026-12-28T04:56:14.301544+00:00"
+    },
+    {
+      "id": 2,
+      "incident_id": 1,
+      "type": "CREATE_ISSUE",
+      "status": "DONE",
+      "attempts": 1,
+      "detail": null,
+      "created_at": "2026-12-28T13:56:14.131707+09:00",
+      "finished_at": "2026-12-28T13:57:50.573284+09:00",
+      "firstSeenAt": "2026-12-28T04:57:50.693432+00:00"
+    },
+    {
+      "id": 3,
+      "incident_id": 1,
+      "type": "COLLECT_CHANGES",
+      "status": "DONE",
+      "attempts": 1,
+      "detail": null,
+      "created_at": "2026-12-28T13:56:14.131707+09:00",
+      "finished_at": "2026-12-28T13:58:20.706982+09:00",
+      "firstSeenAt": "2026-12-28T04:58:20.892275+00:00"
+    },
+    {
+      "id": 4,
+      "incident_id": 2,
+      "type": "NOTIFY_OPENED",
+      "status": "DONE",
+      "attempts": 0,
+      "detail": "sent before registration",
+      "created_at": "2026-12-28T13:57:50.3956+09:00",
+      "finished_at": "2026-12-28T13:57:50.3956+09:00",
+      "firstSeenAt": "2026-12-28T04:57:50.493623+00:00"
+    },
+    {
+      "id": 5,
+      "incident_id": 2,
+      "type": "CREATE_ISSUE",
+      "status": "DONE",
+      "attempts": 1,
+      "detail": null,
+      "created_at": "2026-12-28T13:57:50.3956+09:00",
+      "finished_at": "2026-12-28T13:59:39.420914+09:00",
+      "firstSeenAt": "2026-12-28T04:59:39.487626+00:00"
+    },
+    {
+      "id": 6,
+      "incident_id": 2,
+      "type": "COLLECT_CHANGES",
+      "status": "PROCESSING",
+      "attempts": 2,
+      "detail": "CannotGetJdbcConnectionException",
+      "created_at": "2026-12-28T13:57:50.3956+09:00",
+      "finished_at": null,
+      "firstSeenAt": null
+    },
+    {
+      "id": 7,
+      "incident_id": 1,
+      "type": "ANALYZE",
+      "status": "SKIPPED",
+      "attempts": 1,
+      "detail": "AI analysis is disabled",
+      "created_at": "2026-12-28T13:58:20.706982+09:00",
+      "finished_at": "2026-12-28T14:00:36.061765+09:00",
+      "firstSeenAt": "2026-12-28T05:00:36.083516+00:00"
+    }
+  ],
+  "seconds": {
+    "recorded": 26.692,
+    "recordedVisible": 26.861,
+    "slack": 3.763,
+    "issue": 123.133,
+    "issueVisible": 123.253,
+    "candidates": 153.267,
+    "candidatesVisible": 153.452
+  },
+  "slackOpenedCount": 1,
+  "slackBypass": true,
+  "badPrIncluded": true,
+  "unhandledIncidentCount": 1,
+  "reservationFailurePercent": 83.27,
+  "requestFailurePercent": 78.92,
+  "consistency": {
+    "reservations": 1300,
+    "overbooked": 0,
+    "mismatched": 0
+  },
+  "endedAt": "2026-12-28T05:01:45.098418+00:00"
+}

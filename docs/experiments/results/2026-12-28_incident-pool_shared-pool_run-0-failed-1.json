@@ -1,0 +1,54 @@
+{
+  "name": "2026-12-28_incident-pool_shared-pool_run-0",
+  "condition": "shared-pool",
+  "run": 0,
+  "warmup": true,
+  "duration": "6m",
+  "baseSha": "bcbdea8325e18520a339bff7c149dd820a958f8a",
+  "badSha": "81890e76d2a134fa20d31ed992a040c21e098da4",
+  "startedAt": "2026-12-28T03:19:37.563298+00:00",
+  "error": "Aborted: 부하 전 검사 실패: 남은 경보·메시지·장애 [] {'waitflow.notification.vacancy.dlq': 0, 'waitflow.notification.vacancy': 0} 1",
+  "environment": {
+    "cpuLoadPercent": 17,
+    "logicalProcessors": 12,
+    "cpu": "13th Gen Intel(R) Core(TM) i5-1335U",
+    "totalMemoryMb": 16099,
+    "freeMemoryMb": 2306,
+    "docker": "29.5.2 cpus=12 memory=8177938432",
+    "runningContainers": [
+      "waitflow-isolated-backend-1",
+      "waitflow-isolated-postgres-1",
+      "waitflow-isolated-partner",
+      "waitflow-isolated-slack-relay",
+      "waitflow-isolated-prometheus-1",
+      "waitflow-isolated-rabbitmq-1",
+      "waitflow-isolated-redis-1",
+      "waitflow-isolated-alertmanager-1"
+    ],
+    "otherContainers": 1
+  },
+  "before": {
+    "pools": {
+      "HikariPool-1": 10
+    },
+    "alerts": [],
+    "queues": {
+      "waitflow.notification.vacancy.dlq": 0,
+      "waitflow.notification.vacancy": 0
+    },
+    "aiEnabled": "false",
+    "poolSizeOverride": null,
+    "deployments": [
+      {
+        "git_sha": "bcbdea8325e18520a339bff7c149dd820a958f8a",
+        "started_at": "2026-12-28T12:22:02.249839+09:00"
+      },
+      {
+        "git_sha": "81890e76d2a134fa20d31ed992a040c21e098da4",
+        "started_at": "2026-12-28T12:22:51.313026+09:00"
+      }
+    ],
+    "incidents": 1
+  },
+  "endedAt": "2026-12-28T03:24:34.219941+00:00"
+}
