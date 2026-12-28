@@ -1,0 +1,41 @@
+{
+  "note": "2026-12-27에 실행한 전용 Pool 5회의 장애 기록 시간. 2026-12-28에 DB 백업의 incidents.created_at과 당시 Backend 로그로 계산했다. 커밋 시각은 재지 않았다.",
+  "badSha": "b660831ffe6696eea7a1d3a2725886bcf0826007",
+  "runs": [
+    {
+      "run": 1,
+      "firstExhaustion": "2026-12-27T17:00:12.642+09:00",
+      "createdAt": "2026-12-27T17:00:12.9455+09:00",
+      "recordedSeconds": 0.3,
+      "source": "2026-12-27_incident-load_bad_run-1.json"
+    },
+    {
+      "run": 2,
+      "firstExhaustion": "2026-12-27T17:41:10.612+09:00",
+      "createdAt": "2026-12-27T17:41:11.000+09:00",
+      "recordedSeconds": 0.39,
+      "source": "2026-12-27_incident-load_bad_run-2.json"
+    },
+    {
+      "run": 3,
+      "firstExhaustion": "2026-12-27T18:21:58.725+09:00",
+      "createdAt": "2026-12-27T18:21:59.236+09:00",
+      "recordedSeconds": 0.51,
+      "source": "2026-12-27_incident-load_bad_run-3.json"
+    },
+    {
+      "run": 4,
+      "firstExhaustion": "2026-12-27T19:02:22.355+09:00",
+      "createdAt": "2026-12-27T19:02:22.784+09:00",
+      "recordedSeconds": 0.43,
+      "source": "2026-12-27_incident-load_bad_run-4.json"
+    },
+    {
+      "run": 5,
+      "firstExhaustion": "2026-12-27T19:43:44.757+09:00",
+      "createdAt": "2026-12-27T19:43:44.991+09:00",
+      "recordedSeconds": 0.23,
+      "source": "2026-12-27_incident-load_bad_run-5.json"
+    }
+  ]
+}
