@@ -36,7 +36,8 @@ $env:WAITFLOW_MANAGEMENT_ENDPOINTS='health,info,prometheus,notificationdlq'
 .\mvnw.cmd spring-boot:run
 ```
 
-다른 PowerShell에서 한 건을 재처리한다.
+다른 PowerShell에서 한 건을 재처리한다. Compose의 Backend는 포트를 열지 않으므로 이 주소는 위처럼
+소스에서 직접 실행했을 때만 쓸 수 있다.
 
 ```powershell
 $body = @{ limit = 1 } | ConvertTo-Json

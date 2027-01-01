@@ -73,9 +73,12 @@ RabbitMQ를 시작한다.
 docker compose --profile app up --build -d
 ```
 
+Backend가 1대이던 이전 구성에서 올라온 경우 `--remove-orphans`를 붙여 옛 `waitflow-backend` 컨테이너를
+정리한다. 데이터 볼륨은 그대로 남는다.
+
 - 사용자 화면: `http://localhost:5173` (회원가입 후 바로 로그인, 데모 계정은
   [데모 계정 설정](docs/USER_LOGIN.md#데모-계정) 참고)
-- API·Swagger UI: `http://localhost:8080/swagger-ui.html`
+- API: `http://localhost:5173/api/v1/...` (Backend 2대는 포트를 열지 않고 nginx로만 받는다)
 - 운영 화면: 사용자 화면의 `운영 관리`, `admin` / `waitflow-admin`
 
 사용자 화면에서는 서비스·날짜·시간 선택, Hold, 예약·변경·취소와 빈자리 알림을 체험할 수
@@ -307,9 +310,9 @@ npm install
 npm run dev
 ```
 
-- API: `http://localhost:8080`
+- API: `http://localhost:8080` (Backend를 소스에서 직접 실행할 때)
 - Frontend: `http://localhost:5173`
-- Swagger UI: `http://localhost:8080/swagger-ui.html`
+- Swagger UI: `http://localhost:8080/swagger-ui.html` (Backend를 소스에서 직접 실행할 때)
 - PostgreSQL: `localhost:5432/waitflow`
 - Redis: `localhost:6379`
 - RabbitMQ: `localhost:5672`
@@ -321,7 +324,7 @@ Actuator가 `/actuator/health`, `/actuator/info`, `/actuator/prometheus`를 제�
 Prometheus/Grafana는 선택적인 Compose profile로 실행한다.
 
 ```shell
-docker compose --profile observability up -d prometheus alertmanager grafana
+docker compose --profile app --profile observability up --build -d
 ```
 
 - Prometheus: `http://localhost:9090`
@@ -410,9 +413,12 @@ Redis 장애가 발생하면 PostgreSQL 조회로 폴백하며, 예약 가능 �
 항상 PostgreSQL이 결정한다.
 
 ```text
-WAITFLOW_SLOT_CACHE_ENABLED=true
+WAITFLOW_SLOT_CACHE_ENABLED=false
 WAITFLOW_SLOT_CACHE_TTL=5m
 ```
+
+기본값은 꺼짐이다. [혼합 부하 측정](docs/experiments/SLOT_CACHE_MIXED_LOAD.md)에서 효용이 없었다.
+켜려면 `true`로 바꾼다.
 
 테스트에서는 기존 Baseline 및 동시성 실험 조건을 보존하기 위해 캐시를 기본적으로
 끄고, `SlotCacheIntegrationTest`에서 Redis Testcontainer로 캐시 적중과 무효화를

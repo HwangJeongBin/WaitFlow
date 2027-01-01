@@ -16,6 +16,7 @@ public record Incident(
     int occurrence,
     OffsetDateTime startedAt,
     OffsetDateTime resolvedAt,
+    OffsetDateTime lastReceivedAt,
     Long issueNumber,
     String issueUrl,
     String gitSha,

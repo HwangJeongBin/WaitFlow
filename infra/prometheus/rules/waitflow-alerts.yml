@@ -1,8 +1,9 @@
+# 전역 상태를 나타내는 값은 모든 서버가 같은 Database와 Queue를 읽어 내보내므로 max로 하나만 쓴다.
 groups:
   - name: waitflow-outbox
     rules:
       - alert: WaitflowOutboxPendingBacklog
-        expr: waitflow_notification_outbox_pending{application="waitflow"} > 100
+        expr: max by (application) (waitflow_notification_outbox_pending{application="waitflow"}) > 100
         for: 10m
         labels:
           severity: warning
@@ -12,7 +13,7 @@ groups:
           description: More than 100 notification events (PENDING or PUBLISHING) have remained unpublished for 10 minutes.
 
       - alert: WaitflowOutboxOldestPendingTooOld
-        expr: waitflow_notification_outbox_oldest_age_seconds{application="waitflow"} > 300
+        expr: max by (application) (waitflow_notification_outbox_oldest_age_seconds{application="waitflow"}) > 300
         for: 5m
         labels:
           severity: critical
@@ -24,7 +25,7 @@ groups:
   - name: waitflow-notification-delivery
     rules:
       - alert: WaitflowNotificationDeliveryBacklog
-        expr: waitflow_notification_delivery_pending{application="waitflow"} > 100
+        expr: max by (application) (waitflow_notification_delivery_pending{application="waitflow"}) > 100
         for: 10m
         labels:
           severity: warning
@@ -34,7 +35,7 @@ groups:
           description: More than 100 webhook deliveries have remained pending for 10 minutes.
 
       - alert: WaitflowNotificationDeliveryOldestPendingTooOld
-        expr: waitflow_notification_delivery_oldest_pending_age_seconds{application="waitflow"} > 300
+        expr: max by (application) (waitflow_notification_delivery_oldest_pending_age_seconds{application="waitflow"}) > 300
         for: 5m
         labels:
           severity: critical
@@ -44,7 +45,7 @@ groups:
           description: The oldest pending webhook delivery is over 5 minutes old.
 
       - alert: WaitflowNotificationDeliveryLeaseExpired
-        expr: waitflow_notification_delivery_expired{application="waitflow"} > 0
+        expr: max by (application) (waitflow_notification_delivery_expired{application="waitflow"}) > 0
         for: 1m
         labels:
           severity: warning
@@ -54,7 +55,7 @@ groups:
           description: At least one processing delivery has an expired worker lease.
 
       - alert: WaitflowNotificationDeliveryFailed
-        expr: increase(waitflow_notification_delivery_attempts_total{application="waitflow",outcome="failed"}[5m]) > 0
+        expr: sum by (application) (increase(waitflow_notification_delivery_attempts_total{application="waitflow",outcome="failed"}[5m])) > 0
         for: 5m
         labels:
           severity: warning
@@ -66,14 +67,24 @@ groups:
   - name: waitflow-incident
     rules:
       - alert: WaitflowBackendDown
-        expr: up{job="waitflow"} == 0
+        expr: max by (job) (up{job="waitflow"}) == 0
         for: 1m
         labels:
           severity: critical
           component: backend
         annotations:
           summary: WaitFlow backend is not responding
-          description: Prometheus has failed to scrape the WaitFlow backend for 1 minute.
+          description: Prometheus has failed to scrape every WaitFlow backend for 1 minute.
+
+      - alert: WaitflowBackendInstanceDown
+        expr: up{job="waitflow"} == 0
+        for: 1m
+        labels:
+          severity: warning
+          component: backend
+        annotations:
+          summary: One WaitFlow backend is not responding
+          description: Prometheus has failed to scrape {{ $labels.instance }} for 1 minute. The service has no spare backend.
 
       - alert: WaitflowHttpServerErrorRateHigh
         expr: |
@@ -113,7 +124,7 @@ groups:
           description: Threads have been waiting for a HikariCP connection for 1 minute while requests are arriving.
 
       - alert: WaitflowDeadLetterQueueNotEmpty
-        expr: waitflow_notification_dlq_messages{application="waitflow"} > 0
+        expr: max by (application) (waitflow_notification_dlq_messages{application="waitflow"}) > 0
         for: 1m
         labels:
           severity: warning

@@ -45,7 +45,7 @@
       "gridPos": { "h": 8, "w": 12, "x": 12, "y": 8 },
       "id": 4,
       "targets": [
-        { "expr": "increase(waitflow_notification_users_total{application=\"waitflow\"}[5m])", "legendFormat": "notified users", "refId": "A" }
+        { "expr": "sum(increase(waitflow_notification_users_total{application=\"waitflow\"}[5m]))", "legendFormat": "notified users", "refId": "A" }
       ],
       "title": "Notified users (5m)",
       "type": "timeseries"
@@ -78,8 +78,8 @@
       "gridPos": { "h": 8, "w": 12, "x": 0, "y": 24 },
       "id": 5,
       "targets": [
-        { "expr": "hikaricp_connections_active{application=\"waitflow\"}", "legendFormat": "active", "refId": "A" },
-        { "expr": "hikaricp_connections_max{application=\"waitflow\"}", "legendFormat": "max", "refId": "B" }
+        { "expr": "sum by (instance) (hikaricp_connections_active{application=\"waitflow\"})", "legendFormat": "{{instance}} active", "refId": "A" },
+        { "expr": "sum by (instance) (hikaricp_connections_max{application=\"waitflow\"})", "legendFormat": "{{instance}} max", "refId": "B" }
       ],
       "title": "Database connections",
       "type": "timeseries"
@@ -102,9 +102,9 @@
       "gridPos": { "h": 8, "w": 12, "x": 0, "y": 32 },
       "id": 9,
       "targets": [
-        { "expr": "waitflow_notification_outbox_pending{application=\"waitflow\"}", "legendFormat": "unpublished", "refId": "A" },
-        { "expr": "waitflow_notification_outbox_publishing{application=\"waitflow\"}", "legendFormat": "publishing", "refId": "B" },
-        { "expr": "increase(waitflow_notification_outbox_events_total{application=\"waitflow\",outcome=\"recovered\"}[5m])", "legendFormat": "recovered leases (5m)", "refId": "C" }
+        { "expr": "max(waitflow_notification_outbox_pending{application=\"waitflow\"})", "legendFormat": "unpublished", "refId": "A" },
+        { "expr": "max(waitflow_notification_outbox_publishing{application=\"waitflow\"})", "legendFormat": "publishing", "refId": "B" },
+        { "expr": "sum(increase(waitflow_notification_outbox_events_total{application=\"waitflow\",outcome=\"recovered\"}[5m]))", "legendFormat": "recovered leases (5m)", "refId": "C" }
       ],
       "title": "Outbox unpublished events",
       "type": "timeseries"
@@ -115,7 +115,7 @@
       "gridPos": { "h": 8, "w": 12, "x": 12, "y": 32 },
       "id": 10,
       "targets": [
-        { "expr": "waitflow_notification_outbox_oldest_age_seconds{application=\"waitflow\"}", "legendFormat": "oldest age", "refId": "A" }
+        { "expr": "max(waitflow_notification_outbox_oldest_age_seconds{application=\"waitflow\"})", "legendFormat": "oldest age", "refId": "A" }
       ],
       "title": "Oldest unpublished Outbox age",
       "type": "timeseries"
@@ -126,9 +126,9 @@
       "gridPos": { "h": 8, "w": 12, "x": 0, "y": 40 },
       "id": 11,
       "targets": [
-        { "expr": "waitflow_notification_delivery_pending{application=\"waitflow\"}", "legendFormat": "pending", "refId": "A" },
-        { "expr": "waitflow_notification_delivery_processing{application=\"waitflow\"}", "legendFormat": "processing", "refId": "B" },
-        { "expr": "waitflow_notification_delivery_expired{application=\"waitflow\"}", "legendFormat": "expired lease", "refId": "C" }
+        { "expr": "max(waitflow_notification_delivery_pending{application=\"waitflow\"})", "legendFormat": "pending", "refId": "A" },
+        { "expr": "max(waitflow_notification_delivery_processing{application=\"waitflow\"})", "legendFormat": "processing", "refId": "B" },
+        { "expr": "max(waitflow_notification_delivery_expired{application=\"waitflow\"})", "legendFormat": "expired lease", "refId": "C" }
       ],
       "title": "Notification delivery jobs",
       "type": "timeseries"
@@ -139,7 +139,7 @@
       "gridPos": { "h": 8, "w": 12, "x": 12, "y": 40 },
       "id": 12,
       "targets": [
-        { "expr": "waitflow_notification_delivery_oldest_pending_age_seconds{application=\"waitflow\"}", "legendFormat": "oldest age", "refId": "A" }
+        { "expr": "max(waitflow_notification_delivery_oldest_pending_age_seconds{application=\"waitflow\"})", "legendFormat": "oldest age", "refId": "A" }
       ],
       "title": "Oldest pending Delivery age",
       "type": "timeseries"

@@ -3,7 +3,7 @@ import exec from 'k6/execution';
 import { check, sleep } from 'k6';
 import { Counter, Rate, Trend } from 'k6/metrics';
 
-const baseUrl = __ENV.BASE_URL || 'http://host.docker.internal:8080';
+const baseUrl = __ENV.BASE_URL || 'http://frontend';
 const slotId = __ENV.SLOT_ID || '1';
 const normalVus = Number(__ENV.NORMAL_VUS || '50');
 const spikeVus = Number(__ENV.SPIKE_VUS || '100');

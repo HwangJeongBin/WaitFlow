@@ -91,3 +91,46 @@ tests:
             exp_annotations:
               summary: WaitFlow requests are waiting for database connections
               description: Threads have been waiting for a HikariCP connection for 1 minute while requests are arriving.
+
+  - name: 한 대만 멈추면 서버 중단 경고만 울리고 전체 중단은 울리지 않는다
+    interval: 15s
+    input_series:
+      - {series: 'up{job="waitflow",instance="backend-1:8080"}', values: '1x40'}
+      - {series: 'up{job="waitflow",instance="backend-2:8080"}', values: '0x40'}
+    alert_rule_test:
+      - {eval_time: 5m, alertname: WaitflowBackendDown, exp_alerts: []}
+      - eval_time: 5m
+        alertname: WaitflowBackendInstanceDown
+        exp_alerts:
+          - exp_labels: {job: waitflow, instance: 'backend-2:8080', severity: warning, component: backend}
+            exp_annotations:
+              summary: One WaitFlow backend is not responding
+              description: Prometheus has failed to scrape backend-2:8080 for 1 minute. The service has no spare backend.
+
+  - name: 두 대가 모두 멈추면 전체 중단이 한 번 울린다
+    interval: 15s
+    input_series:
+      - {series: 'up{job="waitflow",instance="backend-1:8080"}', values: '0x40'}
+      - {series: 'up{job="waitflow",instance="backend-2:8080"}', values: '0x40'}
+    alert_rule_test:
+      - eval_time: 5m
+        alertname: WaitflowBackendDown
+        exp_alerts:
+          - exp_labels: {job: waitflow, severity: critical, component: backend}
+            exp_annotations:
+              summary: WaitFlow backend is not responding
+              description: Prometheus has failed to scrape every WaitFlow backend for 1 minute.
+
+  - name: 두 서버가 같은 전역 값을 내보내도 경보는 하나만 울린다
+    interval: 15s
+    input_series:
+      - {series: 'waitflow_notification_dlq_messages{application="waitflow",instance="backend-1:8080"}', values: '1x40'}
+      - {series: 'waitflow_notification_dlq_messages{application="waitflow",instance="backend-2:8080"}', values: '1x40'}
+    alert_rule_test:
+      - eval_time: 5m
+        alertname: WaitflowDeadLetterQueueNotEmpty
+        exp_alerts:
+          - exp_labels: {application: waitflow, severity: warning, component: notification-dlq}
+            exp_annotations:
+              summary: WaitFlow notification DLQ has messages
+              description: At least one notification message has stayed in the dead letter queue for 1 minute.

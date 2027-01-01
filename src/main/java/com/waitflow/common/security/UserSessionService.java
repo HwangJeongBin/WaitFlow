@@ -10,6 +10,7 @@ import org.springframework.security.authentication.UsernamePasswordAuthenticatio
 import org.springframework.security.core.Authentication;
 import org.springframework.security.core.context.SecurityContext;
 import org.springframework.security.core.context.SecurityContextHolder;
+import org.springframework.security.web.authentication.WebAuthenticationDetails;
 import org.springframework.security.web.authentication.session.SessionAuthenticationStrategy;
 import org.springframework.security.web.context.SecurityContextRepository;
 import org.springframework.security.web.csrf.CsrfToken;
@@ -36,7 +37,7 @@ public class UserSessionService {
         HttpServletRequest request,
         HttpServletResponse response
     ) {
-        DemoUserPrincipal principal = authenticate(username, password).withoutPassword();
+        DemoUserPrincipal principal = authenticate(username, password, request).withoutPassword();
         Authentication authentication = UsernamePasswordAuthenticationToken.authenticated(
             principal,
             null,
@@ -52,11 +53,17 @@ public class UserSessionService {
         return UserSessionResponse.from(principal);
     }
 
-    private DemoUserPrincipal authenticate(String username, String password) {
+    private DemoUserPrincipal authenticate(
+        String username,
+        String password,
+        HttpServletRequest request
+    ) {
+        UsernamePasswordAuthenticationToken token =
+            UsernamePasswordAuthenticationToken.unauthenticated(username, password);
+        // 로그인 시도 제한이 접속 IP를 사용한다.
+        token.setDetails(new WebAuthenticationDetails(request));
         try {
-            return (DemoUserPrincipal) authenticationManager.authenticate(
-                UsernamePasswordAuthenticationToken.unauthenticated(username, password)
-            ).getPrincipal();
+            return (DemoUserPrincipal) authenticationManager.authenticate(token).getPrincipal();
         } catch (BadCredentialsException exception) {
             throw new BusinessException(ErrorCode.LOGIN_FAILED);
         }

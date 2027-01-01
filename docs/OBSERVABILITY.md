@@ -8,17 +8,16 @@ Prometheus 형식으로 지표를 노출하고, Docker Compose의 Prometheus가 
 
 ## 실행
 
-먼저 WaitFlow 애플리케이션을 `localhost:8080`에서 실행한다. 이후 관측성 profile을
-시작한다.
+Prometheus는 Compose의 `backend-1`과 `backend-2`를 각각 수집한다. 소스에서 직접 실행한 Backend는
+수집하지 않는다.
 
 ```powershell
-docker compose --profile observability up -d prometheus alertmanager grafana
+docker compose --profile app --profile observability up -d --build
 ```
 
 접속 주소:
 
-- Actuator health: `http://localhost:8080/actuator/health`
-- Prometheus scrape: `http://localhost:8080/actuator/prometheus`
+- Actuator: 외부에 열지 않는다. `docker compose exec backend-1 wget -qO- http://localhost:8080/actuator/health`
 - Prometheus UI: `http://localhost:9090`
 - Alertmanager UI: `http://localhost:9093`
 - Grafana: `http://localhost:3000` (`admin` / `admin`)
@@ -40,7 +39,7 @@ MDC 값을 정리해 Thread Pool의 다음 요청으로 누출되지 않도록 �
 ```powershell
 curl.exe -i `
   -H "X-Request-Id: local-check-1" `
-  http://localhost:8080/api/v1/slots
+  http://localhost:5173/api/v1/slots
 ```
 
 응답 Header의 `X-Request-Id`로 같은 ID가 포함된 애플리케이션 로그를 검색할 수 있다.
@@ -67,6 +66,16 @@ RabbitMQ Message와 Webhook Delivery는 각각 Event ID와 Delivery ID를 사용
 - `outcome=replayed`: Idempotency-Key 재요청 응답 재생
 - `outcome=rejected`: Business rule에 의한 거절. `reason`에 ErrorCode가 기록된다.
 - `outcome=failed`: 예상하지 못한 내부 실패
+
+`waitflow_login_attempts_total{scope,outcome}`은 로그인 시도 결과를 기록한다. `scope`는 `user`나
+`admin`이다.
+
+- `outcome=success`: 비밀번호가 맞음. 운영자는 요청마다 인증하므로 API 호출마다 늘어난다.
+- `outcome=failure`: 비밀번호를 확인했고 틀림
+- `outcome=blocked`: 한도에 닿아 비밀번호를 확인하지 않고 `429`로 거절
+
+`blocked`가 계속 늘면 비밀번호 대입 공격일 수 있다. 접속 IP는 한도에 닿을 때 남는
+`Login attempts limited` 경고 로그에서 확인한다.
 
 `waitflow_notification_users_total`은 빈자리 알림으로 `NOTIFIED` 상태가 된 누적 사용자
 수를 기록한다.
@@ -147,7 +156,8 @@ Prometheus는 `infra/prometheus/rules/waitflow-alerts.yml`을 자동으로 읽�
 | `WaitflowNotificationDeliveryOldestPendingTooOld` | 가장 오래된 Delivery가 5분 초과 | 5분 | Worker 또는 Provider가 장시간 정체됨 |
 | `WaitflowNotificationDeliveryLeaseExpired` | 만료 Lease가 1개 이상 | 1분 | Worker 중단 또는 비정상 지연 발생 |
 | `WaitflowNotificationDeliveryFailed` | 최근 5분 `FAILED` 증가 | 5분 | 영구 실패 또는 최대 재시도 도달 |
-| `WaitflowBackendDown` | scrape 실패 | 1분 | Backend 중단 또는 응답 불가 |
+| `WaitflowBackendDown` | 모든 Backend scrape 실패 | 1분 | 서비스 중단 |
+| `WaitflowBackendInstanceDown` | Backend 1대 scrape 실패 | 1분 | 서비스는 계속되지만 여분이 없음 |
 | `WaitflowHttpServerErrorRateHigh` | 최근 5분 5xx 비율 5% 초과, 요청 20건 이상 | 1분 | 요청 처리 실패 증가 |
 | `WaitflowHttpLatencyHigh` | 최근 5분 p95 1초 초과, 요청 20건 이상 | 2분 | 응답 지연 |
 | `WaitflowDatabaseConnectionsPending` | 연결을 기다리는 Thread 1개 이상, 최근 5분 요청 20건 이상 | 1분 | DB Connection 부족 |
@@ -234,10 +244,10 @@ Invoke-RestMethod `
 컨테이너 이름과 볼륨이 기본 실행과 겹치지 않고, 포트는 이 PC에서만 열린다.
 
 ```powershell
-docker compose -f compose.yaml -f compose.isolated.yaml --profile app --profile observability up -d --build --wait backend prometheus alertmanager
+docker compose -f compose.yaml -f compose.isolated.yaml --profile app --profile observability up -d --build --wait
 ```
 
-Backend는 `http://127.0.0.1:18080`, Prometheus는 `http://127.0.0.1:19090`, Alertmanager는
+화면과 API는 `http://127.0.0.1:15173`, Prometheus는 `http://127.0.0.1:19090`, Alertmanager는
 `http://127.0.0.1:19093`이다.
 
 처리되지 않은 예외는 경보를 기다리지 않고 바로 장애로 등록한다. 같은 예외는 장애 1건으로 묶고, 기본 10분

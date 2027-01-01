@@ -21,7 +21,11 @@ import java.time.OffsetDateTime;
 import java.util.Arrays;
 import java.util.EnumSet;
 import java.util.HashMap;
+import java.util.Collections;
 import java.util.List;
+import java.util.concurrent.ExecutorService;
+import java.util.concurrent.Executors;
+import java.util.concurrent.Future;
 import java.util.Map;
 import java.util.Set;
 import java.util.concurrent.ConcurrentHashMap;
@@ -229,6 +233,25 @@ class IncidentChangeIntegrationTest {
             "SELECT status FROM incident_tasks WHERE type = 'COLLECT_CHANGES'", String.class
         )).isEqualTo("FAILED");
         assertThat(ANALYZER.evidence).isNotNull();
+    }
+
+    @Test
+    void recordsOneDeploymentWhenServersBecomeReadyTogether() throws Exception {
+        try (ExecutorService executor = Executors.newFixedThreadPool(8)) {
+            for (int round = 0; round < 20; round++) {
+                String sha = "%040d".formatted(round);
+                for (Future<Object> ready : executor.invokeAll(
+                    Collections.nCopies(8, Executors.callable(() -> deployments.record(
+                        sha, OffsetDateTime.now()
+                    )))
+                )) {
+                    ready.get();
+                }
+            }
+        }
+
+        assertThat(jdbc.queryForObject("SELECT count(*) FROM app_deployments", Integer.class))
+            .isEqualTo(20);
     }
 
     @Test

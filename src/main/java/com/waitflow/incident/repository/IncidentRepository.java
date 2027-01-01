@@ -21,8 +21,8 @@ public class IncidentRepository {
 
     private static final String SELECT = """
         SELECT id, incident_key, fingerprint, alert_name, severity, component, summary,
-               description, status, occurrence, started_at, resolved_at, issue_number, issue_url,
-               git_sha, last_git_sha, deployment_id
+               description, status, occurrence, started_at, resolved_at,
+               last_received_at, issue_number, issue_url, git_sha, last_git_sha, deployment_id
         FROM incidents
         """;
 
@@ -56,6 +56,19 @@ public class IncidentRepository {
     public List<Incident> findOpen() {
         return jdbcClient.sql(SELECT + "WHERE status = 'OPEN' ORDER BY id")
             .query(IncidentRepository::map)
+            .list();
+    }
+
+    /** 이 시각 뒤로 신호가 없는 진행 중 장애의 지문 */
+    public List<String> findOpenFingerprints(String alertName, OffsetDateTime quietSince) {
+        return jdbcClient.sql("""
+            SELECT fingerprint FROM incidents
+            WHERE status = 'OPEN' AND alert_name = :alertName AND last_received_at <= :quietSince
+            ORDER BY id
+            """)
+            .param("alertName", alertName)
+            .param("quietSince", quietSince)
+            .query(String.class)
             .list();
     }
 
@@ -107,8 +120,13 @@ public class IncidentRepository {
             .single();
     }
 
+    /** 여러 서버가 순서 없이 보내므로 더 늦은 시각만 남긴다. */
     public void touch(long id, OffsetDateTime receivedAt) {
-        jdbcClient.sql("UPDATE incidents SET last_received_at = :receivedAt WHERE id = :id")
+        jdbcClient.sql("""
+            UPDATE incidents
+            SET last_received_at = GREATEST(last_received_at, :receivedAt)
+            WHERE id = :id
+            """)
             .param("receivedAt", receivedAt)
             .param("id", id)
             .update();
@@ -182,6 +200,7 @@ public class IncidentRepository {
             row.getInt("occurrence"),
             row.getObject("started_at", OffsetDateTime.class),
             row.getObject("resolved_at", OffsetDateTime.class),
+            row.getObject("last_received_at", OffsetDateTime.class),
             row.getObject("issue_number", Long.class),
             row.getString("issue_url"),
             row.getString("git_sha"),

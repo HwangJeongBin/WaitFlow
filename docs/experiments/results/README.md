@@ -16,3 +16,13 @@ JSON은 k6가 생성한 원본이며 수동으로 수정하지 않는다. 비교
 `slot-cache-transaction` 결과는 Cache hit가 실제 PostgreSQL transaction을 여는지
 확인한 5초 진단 실행이다. HTTP 결과는 장시간 성능 기준이 아니라 DB 통계와 함께
 해석한다.
+
+`login-limit` 결과는 `load-tests/measure-login-limit.py`가 k6 출력과 서버 집계를 모아 만든 JSON이다.
+지연시간이 아니라 요청이 비밀번호 확인까지 간 횟수를 비교하므로 전후 3회씩 실행하고 모든 회차를
+적는다.
+
+`backend-ha` 결과는 `load-tests/measure-ha.py`가 Backend 2대에 부하를 주며 1대를 멈추고 k6 출력, nginx 기록,
+DB 상태를 모아 만든 JSON이다. 실패한 요청을 종류별로 적고 모든 회차를 표에 싣는다.
+
+`cache-mixed` 결과는 `load-tests/measure-cache-mixed.py`가 k6 출력, Cache Metric, DB 통계를 모아 만든
+JSON이다. `loadMet`이 `false`이면 목표 부하에 못 미친 실행이다.

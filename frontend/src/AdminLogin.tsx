@@ -20,9 +20,13 @@ export default function AdminLogin({ onAuthenticated, onBack }: Props) {
     try {
       onAuthenticated(await api.loginAdmin(username.trim(), password))
     } catch (requestError) {
-      setError(requestError instanceof ApiError && requestError.status === 401
-        ? '아이디 또는 비밀번호를 확인해 주세요.'
-        : '로그인할 수 없습니다. 서버 연결 상태를 확인해 주세요.')
+      if (requestError instanceof ApiError && requestError.status === 429) {
+        setError(requestError.message)
+      } else {
+        setError(requestError instanceof ApiError && requestError.status === 401
+          ? '아이디 또는 비밀번호를 확인해 주세요.'
+          : '로그인할 수 없습니다. 서버 연결 상태를 확인해 주세요.')
+      }
     } finally {
       setSubmitting(false)
     }

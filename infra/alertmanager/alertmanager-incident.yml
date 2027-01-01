@@ -13,7 +13,7 @@ route:
   group_interval: 5m
   repeat_interval: 4h
   routes:
-    # backend가 죽으면 backend는 이 경보를 받지 못하므로 Slack으로 직접 보낸다.
+    # backend가 모두 죽으면 backend는 이 경보를 받지 못하므로 Slack으로 직접 보낸다.
     - receiver: slack-direct
       matchers:
         - alertname="WaitflowBackendDown"
@@ -23,7 +23,7 @@ route:
 receivers:
   - name: waitflow-incident
     webhook_configs:
-      - url: http://host.docker.internal:8080/api/v1/internal/incidents/alertmanager
+      - url: http://backend:8080/api/v1/internal/incidents/alertmanager
         send_resolved: true
         max_alerts: 20
         timeout: 10s

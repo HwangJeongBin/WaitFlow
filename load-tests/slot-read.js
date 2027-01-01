@@ -2,7 +2,7 @@ import http from 'k6/http';
 import { check, sleep } from 'k6';
 import { Counter, Rate, Trend } from 'k6/metrics';
 
-const baseUrl = __ENV.BASE_URL || 'http://host.docker.internal:8080';
+const baseUrl = __ENV.BASE_URL || 'http://frontend';
 const slotId = __ENV.SLOT_ID || '1';
 const readVus = Number(__ENV.READ_VUS || '50');
 const readDuration = __ENV.READ_DURATION || '30s';

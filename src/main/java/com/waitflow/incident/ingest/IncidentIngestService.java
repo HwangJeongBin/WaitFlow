@@ -69,6 +69,34 @@ public class IncidentIngestService {
         }
     }
 
+    /**
+     * 진행 중인 장애의 마지막 발생 시각을 늦춘다.
+     *
+     * @return 진행 중인 장애가 없으면 false
+     */
+    @Transactional(IncidentDatabaseConfiguration.TRANSACTION_MANAGER)
+    public boolean extendIfOpen(String fingerprint, OffsetDateTime lastSeen) {
+        Optional<Incident> open = lockOpen(fingerprint);
+        open.ifPresent(incident -> incidentRepository.touch(incident.id(), lastSeen));
+        return open.isPresent();
+    }
+
+    /** 잠근 뒤 다시 확인하므로 여러 서버가 함께 판단해도 복구 알림은 한 번만 등록된다. */
+    @Transactional(IncidentDatabaseConfiguration.TRANSACTION_MANAGER)
+    public void resolveIfQuiet(String fingerprint, OffsetDateTime quietSince) {
+        lockOpen(fingerprint)
+            .filter(incident -> !incident.lastReceivedAt().isAfter(quietSince))
+            .ifPresent(incident -> resolve(
+                incident, incident.lastReceivedAt(), incident.lastReceivedAt()
+            ));
+    }
+
+    private Optional<Incident> lockOpen(String fingerprint) {
+        incidentRepository.lockFingerprint(fingerprint);
+        return incidentRepository.findLatestByFingerprint(fingerprint)
+            .filter(incident -> incident.status() == IncidentStatus.OPEN);
+    }
+
     private void fire(
         IncidentSignal signal,
         Optional<Incident> latest,
@@ -141,7 +169,11 @@ public class IncidentIngestService {
         }
         OffsetDateTime resolvedAt = signal.endedAt() == null
             || signal.endedAt().isBefore(incident.startedAt()) ? now : signal.endedAt();
-        incidentRepository.resolve(incident.id(), resolvedAt, now);
+        resolve(incident, resolvedAt, now);
+    }
+
+    private void resolve(Incident incident, OffsetDateTime resolvedAt, OffsetDateTime receivedAt) {
+        incidentRepository.resolve(incident.id(), resolvedAt, receivedAt);
         taskRepository.enqueue(
             incident.id(), IncidentTaskType.NOTIFY_RESOLVED, incident.occurrence()
         );

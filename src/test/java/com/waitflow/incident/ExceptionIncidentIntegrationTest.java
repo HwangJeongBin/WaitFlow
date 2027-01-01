@@ -5,14 +5,22 @@ import static org.awaitility.Awaitility.await;
 
 import com.waitflow.common.exception.BusinessException;
 import com.waitflow.common.exception.ErrorCode;
+import com.waitflow.common.error.ExceptionSignature;
+import com.waitflow.common.error.UnhandledException;
 import com.waitflow.incident.IncidentResponseIntegrationTest.ExternalServices;
 import com.waitflow.incident.analysis.IncidentAnalysis;
 import com.waitflow.incident.analysis.IncidentAnalyzer;
 import com.waitflow.incident.config.IncidentDatabaseConfiguration;
+import com.waitflow.incident.config.IncidentProperties;
 import com.waitflow.incident.domain.IncidentSignal;
+import com.waitflow.incident.exception.ExceptionIncidentMonitor;
+import com.waitflow.incident.ingest.IncidentIngestService;
 import com.waitflow.incident.ingest.IncidentIntake;
+import com.waitflow.incident.repository.IncidentRepository;
+import io.micrometer.core.instrument.simple.SimpleMeterRegistry;
 import java.sql.Connection;
 import java.time.Duration;
+import java.time.Instant;
 import java.time.OffsetDateTime;
 import java.time.ZoneOffset;
 import java.time.temporal.ChronoUnit;
@@ -87,6 +95,12 @@ class ExceptionIncidentIntegrationTest {
     private DataSource incidentDataSource;
     @Autowired
     private IncidentIntake intake;
+    @Autowired
+    private IncidentIngestService ingestService;
+    @Autowired
+    private IncidentRepository incidentRepository;
+    @Autowired
+    private IncidentProperties properties;
 
     @DynamicPropertySource
     static void externalServices(DynamicPropertyRegistry registry) {
@@ -228,6 +242,70 @@ class ExceptionIncidentIntegrationTest {
         assertThat(opened()).isEqualTo(1);
         assertThat(EXTERNAL.notifications.getLast()).contains("복구");
         assertThat(count("incidents WHERE status = 'RESOLVED'")).isEqualTo(1);
+    }
+
+    @Test
+    void staysOpenWhileAnotherServerStillSeesTheException() throws Exception {
+        rest.getForEntity("/test/failure/7", String.class);
+        await().atMost(LIMIT).until(() -> opened() == 1);
+        ExceptionIncidentMonitor other = otherServer();
+        UnhandledException exception = sameExceptionAsRequest();
+        try {
+            // 이 서버는 조용한 기간(6초)보다 오래 조용하지만 다른 서버에서는 계속 난다.
+            for (int index = 0; index < 20; index++) {
+                other.onUnhandledException(at(exception, Instant.now()));
+                Thread.sleep(500);
+                assertThat(count("incidents WHERE status = 'OPEN'")).isEqualTo(1);
+            }
+            await().atMost(LIMIT).until(() -> EXTERNAL.notifications.size() == 2);
+        } finally {
+            other.stop();
+        }
+        Thread.sleep(1_000);
+
+        assertThat(opened()).isEqualTo(1);
+        assertThat(EXTERNAL.notifications).hasSize(2);
+        assertThat(count("incidents")).isEqualTo(1);
+    }
+
+    @Test
+    void recoversIncidentOfAServerThatStopped() {
+        ExceptionIncidentMonitor other = otherServer();
+        other.onUnhandledException(at(sameExceptionAsRequest(), Instant.now()));
+        await().atMost(LIMIT).until(() -> opened() == 1);
+
+        other.stop();
+
+        await().atMost(LIMIT).until(() -> EXTERNAL.notifications.size() == 2);
+        assertThat(EXTERNAL.notifications.getLast()).contains("복구");
+    }
+
+    /** 같은 Database를 쓰는 다른 서버의 점검 Thread */
+    private ExceptionIncidentMonitor otherServer() {
+        ExceptionIncidentMonitor other = new ExceptionIncidentMonitor(
+            intake, ingestService, incidentRepository, properties, new SimpleMeterRegistry()
+        );
+        other.start();
+        return other;
+    }
+
+    /** 이 테스트의 요청이 만드는 것과 지문이 같은 예외 */
+    private UnhandledException sameExceptionAsRequest() {
+        try {
+            new FailingController(jdbc).fail(1);
+            throw new AssertionError("unreachable");
+        } catch (IllegalStateException exception) {
+            return new UnhandledException(
+                exception, ExceptionSignature.of(exception), "GET /test/failure/{id}", "test",
+                Instant.now()
+            );
+        }
+    }
+
+    private static UnhandledException at(UnhandledException source, Instant occurredAt) {
+        return new UnhandledException(
+            source.throwable(), source.signature(), source.operation(), source.requestId(), occurredAt
+        );
     }
 
     private static IncidentSignal signal(boolean firing, OffsetDateTime startedAt) {

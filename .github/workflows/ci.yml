@@ -113,6 +113,36 @@ jobs:
           curl --fail --silent --show-error --user admin:waitflow-admin \
             http://localhost:5173/api/v1/admin/session | grep -q '"username":"admin"'
 
+      - name: Verify both backends are healthy and not published
+        run: |
+          for backend in backend-1 backend-2; do
+            docker compose exec -T "$backend" \
+              wget -qO- http://localhost:8080/actuator/health/readiness | grep -q '"status":"UP"'
+            if docker compose port "$backend" 8080 2>/dev/null | grep -q ':[1-9]'; then
+              echo "$backend publishes its port"
+              exit 1
+            fi
+          done
+
+      - name: Verify login continues when one backend is killed
+        run: |
+          jar="$(mktemp)"
+          call() { curl --silent --show-error --cookie "$jar" --cookie-jar "$jar" "$@"; }
+          call --fail --output /dev/null http://localhost:5173/api/v1/auth/csrf
+          token="$(awk '$6 == "XSRF-TOKEN" {print $7}' "$jar")"
+          call --fail --output /dev/null --header "X-XSRF-TOKEN: $token" \
+            --header 'Content-Type: application/json' \
+            --data "{\"username\":\"user1\",\"password\":\"$WAITFLOW_DEMO_USER_PASSWORD\"}" \
+            http://localhost:5173/api/v1/auth/login
+          for backend in backend-1 backend-2; do
+            docker compose kill "$backend"
+            for _ in 1 2 3 4; do
+              call --fail --output /dev/null http://localhost:5173/api/v1/user/session
+            done
+            docker compose --profile app up --wait --wait-timeout 120 "$backend"
+          done
+          rm -f "$jar"
+
       - name: Verify forwarded header trust
         run: |
           csrf_cookie() {
@@ -121,7 +151,9 @@ jobs:
               | grep -i '^set-cookie: XSRF-TOKEN='
           }
           via_nginx="$(csrf_cookie http://localhost:5173)"
-          direct="$(csrf_cookie http://localhost:8080)"
+          direct="$(docker compose exec -T backend-2 wget -S -O /dev/null \
+            --header 'X-Forwarded-Proto: https' http://backend-1:8080/api/v1/auth/csrf 2>&1 \
+            | grep -i 'set-cookie: XSRF-TOKEN=')"
           echo "$via_nginx" | grep -q '; Secure'
           if echo "$direct" | grep -q '; Secure'; then
             echo "Backend trusted X-Forwarded-Proto from a direct client"

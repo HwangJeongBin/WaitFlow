@@ -113,9 +113,9 @@ PATCH Reservation Slot
 
 | 구성요소 | 책임 | 장애 정책 | 보장하지 않는 것 |
 | --- | --- | --- | --- |
-| PostgreSQL | 예약·Slot·Waitlist·Outbox 최종 상태 | 핵심 요청 실패 | 외부 메시지의 exactly-once |
+| PostgreSQL | 예약·Slot·Waitlist·Outbox 최종 상태, 로그인 Session과 시도 횟수 | 핵심 요청 실패 | 외부 메시지의 exactly-once |
 | Flyway | PostgreSQL Schema Version과 Seed 적용 | Migration 실패 시 시작 중단 | 자동 Down Migration |
-| Redis Slot Cache | 조회 부하 감소 | fail-open, DB fallback | 예약 가능 여부 결정 |
+| Redis Slot Cache (기본 꺼짐) | 조회 부하 감소 | fail-open, DB fallback | 예약 가능 여부 결정 |
 | Redis Hold | TTL이 있는 예약 시도권 | fail-closed, `503` | 확정 전 capacity 보장 |
 | RabbitMQ | 알림 작업 분리, retry/DLQ | Outbox에 보존 후 재시도 | DB와 MQ의 단일 Transaction |
 | Prometheus/Grafana | 실험 관찰과 시각화 | 핵심 기능과 분리 | 장기 Metric 보관 |
@@ -128,12 +128,21 @@ PATCH Reservation Slot
 - [ADR 003: 빈자리 알림 전달과 Transactional Outbox](decisions/003-vacancy-notification-delivery.md)
 - [ADR 004: Flyway 기반 Versioned Database Migration](decisions/004-versioned-database-migrations.md)
 - [ADR 005: 예약 일정 변경의 Transaction과 Lock 순서](decisions/005-transactional-reservation-reschedule.md)
+- [ADR 006: 비밀번호 반복 대입 제한](decisions/006-login-attempt-limit.md)
+- [ADR 007: Backend 2대와 로그인 상태 공유](decisions/007-shared-login-state-for-two-backends.md)
 
 Database Schema는 V1부터 순서가 고정된 Flyway Migration으로 관리한다. 기존
 `schema.sql` 기반 Database는 운영자의 명시적인 1회 설정으로 현재 Schema에 해당하는
 V5에 Baseline하고 이후 Version만 적용한다. 자동 Baseline은 기본 비활성화한다.
 Hibernate는 Schema 생성 대신 `ddl-auto=validate`로 Mapping 불일치를 시작 시점에
 차단한다. 세부 운영 규칙은 [Database Migration](DATABASE_MIGRATIONS.md)에 기록한다.
+
+## Backend 2대
+
+nginx가 `backend-1`, `backend-2`에 번갈아 보낸다. 로그인 Session과 로그인 시도 횟수는 PostgreSQL에 있어
+어느 서버가 받아도 같다. 백그라운드 작업은 서버마다 돌지만 행 Lock, 임대 시간, advisory lock으로 한 건을
+한 서버만 처리한다. 연결하지 못한 요청은 다른 서버로 넘기고, 이미 전달한 `POST`는 두 번 처리될 수 있어
+넘기지 않는다. 장애 때의 실측은 [Backend 2대 전후 측정](experiments/BACKEND_HA.md)에 있다.
 
 ## Query와 Index 결정
 
@@ -162,9 +171,10 @@ Transaction, 배포·관측 복잡도를 추가하지만 독립 확장 이점은
 - 외부 Webhook URL의 발급·순환과 전달 SLO는 배포 환경에서 결정해야 한다.
 - DLQ 재처리는 원인 확인 후 운영자가 실행하는 수동 절차가 기본이다. 자동 재처리는 기본 꺼짐이며
   일시적 장애만 대상으로 메시지별 횟수를 제한한다.
-- 일반 사용자 API는 서버 Session의 사용자만 사용한다. Session은 Backend 메모리에 있어 재시작하면
-  로그아웃되고 여러 Backend가 공유하지 못한다. 요청 횟수 제한과 계정 잠금은 아직 없다.
-  자세한 내용은 [사용자 로그인](USER_LOGIN.md)에 정리한다.
+- 일반 사용자 API는 서버 Session의 사용자만 사용한다. 자세한 내용은
+  [사용자 로그인](USER_LOGIN.md)에 정리한다.
+- Backend만 2대다. nginx, PostgreSQL, Redis, RabbitMQ는 1대이며 멈추면 그 기능도 멈춘다. 모두 한 PC에서
+  돌기 때문에 PC가 멈추는 경우는 막지 못한다.
 - Actuator 접근 제어와 Grafana 비밀번호 정책은 배포 환경에서 추가해야 한다.
 - 성능 수치는 로컬 단일 장비 결과이며 운영 성능 보장이 아니다.
 - 포트폴리오용 Seed가 V6에 포함되어 있어 실제 회원 시스템 연결 시 분리가 필요하다.

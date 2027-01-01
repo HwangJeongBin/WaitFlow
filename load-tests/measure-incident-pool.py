@@ -4,6 +4,7 @@
 격리용 DB 볼륨을 지우고 다시 만들므로, 볼륨이 분리용 프로젝트의 것인지 먼저 확인한다.
 
 예: python load-tests/measure-incident-pool.py shared-pool 1 --demo-dir ../incident-demo --raw-dir <폴더>
+Backend가 1대(`backend`, 18080 포트)이던 데모 저장소의 정해진 이미지를 재는 도구다. 2대 구성에는 쓸 수 없다.
 Backend 로그는 --raw-dir에만 두고, 결과 폴더에는 비밀값이 없는 JSON만 남긴다.
 """
 import argparse

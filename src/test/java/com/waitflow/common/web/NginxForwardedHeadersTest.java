@@ -36,7 +36,7 @@ class NginxForwardedHeadersTest {
     @Container
     static final GenericContainer<?> BACKEND = new GenericContainer<>(NGINX_IMAGE)
         .withNetwork(NETWORK)
-        .withNetworkAliases("backend")
+        .withNetworkAliases("backend-1")
         .withCopyToContainer(Transferable.of(ECHO_CONFIG), CONFIG_PATH)
         .withExposedPorts(8080);
 

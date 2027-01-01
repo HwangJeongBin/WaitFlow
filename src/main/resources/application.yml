@@ -47,6 +47,10 @@ spring:
   sql:
     init:
       mode: never
+  session:
+    jdbc:
+      # Table은 Flyway가 만든다.
+      initialize-schema: never
   task:
     scheduling:
       pool:
@@ -88,6 +92,12 @@ management:
   endpoint:
     health:
       show-details: never
+      probes:
+        enabled: true
+      group:
+        # Redis나 RabbitMQ가 멈춰도 로그인과 예약은 되므로 요청을 받을 수 있는 상태로 본다.
+        readiness:
+          include: readinessState,db
   metrics:
     tags:
       application: ${spring.application.name}
@@ -112,9 +122,13 @@ waitflow:
   admin:
     username: ${WAITFLOW_ADMIN_USERNAME:admin}
     password: ${WAITFLOW_ADMIN_PASSWORD:waitflow-admin}
+  login-limit:
+    max-failures-per-account: ${WAITFLOW_LOGIN_MAX_FAILURES_PER_ACCOUNT:5}
+    max-failures-per-address: ${WAITFLOW_LOGIN_MAX_FAILURES_PER_ADDRESS:30}
+    window: ${WAITFLOW_LOGIN_LIMIT_WINDOW:10m}
   cache:
     slot:
-      enabled: ${WAITFLOW_SLOT_CACHE_ENABLED:true}
+      enabled: ${WAITFLOW_SLOT_CACHE_ENABLED:false}
       ttl: ${WAITFLOW_SLOT_CACHE_TTL:5m}
   reservation:
     pessimistic-lock-enabled: ${WAITFLOW_PESSIMISTIC_LOCK_ENABLED:false}

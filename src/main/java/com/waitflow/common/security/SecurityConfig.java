@@ -1,6 +1,8 @@
 package com.waitflow.common.security;
 
 import com.fasterxml.jackson.databind.ObjectMapper;
+import com.waitflow.common.exception.ErrorCode;
+import com.waitflow.common.metrics.WaitflowMetrics;
 import com.waitflow.common.response.ErrorResponse;
 import com.waitflow.user.repository.UserRepository;
 import com.waitflow.user.service.LoginIds;
@@ -8,12 +10,15 @@ import jakarta.servlet.http.HttpServletResponse;
 import java.io.IOException;
 import java.util.List;
 import org.springframework.beans.factory.annotation.Value;
+import org.springframework.boot.context.properties.EnableConfigurationProperties;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
 import org.springframework.core.annotation.Order;
+import org.springframework.http.HttpHeaders;
 import org.springframework.http.HttpMethod;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.MediaType;
+import org.springframework.jdbc.core.simple.JdbcClient;
 import org.springframework.security.authentication.ProviderManager;
 import org.springframework.security.authentication.dao.DaoAuthenticationProvider;
 import org.springframework.security.config.annotation.web.builders.HttpSecurity;
@@ -37,12 +42,14 @@ import org.springframework.security.web.csrf.CsrfAuthenticationStrategy;
 import org.springframework.security.web.csrf.CsrfException;
 import org.springframework.security.web.csrf.CsrfTokenRepository;
 import org.springframework.security.web.csrf.CsrfTokenRequestAttributeHandler;
+import org.springframework.transaction.PlatformTransactionManager;
 
 /**
  * 운영자·내부 API와 Actuator는 요청마다 인증하는 무상태 Chain, 사용자 API는 서버 Session Chain으로 나눈다.
  * 두 Chain은 인증 수단을 공유하지 않아 한쪽의 로그인 정보가 다른 쪽에서 받아들여지지 않는다.
  */
 @Configuration
+@EnableConfigurationProperties(LoginLimitProperties.class)
 public class SecurityConfig {
 
     @Bean
@@ -51,6 +58,8 @@ public class SecurityConfig {
         HttpSecurity http,
         ObjectMapper objectMapper,
         PasswordEncoder passwordEncoder,
+        LoginAttemptLimiter loginAttemptLimiter,
+        WaitflowMetrics metrics,
         @Value("${waitflow.admin.username}") String adminUsername,
         @Value("${waitflow.admin.password}") String adminPassword
     ) throws Exception {
@@ -64,13 +73,18 @@ public class SecurityConfig {
             .csrf(AbstractHttpConfigurer::disable)
             .sessionManagement(session ->
                 session.sessionCreationPolicy(SessionCreationPolicy.STATELESS))
-            .authenticationManager(new ProviderManager(passwordProvider(
-                adminDetailsService(
-                    adminUsername,
-                    passwordEncoder.encode(adminPassword)
-                ),
-                passwordEncoder
-            )))
+            .authenticationManager(new RateLimitedAuthenticationManager(
+                new ProviderManager(passwordProvider(
+                    adminDetailsService(
+                        adminUsername,
+                        passwordEncoder.encode(adminPassword)
+                    ),
+                    passwordEncoder
+                )),
+                loginAttemptLimiter,
+                LoginScope.ADMIN,
+                metrics
+            ))
             .authorizeHttpRequests(authorize -> authorize
                 .requestMatchers("/api/v1/admin/**").hasRole("ADMIN")
                 // 내부 Webhook은 Controller가 Bearer Token을 직접 검증하고, Actuator 접근은 배포망에서 제한한다.
@@ -139,20 +153,36 @@ public class SecurityConfig {
         UserRepository userRepository,
         PasswordEncoder passwordEncoder,
         CsrfTokenRepository csrfTokenRepository,
-        SecurityContextRepository securityContextRepository
+        SecurityContextRepository securityContextRepository,
+        LoginAttemptLimiter loginAttemptLimiter,
+        WaitflowMetrics metrics
     ) {
         CsrfAuthenticationStrategy csrfStrategy =
             new CsrfAuthenticationStrategy(csrfTokenRepository);
         csrfStrategy.setRequestHandler(new CsrfTokenRequestAttributeHandler());
         return new UserSessionService(
-            new ProviderManager(
-                passwordProvider(userDetailsService(userRepository), passwordEncoder)
+            new RateLimitedAuthenticationManager(
+                new ProviderManager(
+                    passwordProvider(userDetailsService(userRepository), passwordEncoder)
+                ),
+                loginAttemptLimiter,
+                LoginScope.USER,
+                metrics
             ),
             new CompositeSessionAuthenticationStrategy(
                 List.of(new ChangeSessionIdAuthenticationStrategy(), csrfStrategy)
             ),
             securityContextRepository
         );
+    }
+
+    @Bean
+    LoginAttemptLimiter loginAttemptLimiter(
+        LoginLimitProperties properties,
+        JdbcClient jdbcClient,
+        PlatformTransactionManager transactionManager
+    ) {
+        return new LoginAttemptLimiter(properties, jdbcClient, transactionManager);
     }
 
     @Bean
@@ -214,8 +244,22 @@ public class SecurityConfig {
         ObjectMapper objectMapper,
         ErrorResponse body
     ) {
-        return (request, response, exception) ->
+        return (request, response, exception) -> {
+            if (exception instanceof TooManyLoginAttemptsException limited) {
+                response.setHeader(
+                    HttpHeaders.RETRY_AFTER,
+                    Long.toString(limited.getRetryAfterSeconds())
+                );
+                writeError(
+                    response,
+                    HttpStatus.TOO_MANY_REQUESTS.value(),
+                    ErrorResponse.from(ErrorCode.TOO_MANY_LOGIN_ATTEMPTS),
+                    objectMapper
+                );
+                return;
+            }
             writeError(response, HttpServletResponse.SC_UNAUTHORIZED, body, objectMapper);
+        };
     }
 
     private static AccessDeniedHandler accessDeniedHandler(

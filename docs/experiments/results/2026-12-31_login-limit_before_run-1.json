@@ -1,0 +1,84 @@
+{
+  "label": "before",
+  "run": 1,
+  "startedAt": "2026-12-31T17:31:20+00:00",
+  "imageId": "sha256:3864ff4553ff467a289ba78ae70a8dfbc814bb7f375a2f79549d06b1c63e22df",
+  "scenarios": {
+    "single-account": {
+      "attempts": 301,
+      "succeeded": 0,
+      "passwordRejected": 301,
+      "blocked": 0,
+      "other": 0,
+      "durationMs": {
+        "p(95)": 2095.392413,
+        "max": 3312.314475,
+        "med": 125.642993
+      }
+    },
+    "spraying": {
+      "attempts": 301,
+      "succeeded": 0,
+      "passwordRejected": 301,
+      "blocked": 0,
+      "other": 0,
+      "durationMs": {
+        "med": 123.874095,
+        "p(95)": 2114.137464,
+        "max": 4535.876241
+      }
+    },
+    "spoofed-ip": {
+      "attempts": 301,
+      "succeeded": 0,
+      "passwordRejected": 301,
+      "blocked": 0,
+      "other": 0,
+      "durationMs": {
+        "med": 121.998537,
+        "p(95)": 2068.858,
+        "max": 4240.554984
+      }
+    },
+    "admin": {
+      "attempts": 301,
+      "succeeded": 0,
+      "passwordRejected": 301,
+      "blocked": 0,
+      "other": 0,
+      "durationMs": {
+        "max": 1917.443703,
+        "med": 119.938593,
+        "p(95)": 1343.210503
+      }
+    },
+    "burst": {
+      "attempts": 50,
+      "succeeded": 0,
+      "passwordRejected": 50,
+      "blocked": 0,
+      "other": 0,
+      "durationMs": {
+        "med": 3167.259161,
+        "p(95)": 4429.485494799999,
+        "max": 4621.277651
+      }
+    },
+    "normal": {
+      "attempts": 102,
+      "succeeded": 100,
+      "passwordRejected": 2,
+      "blocked": 0,
+      "other": 0,
+      "durationMs": {
+        "med": 127.724705,
+        "p(95)": 160.33681099999995,
+        "max": 3802.715949
+      }
+    }
+  },
+  "serverResponses": {
+    "401": 1256,
+    "429": 0
+  }
+}

@@ -9,6 +9,7 @@ type Props = {
 }
 
 function loginErrorMessage(error: unknown) {
+  if (error instanceof ApiError && error.status === 429) return error.message
   return error instanceof ApiError && error.status === 401
     ? '아이디 또는 비밀번호를 확인해 주세요.'
     : '로그인할 수 없습니다. 서버 연결 상태를 확인해 주세요.'

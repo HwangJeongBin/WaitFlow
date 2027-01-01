@@ -56,6 +56,8 @@ ADR은 최종 선택뿐 아니라 선택 이유와 트레이드오프를 기록�
 | [003](decisions/003-vacancy-notification-delivery.md) | Transactional Outbox와 RabbitMQ로 알림 전달 |
 | [004](decisions/004-versioned-database-migrations.md) | Flyway Versioned Migration 사용 |
 | [005](decisions/005-transactional-reservation-reschedule.md) | 예약 일정 변경의 Transaction과 Lock 순서 |
+| [006](decisions/006-login-attempt-limit.md) | 비밀번호 반복 대입을 IP와 아이디 기준으로 제한 |
+| [007](decisions/007-shared-login-state-for-two-backends.md) | Backend 2대 운영과 PostgreSQL 기반 로그인 상태 공유 |
 
 ## 성능 실험
 
@@ -78,12 +80,15 @@ ADR은 최종 선택뿐 아니라 선택 이유와 트레이드오프를 기록�
 - [Slot Redis Cache](experiments/SLOT_REDIS_CACHE.md)
 - [Cache 포화 부하](experiments/SLOT_CACHE_SATURATION_2026-10-15.md)
 - [DB Connection 분석](experiments/SLOT_CACHE_CONNECTION_ANALYSIS_2026-10-15.md)
+- [조회와 예약 혼합 부하에서 Cache 효용](experiments/SLOT_CACHE_MIXED_LOAD.md)
 
 ### 부하 결과
 
 - [k6 Spike Traffic](experiments/K6_SPIKE_TRAFFIC.md)
 - [k6 반복 측정 결과](experiments/K6_REPEATED_RESULTS_2026-10-15.md)
 - [장애 자동 대응 부하 검증](experiments/INCIDENT_LOAD.md)
+- [로그인 시도 제한 전후 측정](experiments/LOGIN_ATTEMPT_LIMIT.md)
+- [Backend 2대 전후 측정](experiments/BACKEND_HA.md)
 - [원본 결과 안내](experiments/results/README.md)
 
 ## 문서 작성 원칙

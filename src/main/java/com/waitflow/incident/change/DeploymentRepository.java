@@ -8,6 +8,7 @@ import java.util.Optional;
 import org.springframework.beans.factory.annotation.Qualifier;
 import org.springframework.jdbc.core.simple.JdbcClient;
 import org.springframework.stereotype.Repository;
+import org.springframework.transaction.annotation.Transactional;
 
 @Repository
 @ConditionalOnIncidentEnabled
@@ -21,8 +22,15 @@ public class DeploymentRepository {
         this.jdbcClient = jdbcClient;
     }
 
-    /** 직전 기록과 버전이 같으면 단순 재시작이므로 추가하지 않는다. */
+    /**
+     * 직전 기록과 버전이 같으면 단순 재시작이거나 함께 배포된 다른 서버이므로 추가하지 않는다. 동시에
+     * 시작한 서버가 서로의 기록을 못 보고 둘 다 남기지 않도록 잠근 뒤에 확인한다.
+     */
+    @Transactional(IncidentDatabaseConfiguration.TRANSACTION_MANAGER)
     public void record(String gitSha, OffsetDateTime startedAt) {
+        jdbcClient.sql("SELECT pg_advisory_xact_lock(hashtextextended('app_deployments', 0))")
+            .query((row, number) -> true)
+            .single();
         jdbcClient.sql("""
             INSERT INTO app_deployments (git_sha, started_at)
             SELECT CAST(:gitSha AS CHAR(40)), :startedAt

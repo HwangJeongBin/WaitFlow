@@ -40,6 +40,14 @@ public class WaitflowMetrics {
         ).increment();
     }
 
+    public void recordLoginAttempt(String scope, String outcome) {
+        meterRegistry.counter(
+            "waitflow.login.attempts",
+            "scope", scope,
+            "outcome", outcome
+        ).increment();
+    }
+
     public void recordNotifiedUsers(int count) {
         if (count > 0) {
             meterRegistry.counter("waitflow.notification.users").increment(count);

@@ -1,0 +1,658 @@
+{
+  "label": "after",
+  "run": 2,
+  "startedAt": "2027-01-01T10:08:15+00:00",
+  "imageId": "sha256:69cd6f38e83f1bcf7ce8421726c64cb87468b1458b823b88f65e7af31a845eab",
+  "faults": {
+    "kill": {
+      "target": "backend-1",
+      "command": "kill",
+      "commandSeconds": 0.7,
+      "exitCode": "137",
+      "downSeconds": 16.1,
+      "phases": {
+        "before": {
+          "byOperation": {
+            "cancel": {
+              "ok": 140
+            },
+            "confirm": {
+              "ok": 32,
+              "business": 1
+            },
+            "csrf": {
+              "ok": 65
+            },
+            "hold": {
+              "ok": 33,
+              "business": 5
+            },
+            "login": {
+              "ok": 65
+            },
+            "me": {
+              "ok": 250
+            },
+            "reserve": {
+              "ok": 121,
+              "business": 4
+            },
+            "slots": {
+              "ok": 375
+            }
+          },
+          "requests": 1091,
+          "failed": 0,
+          "unauthorized": 0,
+          "p50Ms": 18.7,
+          "p95Ms": 133.8,
+          "maxMs": 1467.5
+        },
+        "during": {
+          "byOperation": {
+            "cancel": {
+              "ok": 189
+            },
+            "confirm": {
+              "ok": 39
+            },
+            "csrf": {
+              "ok": 33
+            },
+            "hold": {
+              "ok": 39,
+              "business": 9
+            },
+            "login": {
+              "ok": 33
+            },
+            "me": {
+              "ok": 323
+            },
+            "reserve": {
+              "ok": 150,
+              "business": 12
+            },
+            "slots": {
+              "ok": 484
+            }
+          },
+          "requests": 1311,
+          "failed": 0,
+          "unauthorized": 0,
+          "p50Ms": 8.9,
+          "p95Ms": 41.0,
+          "maxMs": 1008.0
+        },
+        "afterRestore": {
+          "byOperation": {
+            "cancel": {
+              "ok": 340
+            },
+            "confirm": {
+              "ok": 77
+            },
+            "csrf": {
+              "ok": 53
+            },
+            "hold": {
+              "ok": 77,
+              "business": 3
+            },
+            "login": {
+              "ok": 53
+            },
+            "me": {
+              "ok": 528
+            },
+            "reserve": {
+              "ok": 250,
+              "business": 14
+            },
+            "slots": {
+              "ok": 792
+            }
+          },
+          "requests": 2187,
+          "failed": 0,
+          "unauthorized": 0,
+          "p50Ms": 9.2,
+          "p95Ms": 35.0,
+          "maxMs": 181.8
+        }
+      },
+      "failureCodes": {},
+      "lastFailedRequestSentAfterSeconds": null,
+      "lastFailureSeenAfterSeconds": null,
+      "slowAfterFault": 2,
+      "failuresAfterRestore": 0,
+      "proxy": {
+        "retriedByMethod": {
+          "GET": 9
+        },
+        "resentAfterConnectByMethod": {
+          "GET": 2
+        }
+      },
+      "consistency": {
+        "overbookedSlots": 0,
+        "countMismatchedSlots": 0,
+        "duplicateActiveReservations": 0,
+        "reservationsCreatedTotal": 669
+      },
+      "reservationsCreated": 669,
+      "reservationsAccepted": 669,
+      "notifications": {
+        "drainedAfterSeconds": 298.5,
+        "deliveriesSent": 3468,
+        "deliveriesFailed": 1382,
+        "distinctWaitlists": 500,
+        "waitlistsNotified": 500,
+        "webhookRequests": 3468,
+        "failureReasons": "{ \"Webhook connection failed\" : 16, \"Webhook request timed out\" : 1366 }",
+        "webhookDuplicates": 0
+      }
+    },
+    "stop": {
+      "target": "backend-1",
+      "command": "stop -t 40",
+      "commandSeconds": 1.9,
+      "exitCode": "143",
+      "downSeconds": 16.2,
+      "phases": {
+        "before": {
+          "byOperation": {
+            "cancel": {
+              "ok": 134
+            },
+            "confirm": {
+              "ok": 36
+            },
+            "csrf": {
+              "ok": 65
+            },
+            "hold": {
+              "ok": 36,
+              "business": 1
+            },
+            "login": {
+              "ok": 65
+            },
+            "me": {
+              "ok": 247
+            },
+            "reserve": {
+              "ok": 112,
+              "business": 12
+            },
+            "slots": {
+              "ok": 370
+            }
+          },
+          "requests": 1078,
+          "failed": 0,
+          "unauthorized": 0,
+          "p50Ms": 11.4,
+          "p95Ms": 107.0,
+          "maxMs": 1386.9
+        },
+        "during": {
+          "byOperation": {
+            "cancel": {
+              "ok": 198
+            },
+            "confirm": {
+              "ok": 47
+            },
+            "csrf": {
+              "ok": 32
+            },
+            "hold": {
+              "ok": 47,
+              "business": 2
+            },
+            "login": {
+              "ok": 32
+            },
+            "me": {
+              "ok": 323
+            },
+            "reserve": {
+              "ok": 149,
+              "business": 12
+            },
+            "slots": {
+              "ok": 485
+            }
+          },
+          "requests": 1327,
+          "failed": 0,
+          "unauthorized": 0,
+          "p50Ms": 6.3,
+          "p95Ms": 29.3,
+          "maxMs": 1005.2
+        },
+        "afterRestore": {
+          "byOperation": {
+            "cancel": {
+              "ok": 338
+            },
+            "confirm": {
+              "ok": 77
+            },
+            "csrf": {
+              "ok": 54
+            },
+            "hold": {
+              "ok": 77,
+              "business": 3
+            },
+            "login": {
+              "ok": 54
+            },
+            "me": {
+              "ok": 531
+            },
+            "reserve": {
+              "business": 17,
+              "ok": 249
+            },
+            "slots": {
+              "ok": 796
+            }
+          },
+          "requests": 2196,
+          "failed": 0,
+          "unauthorized": 0,
+          "p50Ms": 7.4,
+          "p95Ms": 45.8,
+          "maxMs": 1189.4
+        }
+      },
+      "failureCodes": {},
+      "lastFailedRequestSentAfterSeconds": null,
+      "lastFailureSeenAfterSeconds": null,
+      "slowAfterFault": 3,
+      "failuresAfterRestore": 0,
+      "proxy": {
+        "retriedByMethod": {
+          "GET": 6,
+          "POST": 1,
+          "DELETE": 1
+        },
+        "resentAfterConnectByMethod": {}
+      },
+      "consistency": {
+        "overbookedSlots": 0,
+        "countMismatchedSlots": 0,
+        "duplicateActiveReservations": 0,
+        "reservationsCreatedTotal": 1339
+      },
+      "reservationsCreated": 670,
+      "reservationsAccepted": 670,
+      "notifications": {
+        "drainedAfterSeconds": null,
+        "deliveriesSent": 6672,
+        "deliveriesFailed": 1733,
+        "distinctWaitlists": 500,
+        "waitlistsNotified": 500,
+        "webhookRequests": 6672,
+        "failureReasons": "{ \"Webhook connection failed\" : 19, \"Webhook request timed out\" : 1714 }",
+        "webhookDuplicates": 0
+      }
+    },
+    "pause": {
+      "target": "backend-1",
+      "command": "pause",
+      "commandSeconds": 0.3,
+      "exitCode": "0",
+      "downSeconds": 16.2,
+      "phases": {
+        "before": {
+          "byOperation": {
+            "cancel": {
+              "ok": 137
+            },
+            "confirm": {
+              "ok": 34
+            },
+            "csrf": {
+              "ok": 65
+            },
+            "hold": {
+              "ok": 34,
+              "business": 3
+            },
+            "login": {
+              "ok": 65
+            },
+            "me": {
+              "ok": 243
+            },
+            "reserve": {
+              "ok": 117,
+              "business": 5
+            },
+            "slots": {
+              "ok": 364
+            }
+          },
+          "requests": 1067,
+          "failed": 0,
+          "unauthorized": 0,
+          "p50Ms": 8.9,
+          "p95Ms": 94.4,
+          "maxMs": 191.1
+        },
+        "during": {
+          "byOperation": {
+            "cancel": {
+              "ok": 156
+            },
+            "confirm": {
+              "ok": 33,
+              "server_error": 1
+            },
+            "csrf": {
+              "ok": 94
+            },
+            "hold": {
+              "ok": 35,
+              "server_error": 2,
+              "business": 8
+            },
+            "login": {
+              "server_error": 15,
+              "ok": 79
+            },
+            "me": {
+              "ok": 277
+            },
+            "reserve": {
+              "ok": 121,
+              "server_error": 10,
+              "business": 18
+            },
+            "slots": {
+              "ok": 453
+            }
+          },
+          "requests": 1302,
+          "failed": 28,
+          "unauthorized": 0,
+          "p50Ms": 6.6,
+          "p95Ms": 10003.1,
+          "maxMs": 10023.0
+        },
+        "afterRestore": {
+          "byOperation": {
+            "cancel": {
+              "ok": 300
+            },
+            "confirm": {
+              "ok": 59
+            },
+            "csrf": {
+              "ok": 54
+            },
+            "hold": {
+              "ok": 58,
+              "business": 22
+            },
+            "login": {
+              "ok": 54
+            },
+            "me": {
+              "ok": 533
+            },
+            "reserve": {
+              "ok": 229,
+              "business": 38
+            },
+            "slots": {
+              "ok": 800
+            }
+          },
+          "requests": 2147,
+          "failed": 0,
+          "unauthorized": 0,
+          "p50Ms": 7.4,
+          "p95Ms": 35.5,
+          "maxMs": 130.3
+        }
+      },
+      "failureCodes": {
+        "reserve 504 ": 10,
+        "hold 504 ": 2,
+        "login 504 ": 15,
+        "confirm 504 ": 1
+      },
+      "lastFailedRequestSentAfterSeconds": 3.38,
+      "lastFailureSeenAfterSeconds": 13.39,
+      "slowAfterFault": 131,
+      "failuresAfterRestore": 0,
+      "proxy": {
+        "retriedByMethod": {
+          "GET": 75,
+          "DELETE": 15,
+          "POST": 13
+        },
+        "resentAfterConnectByMethod": {
+          "DELETE": 13,
+          "GET": 60
+        }
+      },
+      "consistency": {
+        "overbookedSlots": 0,
+        "countMismatchedSlots": 0,
+        "duplicateActiveReservations": 0,
+        "reservationsCreatedTotal": 1943
+      },
+      "reservationsCreated": 604,
+      "reservationsAccepted": 593,
+      "notifications": {
+        "drainedAfterSeconds": null,
+        "deliveriesSent": 9634,
+        "deliveriesFailed": 3396,
+        "distinctWaitlists": 500,
+        "waitlistsNotified": 500,
+        "webhookRequests": 9616,
+        "failureReasons": "{ \"Webhook connection failed\" : 19, \"Webhook request timed out\" : 3377 }",
+        "webhookDuplicates": 0
+      }
+    },
+    "redis": {
+      "target": "redis",
+      "command": "stop -t 5",
+      "commandSeconds": 0.6,
+      "exitCode": "0",
+      "downSeconds": 16.2,
+      "phases": {
+        "before": {
+          "byOperation": {
+            "cancel": {
+              "ok": 120
+            },
+            "confirm": {
+              "ok": 27
+            },
+            "csrf": {
+              "ok": 65
+            },
+            "hold": {
+              "ok": 27,
+              "business": 10
+            },
+            "login": {
+              "ok": 65
+            },
+            "me": {
+              "ok": 242
+            },
+            "reserve": {
+              "ok": 104,
+              "business": 17
+            },
+            "slots": {
+              "ok": 363
+            }
+          },
+          "requests": 1040,
+          "failed": 0,
+          "unauthorized": 0,
+          "p50Ms": 6.5,
+          "p95Ms": 91.5,
+          "maxMs": 158.9
+        },
+        "during": {
+          "byOperation": {
+            "cancel": {
+              "ok": 144
+            },
+            "confirm": {
+              "ok": 1
+            },
+            "csrf": {
+              "ok": 32
+            },
+            "hold": {
+              "ok": 1,
+              "business": 3,
+              "server_error": 44
+            },
+            "login": {
+              "ok": 32
+            },
+            "me": {
+              "ok": 325
+            },
+            "reserve": {
+              "business": 27,
+              "ok": 136
+            },
+            "slots": {
+              "ok": 487
+            }
+          },
+          "requests": 1232,
+          "failed": 44,
+          "unauthorized": 0,
+          "p50Ms": 7.3,
+          "p95Ms": 104.4,
+          "maxMs": 1031.4
+        },
+        "afterRestore": {
+          "byOperation": {
+            "cancel": {
+              "ok": 276
+            },
+            "confirm": {
+              "ok": 51,
+              "server_error": 1
+            },
+            "csrf": {
+              "ok": 54
+            },
+            "hold": {
+              "business": 20,
+              "server_error": 9,
+              "ok": 52
+            },
+            "login": {
+              "ok": 54
+            },
+            "me": {
+              "ok": 534
+            },
+            "reserve": {
+              "ok": 221,
+              "business": 45
+            },
+            "slots": {
+              "ok": 801
+            }
+          },
+          "requests": 2118,
+          "failed": 10,
+          "unauthorized": 0,
+          "p50Ms": 7.2,
+          "p95Ms": 39.2,
+          "maxMs": 1018.2
+        }
+      },
+      "failureCodes": {
+        "hold 503 HOLD_SERVICE_UNAVAILABLE": 53,
+        "confirm 503 HOLD_SERVICE_UNAVAILABLE": 1
+      },
+      "lastFailedRequestSentAfterSeconds": 15.92,
+      "lastFailureSeenAfterSeconds": 20.94,
+      "slowAfterFault": 54,
+      "failuresAfterRestore": 10,
+      "proxy": {
+        "retriedByMethod": {},
+        "resentAfterConnectByMethod": {}
+      },
+      "consistency": {
+        "overbookedSlots": 0,
+        "countMismatchedSlots": 0,
+        "duplicateActiveReservations": 0,
+        "reservationsCreatedTotal": 2483
+      },
+      "reservationsCreated": 540,
+      "reservationsAccepted": 540,
+      "notifications": {
+        "drainedAfterSeconds": null,
+        "deliveriesSent": 12803,
+        "deliveriesFailed": 5693,
+        "distinctWaitlists": 500,
+        "waitlistsNotified": 500,
+        "webhookRequests": 12803,
+        "failureReasons": "{ \"Webhook connection failed\" : 34, \"Webhook request timed out\" : 5659 }",
+        "webhookDuplicates": 0
+      }
+    }
+  },
+  "startup": {
+    "duplicateDemoSlots": 0
+  },
+  "session": {
+    "ok": 40
+  },
+  "loginLimit": {
+    "single-account": {
+      "attempts": 100,
+      "succeeded": 0,
+      "passwordRejected": 5,
+      "blocked": 95,
+      "other": 0
+    },
+    "spraying": {
+      "attempts": 101,
+      "succeeded": 0,
+      "passwordRejected": 30,
+      "blocked": 71,
+      "other": 0
+    },
+    "spoofed-ip": {
+      "attempts": 100,
+      "succeeded": 0,
+      "passwordRejected": 5,
+      "blocked": 95,
+      "other": 0
+    },
+    "admin": {
+      "attempts": 101,
+      "succeeded": 0,
+      "passwordRejected": 5,
+      "blocked": 96,
+      "other": 0
+    },
+    "burst": {
+      "attempts": 50,
+      "succeeded": 0,
+      "passwordRejected": 5,
+      "blocked": 45,
+      "other": 0
+    }
+  }
+}

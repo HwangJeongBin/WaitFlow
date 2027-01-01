@@ -3,7 +3,7 @@ import http from 'k6/http';
 import exec from 'k6/execution';
 import { Counter, Trend } from 'k6/metrics';
 
-const baseUrl = __ENV.BASE_URL || 'http://host.docker.internal:8080';
+const baseUrl = __ENV.BASE_URL || 'http://frontend';
 const password = __ENV.WAITFLOW_DEMO_USER_PASSWORD || '';
 const duration = __ENV.DURATION || '6m';
 const reservationRate = Number(__ENV.RESERVATION_RATE || '10');

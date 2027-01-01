@@ -70,6 +70,13 @@ think time이 처리량을 약 50 req/s로 제한해 Cache의 최대 처리량 �
 4건에 그쳐, read-only Service 경계도 hit마다 DB Connection을 획득하지 않음을
 확인했다.
 
+### 조회와 예약 혼합 부하
+
+예약을 초당 20건으로 고정하고 조회를 초당 100/300/600건으로 바꿔 끔/켬 5쌍씩 쟀다. 측정 전에 정한
+기준(5쌍 중 4쌍 이상에서 예약 p95가 20% 넘게 감소)을 넘은 조회량은 없어 **효용 없음**으로 판정했다.
+600건에서 Cache를 켠 5회 중 4회는 목표 부하에 못 미쳤다. 조건과 전체 회차는
+[혼합 부하 측정](experiments/SLOT_CACHE_MIXED_LOAD.md)에 있다.
+
 - 반복 결과: [k6 5회 측정](experiments/K6_REPEATED_RESULTS_2026-10-15.md)
 - 포화 부하: [Cache 포화 부하](experiments/SLOT_CACHE_SATURATION_2026-10-15.md)
 - Connection 진단:
@@ -101,6 +108,8 @@ capacity 1인 Slot에 서로 다른 사용자 100명이 동시에 예약을 요�
 | RabbitMQ 중단 | 취소는 `204`, Outbox는 `PENDING`으로 보존 |
 | 중복 메시지 | 최초 처리만 `NOTIFIED`, 시각·Metric 중복 변경 없음 |
 | Hold TTL/확정 경쟁 | 예약 0건 또는 1건, Slot count와 항상 일치 |
+| Backend 2대 중 1대 강제 종료 | 로그인 유지, 초과 예약 0건, 처리 중이던 요청 0~6건 실패, 알림 중복 최대 4건 |
+| Backend 2대 중 1대 정상 종료 | 실패 0건 |
 
 직접 MQ 발행에서 재현한 dual-write 유실 구간은 Transactional Outbox로 제거했다.
 전달 의미는 at-least-once이며 Consumer가 상태 기반 멱등성을 보장한다.
@@ -117,6 +126,7 @@ Outbox 발행을 DB Transaction 밖으로 옮긴 뒤 같은 조건으로 다시 
 유실과 업무 결과 중복은 전후 모두 0건이다. 늘어난 중복 발행은 Inbox가 건너뛰었다.
 
 - [장애 및 경계 테스트](FAILURE_TESTS.md)
+- [Backend 2대 전후 측정](experiments/BACKEND_HA.md)
 - [Transactional Outbox](TRANSACTIONAL_OUTBOX.md)
 - [Outbox 발행 분리 전후 측정](experiments/OUTBOX_CLAIM_PUBLISH.md)
 - [ADR 003](decisions/003-vacancy-notification-delivery.md)

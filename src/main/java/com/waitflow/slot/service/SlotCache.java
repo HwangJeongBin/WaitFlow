@@ -29,7 +29,7 @@ public class SlotCache {
         StringRedisTemplate redisTemplate,
         ObjectMapper objectMapper,
         WaitflowMetrics metrics,
-        @Value("${waitflow.cache.slot.enabled:true}") boolean enabled,
+        @Value("${waitflow.cache.slot.enabled:false}") boolean enabled,
         @Value("${waitflow.cache.slot.ttl:5m}") Duration ttl
     ) {
         this.redisTemplate = redisTemplate;

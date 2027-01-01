@@ -1,0 +1,44 @@
+{
+  "readRate": 100,
+  "reserveRate": 20,
+  "cache": "off",
+  "pair": 2,
+  "warmupSeconds": 15,
+  "measureSeconds": 30,
+  "startedAt": "2026-12-31T18:02:20+00:00",
+  "gitCommit": "d144d566a3eaab0419a907bf4cb82f47a137c96e",
+  "imageId": "sha256:eacfc20083663c86bede9f7f0d15f6f763773fc6f0361f51e168fd46f0d2c766",
+  "read": {
+    "ok": 3001,
+    "failed": 0,
+    "durationMs": {
+      "count": 3001,
+      "med": 2.009352,
+      "p(95)": 2.936869,
+      "p(99)": 3.530506,
+      "max": 20.16411
+    }
+  },
+  "reserve": {
+    "ok": 601,
+    "failed": 0,
+    "durationMs": {
+      "max": 25.309675,
+      "count": 601,
+      "med": 4.800207,
+      "p(95)": 7.197429,
+      "p(99)": 9.493775
+    }
+  },
+  "droppedIterations": 0,
+  "wholeRun": {
+    "cacheReads": {
+      "hit": 0,
+      "miss": 0,
+      "fallback": 0
+    },
+    "slotTableScans": 7121
+  },
+  "countsConsistent": true,
+  "loadMet": true
+}
